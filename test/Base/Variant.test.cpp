@@ -461,6 +461,12 @@ TEST_CASE("[Base] Base/Variant.hpp")
                                 int&));
 
         CHECK(&r == &v.as<OtherAlt>().x);
+
+        // Other results only need to bind to the first one's reference type without a temporary
+        const int& cr = v.linearMatch([](const int& x) -> const int& { return x; }, [](OtherAlt& o) -> int&& {
+            return static_cast<int&&>(o.x);
+        });
+        CHECK(&cr == &v.as<OtherAlt>().x);
     }
 
     SECTION("Construction and assignment only accept exact alternatives")
