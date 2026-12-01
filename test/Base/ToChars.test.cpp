@@ -488,7 +488,9 @@ TEST_CASE("[Base] toChars(double) rounds exactly")
         CHECK(format(buffer, 1e-11, 10) == "0.0000000000");
         CHECK(format(buffer, 5e-11, 10) == "0.0000000001"); // the double is slightly above the tie
         CHECK(format(buffer, 4.9406564584124654e-324, 10) == "0.0000000000");
+#ifndef __FAST_MATH__ // x86 programs read subnormals as zero under `-ffast-math`, and the sign of zero is ignored
         CHECK(format(buffer, -4.9406564584124654e-324, 3) == "-0.000");
+#endif
         CHECK(format(buffer, 2.2250738585072014e-308, 1) == "0.0");
     }
 }

@@ -302,6 +302,8 @@ TEMPLATE_TEST_CASE("[Base] Vector family: const positions and misc",
 ////////////////////////////////////////////////////////////
 TEST_CASE("[Base] Vector family: element-wise equality")
 {
+    // Under `-ffinite-math-only` (e.g. `-ffast-math`), the compiler assumes no NaNs exist
+#if !__FINITE_MATH_ONLY__
     // No self-comparison shortcut: NaN elements compare unequal, even to themselves
     const float nan = __builtin_nanf("");
 
@@ -313,6 +315,7 @@ TEST_CASE("[Base] Vector family: element-wise equality")
 
     const za::InPlaceVector<float, 4> ipv{1.f, nan};
     CHECK(!(ipv == ipv));
+#endif
 
     const za::Vector<float> a{1.f, 2.f};
     CHECK(a == a);

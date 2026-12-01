@@ -6,6 +6,7 @@
 
 #include "Zancle/Random/Xoroshiro128PlusPlusBitGenerator.hpp"
 
+#include "Zancle/Base/BitCast.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 
 #include "Zancle/Trait/IsSame.hpp"
@@ -260,8 +261,10 @@ TEST_CASE("[Base] FastNonCryptoRng")
         const float hi = std::nextafter(lo, 1.f);
         for (int i = 0; i < 1000; ++i)
         {
-            const float f = rng.getF(lo, hi);
-            CHECK((f == lo || f == hi));
+            // Compared by representation: under `-ffast-math`, GCC rewrites `f == hi` (`f` being
+            // `lo + t * (hi - lo)`) into a comparison of the inexact terms, false for a correct `f`
+            const auto f = ZA_BIT_CAST(za::U32, rng.getF(lo, hi));
+            CHECK((f == ZA_BIT_CAST(za::U32, lo) || f == ZA_BIT_CAST(za::U32, hi)));
         }
     }
 
