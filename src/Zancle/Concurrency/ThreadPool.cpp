@@ -11,6 +11,7 @@
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/ScopeGuard.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -24,7 +25,6 @@
 
 #pragma GCC diagnostic pop
 
-#include <cstdint>
 #include <cstdio>
 
 
@@ -177,7 +177,7 @@ ThreadPool::ThreadPool(const SizeT workerCount)
                 if (hook != nullptr && !idleHookRan)
                 {
                     const int ms = idleHookMs.loadRelaxed();
-                    if (!queue.wait_dequeue_timed(token, task, static_cast<std::int64_t>(ms) * 1000))
+                    if (!queue.wait_dequeue_timed(token, task, static_cast<I64>(ms) * 1000))
                     {
                         hook(); // idle that long: its housekeeping, once
                         idleHookRan = true;
