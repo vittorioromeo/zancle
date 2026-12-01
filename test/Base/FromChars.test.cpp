@@ -568,7 +568,8 @@ TEST_CASE("[Base] fromChars floating-point exactness")
             double d = 0.0;
             std::memcpy(&d, &bits, sizeof(double));
 
-            if (std::isfinite(d))
+            // Classified by representation: `std::isfinite` is always true under `-ffinite-math-only`
+            if (((bits >> 52u) & 0x7'FFu) != 0x7'FFu)
             {
                 std::snprintf(buffer, sizeof(buffer), "%.17e", d);
                 CHECK(parsesTo(buffer, d));
@@ -580,7 +581,18 @@ TEST_CASE("[Base] fromChars floating-point exactness")
             float f = 0.f;
             std::memcpy(&f, &bits, sizeof(float));
 
-            if (std::isfinite(f))
+            za::U32 floatBits = 0u;
+            std::memcpy(&floatBits, &f, sizeof(float));
+
+            const za::U32 floatExponentField = (floatBits >> 23u) & 0xFFu;
+
+            bool printable = floatExponentField != 0xFFu; // finite
+#ifdef __FAST_MATH__
+            // x86 programs read subnormals as zero under `-ffast-math`: the conversion to `double` loses them
+            printable = printable && floatExponentField != 0u;
+#endif
+
+            if (printable)
             {
                 std::snprintf(buffer, sizeof(buffer), "%.9e", static_cast<double>(f));
                 CHECK(parsesTo(buffer, f));
@@ -623,9 +635,13 @@ TEST_CASE("[Base] fromChars floating-point syntax")
     {
         CHECK(parsesTo("+1.5", 1.5));
         CHECK(parsesTo("-1.5", -1.5));
+
+#ifndef __FAST_MATH__ // the compiler ignores the sign of zero under `-ffast-math`
         CHECK(parsesTo("-0", -0.0));
         CHECK(isNegative(parse<double>("-0").value));
         CHECK(isNegative(parse<double>("-0.0e10").value));
+#endif
+
         CHECK(!isNegative(parse<double>("+0").value));
 
         CHECK(isInvalid<double>("+-1"));
@@ -633,6 +649,8 @@ TEST_CASE("[Base] fromChars floating-point syntax")
         CHECK(isInvalid<double>("- 1"));
     }
 
+    // Under `-ffinite-math-only` (e.g. `-ffast-math`), the compiler assumes no infinities or NaNs exist
+#if !__FINITE_MATH_ONLY__
     SECTION("Infinity and NaN")
     {
         constexpr double infinity = std::numeric_limits<double>::infinity();
@@ -678,6 +696,7 @@ TEST_CASE("[Base] fromChars floating-point syntax")
         CHECK(nanFloat.ec == za::FromCharsError::None);
         CHECK(std::isnan(nanFloat.value));
     }
+#endif
 
     SECTION("Partial parsing and invalid inputs")
     {

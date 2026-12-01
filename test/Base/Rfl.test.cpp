@@ -1,5 +1,6 @@
 #include "StringifyStringViewUtil.hpp" // IWYU pragma: keep
 #include "Tst/Tst.hpp"
+#include "Zancle/HasBuiltin.hpp"
 
 #include "Zancle/Reflection/Rfl.hpp"
 
@@ -105,6 +106,54 @@ struct SWithConst
 {
     const int c;
     float     f;
+};
+
+////////////////////////////////////////////////////////////
+struct SBase1
+{
+    int only;
+};
+
+////////////////////////////////////////////////////////////
+struct SDerived1 : SBase1
+{
+};
+
+////////////////////////////////////////////////////////////
+struct SBase2
+{
+    int   first;
+    float second;
+};
+
+////////////////////////////////////////////////////////////
+struct SDerived2 : SBase2
+{
+};
+
+////////////////////////////////////////////////////////////
+struct SWithArray
+{
+    int   id;
+    float values[3];
+};
+
+////////////////////////////////////////////////////////////
+struct Pinned
+{
+    Pinned() = default;
+
+    Pinned(const Pinned&) = delete;
+    Pinned(Pinned&&)      = delete;
+
+    int value = 7;
+};
+
+////////////////////////////////////////////////////////////
+struct SWithPinned
+{
+    Pinned pinned;
+    int    x;
 };
 
 ////////////////////////////////////////////////////////////
@@ -479,6 +528,64 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp: limits and constraints")
         za::rfl::forEachField(arr, [&](int x) { sum += x; });
         CHECK(sum == 33);
     }
+
+    SECTION("Field inherited from a base class")
+    {
+        STATIC_CHECK(za::rfl::numFields<SDerived1> == 1);
+
+        SDerived1 obj{};
+        za::rfl::getField<0>(obj) = 5;
+        CHECK(obj.only == 5);
+
+        STATIC_CHECK(za::rfl::getFieldName<SDerived1, 0>() == "only"); // not `SBase1::only`
+    }
+
+#if ZA_HAS_BUILTIN(__builtin_structured_binding_size)
+
+    SECTION("Fields inherited from a base class")
+    {
+        STATIC_CHECK(za::rfl::numFields<SDerived2> == 2);
+        STATIC_CHECK(za::isSame<za::rfl::FieldType<1, SDerived2>, float>);
+
+        SDerived2 obj{};
+        za::rfl::getField<1>(obj) = 2.f;
+        CHECK(obj.second == 2.f);
+
+        STATIC_CHECK(za::rfl::getFieldName<SDerived2, 0>() == "first");
+        STATIC_CHECK(za::rfl::getFieldName<SDerived2, 1>() == "second");
+    }
+
+    SECTION("C-style array members")
+    {
+        STATIC_CHECK(za::rfl::numFields<SWithArray> == 2); // one field, not one per element
+        STATIC_CHECK(za::isSame<za::rfl::FieldType<1, SWithArray>, float[3]>);
+
+        SWithArray obj{1, {2.f, 3.f, 4.f}};
+        za::rfl::getField<1>(obj)[2] = 40.f;
+        CHECK(obj.values[2] == 40.f);
+
+        STATIC_CHECK(za::rfl::getFieldName<SWithArray, 0>() == "id");
+        STATIC_CHECK(za::rfl::getFieldName<SWithArray, 1>() == "values");
+
+        // An array of arrays has as many fields as rows
+        STATIC_CHECK(za::rfl::numFields<int[2][3]> == 2);
+    }
+
+    SECTION("Members that can be neither copied nor moved")
+    {
+        STATIC_CHECK(za::rfl::numFields<SWithPinned> == 2);
+
+        SWithPinned obj{};
+        obj.x = 3;
+
+        CHECK(za::rfl::getField<0>(obj).value == 7);
+        CHECK(za::rfl::getField<1>(obj) == 3);
+
+        STATIC_CHECK(za::rfl::getFieldName<SWithPinned, 0>() == "pinned");
+        STATIC_CHECK(za::rfl::getFieldName<SWithPinned, 1>() == "x");
+    }
+
+#endif
 
     SECTION("Unions are rejected")
     {

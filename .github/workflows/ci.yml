@@ -1,6 +1,12 @@
 name: CI
 
-on: [push, pull_request, workflow_dispatch]
+# Pushes only run CI on the long-lived branches: a pull request from a branch of
+# this repository would otherwise run every job twice, once per event.
+on:
+  push:
+    branches: [master, rebrand_to_zancle]
+  pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -10,6 +16,9 @@ jobs:
   build:
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
+    # A healthy job takes a few minutes: do not let a hung test hold a runner
+    # for GitHub's default of six hours.
+    timeout-minutes: 45
     container:
       image: archlinux:latest
       # tmpfs /tmp avoids overlayfs slowdowns during CPM-fetched dep builds
@@ -30,6 +39,10 @@ jobs:
       run:
         shell: bash
 
+    env:
+      # Sources CPM fetches are kept here and cached between runs (see below).
+      CPM_SOURCE_CACHE: /opt/cpm-source-cache
+
     steps:
       - name: Install system packages
         run: |
@@ -47,7 +60,7 @@ jobs:
             xorg-server-xvfb
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # actions/checkout marks the workspace as a safe directory only for the
       # `root` UID it ran as; subsequent git invocations (e.g. CPM) need the
@@ -61,8 +74,27 @@ jobs:
           key: ${{ matrix.preset }}
           max-size: 500M
 
+      # Dependencies are fetched from GitHub at configure time, which fails
+      # now and then (e.g. HTTP 618 from the release assets host). Caching
+      # CPM's sources leaves fewer fetches to fail, and the retry below covers
+      # the rest (MbedTLS is a plain FetchContent download, not cached here).
+      - name: Cache CPM sources
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CPM_SOURCE_CACHE }}
+          key: cpm-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-
+
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }}
+        run: |
+          for attempt in 1 2 3; do
+            if cmake --preset ${{ matrix.preset }}; then
+              exit 0
+            fi
+            echo "::warning::Configure failed (attempt $attempt of 3)"
+            sleep $((attempt * 20))
+          done
+          exit 1
 
       - name: Build
         run: cmake --build build_${{ matrix.preset }} --parallel
@@ -85,4 +117,5 @@ jobs:
                   --output-on-failure \
                   --no-tests=error \
                   --parallel "$(nproc)" \
+                  --timeout 600 \
                   --repeat until-pass:2

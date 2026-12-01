@@ -67,6 +67,21 @@ namespace
 
 
 ////////////////////////////////////////////////////////////
+// Whether results for `value` can be compared at all. Always, except under `-ffast-math`, where only normal values
+// can: the compiler then assumes that no NaN or infinity exists and ignores the sign of zero (the checks below also
+// negate their inputs), and x86 programs read subnormals as zero.
+[[nodiscard]] bool isComparable([[maybe_unused]] const float value) noexcept
+{
+#ifdef __FAST_MATH__
+    const za::U32 exponentField = (ZA_BIT_CAST(za::U32, value) >> 23u) & 0xFFu;
+    return exponentField != 0u && exponentField != 0xFFu;
+#else
+    return true;
+#endif
+}
+
+
+////////////////////////////////////////////////////////////
 // Not `constexpr`: the run-time code paths, not constant folding
 const float edgeValues[] =
     {0.f,
@@ -145,6 +160,9 @@ TEST_CASE("[Base] Math against the standard library, bit for bit")
     {
         for (const float a : edgeValues)
         {
+            if (!isComparable(a))
+                continue;
+
             const double d = a;
 
             check(same(za::floor(a), std::floor(a)) && same(za::floor(d), std::floor(d)), "floor", a, 0);
@@ -179,6 +197,9 @@ TEST_CASE("[Base] Math against the standard library, bit for bit")
         for (const float a : edgeValues)
             for (const float b : edgeValues)
             {
+                if (!isComparable(a) || !isComparable(b))
+                    continue;
+
                 check(same(za::atan2(a, b), std::atan2(a, b)), "atan2", a, b);
                 check(same(za::copysign(a, b), std::copysign(a, b)), "copysign", a, b);
                 check(same(za::hypot(a, b), std::hypot(a, b)), "hypot", a, b);
@@ -208,7 +229,8 @@ TEST_CASE("[Base] Math against the standard library, bit for bit")
                 const float hi = za::max(a, b);
 
                 for (const float v : edgeValues)
-                    check(same(za::clamp(v, lo, hi), std::clamp(v, lo, hi)), "clamp", v, a);
+                    if (isComparable(v))
+                        check(same(za::clamp(v, lo, hi), std::clamp(v, lo, hi)), "clamp", v, a);
             }
 
         CHECK(check.checks > 0);
@@ -220,6 +242,9 @@ TEST_CASE("[Base] Math against the standard library, bit for bit")
         for (const float a : edgeValues)
             for (const float b : divisors)
             {
+                if (!isComparable(a))
+                    continue;
+
                 check(same(za::fmod(a, b), std::fmod(a, b)), "fmod", a, b);
                 check(same(za::remainder(a, b), std::remainder(a, b)) &&
                           same(za::remainder(double{a}, double{b}), std::remainder(double{a}, double{b})),

@@ -94,6 +94,8 @@ TEST_CASE("[Base] Base/Limits.hpp - infinities and NaNs")
     STATIC_CHECK(ZA_DOUBLE_NAN != ZA_DOUBLE_NAN);
     STATIC_CHECK(ZA_LONG_DOUBLE_NAN != ZA_LONG_DOUBLE_NAN);
 
+    // Under `-ffinite-math-only` (e.g. `-ffast-math`), the compiler assumes no infinities or NaNs exist at run time
+#if !__FINITE_MATH_ONLY__
     CHECK(ZA_FLOAT_INFINITY == std::numeric_limits<float>::infinity());
     CHECK(ZA_DOUBLE_INFINITY == std::numeric_limits<double>::infinity());
     CHECK(ZA_LONG_DOUBLE_INFINITY == std::numeric_limits<long double>::infinity());
@@ -102,4 +104,5 @@ TEST_CASE("[Base] Base/Limits.hpp - infinities and NaNs")
     CHECK(std::isnan(ZA_DOUBLE_NAN));
     CHECK(std::isnan(ZA_LONG_DOUBLE_NAN));
     CHECK(!std::signbit(ZA_FLOAT_NAN)); // a positive quiet NaN, like `quiet_NaN()`
+#endif
 }

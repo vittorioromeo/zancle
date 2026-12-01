@@ -517,20 +517,69 @@ template <typename T, typename Comparer>
 
 
 ////////////////////////////////////////////////////////////
-/// \brief `digits * 10^exponent`, approximately (a few ulps), as a starting point for `roundCorrectly`
+/// \brief `value * 10^exponent`, approximately (a few ulps)
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] double approximate(const U64 digits, I64 exponent) noexcept
+[[nodiscard]] double scaleByPowerOf10(const double value, I64 exponent) noexcept
 {
-    auto result = static_cast<double>(digits);
+    // `volatile` keeps the operations as written. Under `-ffast-math`, a compiler may combine the powers of
+    // ten first (GCC does), and their product overflows or underflows for values that are well in range.
+    volatile double result = value;
 
     for (; exponent >= 22; exponent -= 22)
-        result *= 1e22;
+        result = result * 1e22;
 
     for (; exponent <= -22; exponent += 22)
-        result /= 1e22;
+        result = result / 1e22;
 
     return exponent >= 0 ? result * exactPowersOf10Double[exponent] : result / exactPowersOf10Double[-exponent];
+}
+
+
+////////////////////////////////////////////////////////////
+/// \brief Representation of a `T` within a few ulps of `digits * 10^exponent` (nonzero), as a starting
+///        point for `roundCorrectly`
+///
+/// Never goes through a subnormal `double` or `float`: a program that flushes them to zero (as `-ffast-math`
+/// makes x86 programs do) would get zero instead, and `roundCorrectly` would then walk to the result one ulp
+/// at a time, for hours. Values below one are therefore approximated scaled up by a power of two, and the
+/// `double` is narrowed to `T` with integer operations.
+///
+////////////////////////////////////////////////////////////
+template <typename T>
+[[nodiscard]] typename FloatFormat<T>::Bits approximateBits(const U64 digits, const I64 exponent) noexcept
+{
+    using Format = FloatFormat<T>;
+    using Bits   = typename Format::Bits;
+
+    // `digits * 10^exponent * 2^256` lies between `10^-324 * 2^256` (about `10^-247`; smaller values were
+    // already rejected) and `2^64 * 10^-1 * 2^256`: a normal `double`, as are all intermediate results
+    const int    scaleExponent = exponent < 0 ? 256 : 0;
+    const double scale         = exponent < 0 ? 0x1p256 : 1.0;
+
+    const U64 approximationBits = ZA_BIT_CAST(U64, scaleByPowerOf10(static_cast<double>(digits) * scale, exponent));
+
+    if (approximationBits >= FloatFormat<double>::infinityBits) // overflowed
+        return Format::maxFiniteBits;
+
+    // `mantissa * 2^binaryExponent`, with the mantissa bits `T` has no room for dropped
+    const int excessBits = FloatFormat<double>::mantissaBits - Format::mantissaBits;
+
+    const Unpacked unpacked       = unpack<double>(approximationBits);
+    const U64      mantissa       = unpacked.mantissa >> excessBits;
+    const int      binaryExponent = unpacked.exponent - scaleExponent + excessBits;
+
+    // Subnormal, or in the first binade of normals: both are represented by their mantissa alone
+    if (binaryExponent <= Format::minExponent)
+    {
+        const int shift = Format::minExponent - binaryExponent;
+        return shift < 64 ? static_cast<Bits>(mantissa >> shift) : Bits{0};
+    }
+
+    const U64 exponentField = static_cast<U64>(binaryExponent - Format::minExponent + 1);
+    const U64 result = (exponentField << Format::mantissaBits) | (mantissa & ((U64{1} << Format::mantissaBits) - 1u));
+
+    return result > Format::maxFiniteBits ? Format::maxFiniteBits : static_cast<Bits>(result);
 }
 
 
@@ -578,7 +627,7 @@ template <typename T>
         }
     }
 
-    bits = ZA_BIT_CAST(Bits, static_cast<T>(approximate(digits, exponent)));
+    bits = approximateBits<T>(digits, exponent);
 
     if (exponent >= -maxU64Digits && exponent <= maxU64Digits)
         return roundCorrectly<T>(bits, SmallComparer<T>{digits, exponent});
@@ -784,7 +833,7 @@ template <typename T>
         while (decimal.digits[decimal.count - 1] == 0u)
             --decimal.count;
 
-        bits  = ZA_BIT_CAST(Bits, static_cast<T>(approximate(digits, magnitude - maxU64Digits)));
+        bits  = approximateBits<T>(digits, magnitude - maxU64Digits);
         error = roundCorrectly<T>(bits, BigComparer<T>{decimal});
     }
 

@@ -36,7 +36,10 @@ namespace za::rfl::priv
 // as separators or close markers at depth 0.
 //
 // On Clang the type and the `<...>` template arguments are elided from the NTTP printout, so
-// segments are simple identifier chains -- the bracket tracking is harmless there.
+// segments are simple identifier chains -- the bracket tracking is harmless there. A field
+// inherited from a base class is the exception: it is printed as `wImpl.value.Base::f0`.
+//
+// On both compilers, the field name therefore follows the last depth-0 `.` or `::` of its segment.
 ////////////////////////////////////////////////////////////
 #if defined(__clang__)
 
@@ -44,13 +47,7 @@ inline constexpr char kOpenMarker[] = "Refs = <";
 
 enum : char
 {
-    kCloseChar    = '>',
-    kNameMarkerCh = '.'
-};
-
-enum : SizeT
-{
-    kNameMarkerLen = 1u
+    kCloseChar = '>'
 };
 
 #elif defined(__GNUC__)
@@ -59,13 +56,7 @@ inline constexpr char kOpenMarker[] = "Refs = {";
 
 enum : char
 {
-    kCloseChar    = '}',
-    kNameMarkerCh = ':'
-};
-
-enum : SizeT
-{
-    kNameMarkerLen = 2u
+    kCloseChar = '}'
 };
 
 #else
@@ -100,7 +91,8 @@ template <auto&... Refs>
 ////////////////////////////////////////////////////////////
 // The parsing functions below are plain (non-template) `consteval`
 // functions: they are compiled once, no matter how many types are
-// reflected. Only `computeStoredFieldNames` is instantiated per type.
+// reflected. Only `findFieldNameRangesOf` and `computeStoredFieldNames`
+// are instantiated per type.
 ////////////////////////////////////////////////////////////
 
 
@@ -185,7 +177,7 @@ struct NameRange
 ////////////////////////////////////////////////////////////
 /// \brief Extract the field name of the segment starting at `p`, and advance `p` to the next segment
 ///
-/// The name starts after the rightmost depth-0 `kNameMarkerCh` (".", "::").
+/// The name starts after the rightmost depth-0 `.` or `:` (i.e. `::`).
 ///
 ////////////////////////////////////////////////////////////
 [[nodiscard]] consteval NameRange parseNextName(const char*& p) noexcept
@@ -199,10 +191,9 @@ struct NameRange
         if (c == ',' || c == kCloseChar)
             break;
 
-        if (c == kNameMarkerCh)
+        if (c == '.' || c == ':')
         {
-            nameStart = p + kNameMarkerLen;
-            p         = nameStart;
+            nameStart = ++p;
         }
         else if (c == '<' || c == '{')
         {
@@ -275,10 +266,34 @@ struct PackedFieldNames
 
 
 ////////////////////////////////////////////////////////////
+/// \brief Find the field names of `T`, which must have at least one field
+///
+////////////////////////////////////////////////////////////
 template <typename T, SizeT... Is>
-[[nodiscard]] consteval auto computeStoredFieldNames(IndexSequence<Is...>) noexcept
+[[nodiscard]] consteval auto findFieldNameRangesOf(IndexSequence<Is...>) noexcept
 {
-    constexpr SizeT n = sizeof...(Is);
+    // A constexpr lvalue tuple is required so its `.get<I>()` lvalue refs
+    // are valid as `auto&` non-type template arguments.
+    constexpr auto fakeTuple = tieAsTuple(getFakeObject<T>());
+
+    return findFieldNameRanges<sizeof...(Is)>(getRawSignature<fakeTuple.template get<Is>()...>());
+}
+
+
+////////////////////////////////////////////////////////////
+// A variable, not a `constexpr` local of `computeStoredFieldNames`: the
+// initializer of such a local is evaluated once for the local itself and
+// again whenever its function is, which parsed every signature twice.
+////////////////////////////////////////////////////////////
+template <typename T>
+inline constexpr auto fieldNameRanges = findFieldNameRangesOf<T>(MakeIndexSequence<numFields<T>>{});
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
+[[nodiscard]] consteval auto computeStoredFieldNames() noexcept
+{
+    constexpr SizeT n = numFields<T>;
 
     if constexpr (n == 0u)
     {
@@ -286,28 +301,28 @@ template <typename T, SizeT... Is>
     }
     else
     {
-        // A constexpr lvalue tuple is required so its `.get<I>()` lvalue refs
-        // are valid as `auto&` non-type template arguments.
-        constexpr auto        fakeTuple = tieAsTuple(getFakeObject<T>());
-        constexpr const char* sig       = getRawSignature<fakeTuple.template get<Is>()...>();
-        constexpr auto        found     = findFieldNameRanges<n>(sig);
-
-        static_assert(found.totalLength <= 0xFF'FFu, "field names are too long");
+        static_assert(fieldNameRanges<T>.totalLength <= 0xFF'FFu, "field names are too long");
 
         // Exactly sized: only the name characters are stored
-        PackedFieldNames<n, found.totalLength> packed{};
+        PackedFieldNames<n, fieldNameRanges<T>.totalLength> packed{};
+
+        // Raw pointers: constant evaluation interprets every call, and
+        // `Array::operator[]` would be one per character
+        char*            chars   = packed.chars.data();
+        unsigned short*  offsets = packed.offsets.data();
+        const NameRange* range   = fieldNameRanges<T>.ranges;
 
         SizeT writeIdx = 0u;
 
-        for (SizeT i = 0u; i < n; ++i)
+        for (SizeT i = 0u; i < n; ++i, ++range)
         {
-            packed.offsets[i] = static_cast<unsigned short>(writeIdx);
+            offsets[i] = static_cast<unsigned short>(writeIdx);
 
-            for (const char* c = found.ranges[i].begin; c != found.ranges[i].end; ++c)
-                packed.chars[writeIdx++] = *c;
+            for (const char* c = range->begin; c != range->end; ++c)
+                chars[writeIdx++] = *c;
         }
 
-        packed.offsets[n] = static_cast<unsigned short>(writeIdx);
+        offsets[n] = static_cast<unsigned short>(writeIdx);
         return packed;
     }
 }
@@ -315,7 +330,7 @@ template <typename T, SizeT... Is>
 
 ////////////////////////////////////////////////////////////
 template <typename T>
-inline constexpr auto storedFieldNames = computeStoredFieldNames<T>(MakeIndexSequence<numFields<T>>{});
+inline constexpr auto storedFieldNames = computeStoredFieldNames<T>();
 
 
     ////////////////////////////////////////////////////////////
