@@ -11,6 +11,7 @@
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/ScopeGuard.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -33,6 +34,14 @@ namespace
 {
 ////////////////////////////////////////////////////////////
 using TaskQueue = moodycamel::BlockingConcurrentQueue<ThreadPool::Task>;
+
+
+////////////////////////////////////////////////////////////
+/// \brief `ThreadPool::setIdleHook`'s (read with each wait)
+///
+////////////////////////////////////////////////////////////
+Atomic<void (*)()> idleHook{nullptr};
+Atomic<int>        idleHookMs{0};
 
 
 ////////////////////////////////////////////////////////////
@@ -158,11 +167,28 @@ ThreadPool::ThreadPool(const SizeT workerCount)
         m_impl->workers.emplaceBack([&queue = m_impl->queue]() noexcept
         {
             moodycamel::ConsumerToken token{queue};
+            bool                      idleHookRan = false; // (since this worker's last task)
 
             while (true)
             {
                 Task task; // destroyed right after running, releasing whatever it captured
-                queue.wait_dequeue(token, task);
+
+                void (*const hook)() = idleHook.loadAcquire();
+                if (hook != nullptr && !idleHookRan)
+                {
+                    const int ms = idleHookMs.loadRelaxed();
+                    if (!queue.wait_dequeue_timed(token, task, static_cast<I64>(ms) * 1000))
+                    {
+                        hook(); // idle that long: its housekeeping, once
+                        idleHookRan = true;
+                        continue;
+                    }
+                }
+                else
+                {
+                    queue.wait_dequeue(token, task);
+                }
+                idleHookRan = false;
 
                 if (!task) [[unlikely]] // stop task
                     return;
@@ -172,6 +198,14 @@ ThreadPool::ThreadPool(const SizeT workerCount)
         });
 
     allStarted = true;
+}
+
+
+////////////////////////////////////////////////////////////
+void ThreadPool::setIdleHook(void (*hook)(), int idleMilliseconds) noexcept
+{
+    idleHookMs.storeRelaxed(idleMilliseconds > 0 ? idleMilliseconds : 0);
+    idleHook.storeRelease(hook);
 }
 
 

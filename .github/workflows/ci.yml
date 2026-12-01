@@ -4,7 +4,7 @@ name: CI
 # this repository would otherwise run every job twice, once per event.
 on:
   push:
-    branches: [master, rebrand_to_zancle]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
