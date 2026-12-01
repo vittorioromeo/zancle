@@ -91,13 +91,14 @@ namespace za::priv
 /// diagnostic; at runtime, the corresponding asserts fire (debug only).
 ///
 /// Grammar:
-///     spec ::= [[fill]align]? [width]? [.precision]? [type]?
+///     spec ::= [[fill]align]? ['0']? [width]? [.precision]? [type]?
 ///
 ////////////////////////////////////////////////////////////
 constexpr void parseFmtSpec(const char*& p, const char* const end, FmtSpec& spec)
 {
     // Plain comparisons rather than helper lambdas, which would be calls at `-O0`
-    if (p + 1 < end && (p[1] == '<' || p[1] == '>' || p[1] == '^'))
+    // Braces are never fill, so `{:}>` is an empty spec followed by a literal '>'.
+    if (p + 1 < end && (p[1] == '<' || p[1] == '>' || p[1] == '^') && *p != '{' && *p != '}')
     {
         spec.fill  = *p++;
         spec.align = *p++;
@@ -105,6 +106,18 @@ constexpr void parseFmtSpec(const char*& p, const char* const end, FmtSpec& spec
     else if (p < end && (*p == '<' || *p == '>' || *p == '^'))
     {
         spec.align = *p++;
+    }
+
+    // '0' flag: sign-aware zero padding (stored as align '='), ignored after an explicit align
+    if (p < end && *p == '0')
+    {
+        if (spec.align == '\0')
+        {
+            spec.fill  = '0';
+            spec.align = '=';
+        }
+
+        ++p;
     }
 
     while (p < end && *p >= '0' && *p <= '9')
@@ -328,14 +341,32 @@ template <typename T>
 
     char* const start = sink.atOffset(startOffset);
 
+    // '0' flag (align '='): zeros go after a leading '-'. Content that does
+    // not start with a digit (e.g. "inf") is right-aligned with spaces.
+    SizeT signSize = 0u;
+    char  fill     = spec.fill;
+
+    if (align == '=')
+    {
+        signSize = (contentSize != 0u && *start == '-') ? 1u : 0u;
+
+        const bool isHex = spec.type == 'x' || spec.type == 'X'; // may start with a letter digit
+
+        if (!isHex && (signSize == contentSize || start[signSize] < '0' || start[signSize] > '9'))
+        {
+            signSize = 0u;
+            fill     = ' ';
+        }
+    }
+
     if (padLeft != 0u)
     {
-        ZA_MEMMOVE(start + padLeft, start, contentSize);
-        ZA_MEMSET(start, spec.fill, padLeft);
+        ZA_MEMMOVE(start + signSize + padLeft, start + signSize, contentSize - signSize);
+        ZA_MEMSET(start + signSize, fill, padLeft);
     }
 
     if (padRight != 0u)
-        ZA_MEMSET(start + padLeft + contentSize, spec.fill, padRight);
+        ZA_MEMSET(start + padLeft + contentSize, fill, padRight);
 
     sink.advance(padTotal);
     return FmtResult::Ok;
