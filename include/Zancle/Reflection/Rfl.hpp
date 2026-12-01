@@ -170,6 +170,11 @@ template <typename T>
 [[nodiscard]] consteval SizeT countFields()
 {
     static_assert(!ZA_IS_UNION(T), "union reflection is forbidden");
+
+    // GCC 16 does not instantiate a class template specialization for the
+    // builtin, and then rejects it as incomplete: `sizeof` completes it first
+    static_assert(sizeof(T) > 0u, "cannot reflect an incomplete type");
+
     return __builtin_structured_binding_size(T);
 }
 
