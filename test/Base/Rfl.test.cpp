@@ -322,6 +322,13 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp")
     SECTION("ForEachField")
     {
         {
+            S0  obj{};
+            int visitCount = 0;
+            za::rfl::forEachField(obj, [&](auto&) { ++visitCount; });
+            CHECK(visitCount == 0);
+        }
+
+        {
             S3  obj{42, 10.f, 'x'};
             int visitCount = 0;
             za::rfl::forEachField(obj, [&](auto&) { ++visitCount; });
