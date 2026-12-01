@@ -108,6 +108,17 @@ struct SWithConst
 };
 
 ////////////////////////////////////////////////////////////
+struct SBase1
+{
+    int only;
+};
+
+////////////////////////////////////////////////////////////
+struct SDerived1 : SBase1
+{
+};
+
+////////////////////////////////////////////////////////////
 union UInts
 {
     int   i;
@@ -478,6 +489,17 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp: limits and constraints")
         int sum = 0;
         za::rfl::forEachField(arr, [&](int x) { sum += x; });
         CHECK(sum == 33);
+    }
+
+    SECTION("Field inherited from a base class")
+    {
+        STATIC_CHECK(za::rfl::numFields<SDerived1> == 1);
+
+        SDerived1 obj{};
+        za::rfl::getField<0>(obj) = 5;
+        CHECK(obj.only == 5);
+
+        STATIC_CHECK(za::rfl::getFieldName<SDerived1, 0>() == "only"); // not `SBase1::only`
     }
 
     SECTION("Unions are rejected")
