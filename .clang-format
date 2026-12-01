@@ -98,36 +98,79 @@ IncludeCategories:
   - Priority: 1
     Regex: '^\"ExampleUtils\/(.*)\"$'
   - Priority: 2
-    Regex: '^\"SFML\/Config.hpp\"$'
+    Regex: '^\"Zancle\/Config.hpp\"$'
   - Priority: 3
-    Regex: '^\"SFML\/(.+)\/Export.hpp\"$'
+    Regex: '^\"Zancle\/(.+)\/Export.hpp\"$'
+  # Multimedia modules (Level 8+), alphabetical within the level.
   - Priority: 4
-    Regex: '^\"SFML\/ImGui'
+    Regex: '^\"Zancle\/Audio\/'
   - Priority: 5
-    Regex: '^\"SFML\/Graphics'
+    Regex: '^\"Zancle\/GLUtils\/'
   - Priority: 6
-    Regex: '^\"SFML\/Audio'
+    Regex: '^\"Zancle\/Graphics\/'
   - Priority: 7
-    Regex: '^\"SFML\/Network'
+    Regex: '^\"Zancle\/ImGui\/'
   - Priority: 8
-    Regex: '^\"SFML\/Window'
+    Regex: '^\"Zancle\/Network\/'
   - Priority: 9
-    Regex: '^\"SFML\/GLUtils'
+    Regex: '^\"Zancle\/Window\/'
+  # Utility modules, ordered by descending Lakos level (lower-level modules
+  # come LATER in the formatted block). Within a level, alphabetical.
+  # Level 7: Err, Lifetime, Scn
   - Priority: 10
-    Regex: '^\"SFML\/System'
+    Regex: '^\"Zancle\/Err\/'
   - Priority: 11
-    Regex: '^\"SFML\/Base'
+    Regex: '^\"Zancle\/Lifetime\/'
   - Priority: 12
+    Regex: '^\"Zancle\/Scn\/'
+  # Level 6: Fmt, IO, Reflection
+  - Priority: 13
+    Regex: '^\"Zancle\/Fmt\/'
+  - Priority: 14
+    Regex: '^\"Zancle\/IO\/'
+  - Priority: 15
+    Regex: '^\"Zancle\/Reflection\/'
+  # Level 5: Concurrency, Mixin, String
+  - Priority: 16
+    Regex: '^\"Zancle\/Concurrency\/'
+  - Priority: 17
+    Regex: '^\"Zancle\/Mixin\/'
+  - Priority: 18
+    Regex: '^\"Zancle\/String\/'
+  # Level 4: Algorithm, Chrono, Container, Geometry
+  - Priority: 19
+    Regex: '^\"Zancle\/Algorithm\/'
+  - Priority: 20
+    Regex: '^\"Zancle\/Chrono\/'
+  - Priority: 21
+    Regex: '^\"Zancle\/Container\/'
+  - Priority: 22
+    Regex: '^\"Zancle\/Geometry\/'
+  # Level 3: Random, Vocabulary
+  - Priority: 23
+    Regex: '^\"Zancle\/Random\/'
+  - Priority: 24
+    Regex: '^\"Zancle\/Vocabulary\/'
+  # Level 2: Math
+  - Priority: 25
+    Regex: '^\"Zancle\/Math\/'
+  # Level 1: Base
+  - Priority: 26
+    Regex: '^\"Zancle\/Base\/'
+  # Level 0: Trait
+  - Priority: 27
+    Regex: '^\"Zancle\/Trait\/'
+  - Priority: 28
     Regex: '^\"ExampleUtils'
   - Priority: -100
     Regex: '^\"(.+)\"$'
-  - Priority: 22
+  - Priority: 100
     Regex: '^<(imgui|glad|gl|X11|jni|android|stb_|GLES2|vorbis|miniaudio|blockingconcurrentqueue|concurrentqueue|SDL3|boost)'
-  - Priority: 23
-    Regex: '^<(AudioUtil|SystemUtil|GraphicsUtil|WindowUtil|StringifyVectorUtil|StringifyOptionalUtil|StringifyPathUtil|StringifyStdStringUtil|StringifyStringViewUtil|StringifyArrayUtil|StringifyIpAddressUtil|StringifySfBaseStringUtil|LoadIntoMemoryUtil)'
-  - Priority: 24
+  - Priority: 101
+    Regex: '^<(AudioUtil|SystemUtil|GraphicsUtil|WindowUtil|StringifyVectorUtil|StringifyOptionalUtil|StringifyPathUtil|StringifyStdStringUtil|StringifyStringViewUtil|StringifyArrayUtil|StringifyIpAddressUtil|StringifyZbStringUtil|LoadIntoMemoryUtil)'
+  - Priority: 102
     Regex: '^<([^c](.+)|coroutine|charconv|chrono|complex|concepts|condition_variable)>$'
-  - Priority: 25
+  - Priority: 103
     Regex: '^<c(.+)>$'
 SortIncludes: true
 SortUsingDeclarations: true

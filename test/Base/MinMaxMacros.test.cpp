@@ -1,6 +1,6 @@
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/MinMaxMacros.hpp"
+#include "Zancle/Math/MinMaxMacros.hpp"
 
 
 TEST_CASE("[Base] Base/MinMaxMacros.hpp")
@@ -10,12 +10,12 @@ TEST_CASE("[Base] Base/MinMaxMacros.hpp")
         const int a = 10;
         const int b = -10;
 
-        CHECK(&SFML_BASE_MIN(a, b) == &b);
-        CHECK(&SFML_BASE_MAX(a, b) == &a);
+        CHECK(&ZA_MIN(a, b) == &b);
+        CHECK(&ZA_MAX(a, b) == &a);
 
         const int c = 10;
 
-        CHECK(&SFML_BASE_MIN(a, c) == &a);
-        CHECK(&SFML_BASE_MAX(a, c) == &a);
+        CHECK(&ZA_MIN(a, c) == &a);
+        CHECK(&ZA_MAX(a, c) == &a);
     }
 }

@@ -1,15 +1,17 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Network/Http.hpp"
+#include "Zancle/Network/Http.hpp"
 
-#include "SFML/Base/Fmt/Fmt.hpp"
-#include "SFML/Base/Fmt/FmtNumeric.hpp"
-#include "SFML/Base/FromChars.hpp"
-#include "SFML/Base/Scn/ScnStdin.hpp"
-#include "SFML/Base/Scn/ScnString.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
+#include "Zancle/Scn/ScnStdin.hpp"
+#include "Zancle/Scn/ScnString.hpp"
+
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp"
+
+#include "Zancle/String/FromChars.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
 
 
 namespace
@@ -18,56 +20,54 @@ namespace
 /// Request a URL
 ///
 ////////////////////////////////////////////////////////////
-void requestUrl(const sf::base::StringView& url, int redirectsRemaining)
+void requestUrl(const za::StringView& url, int redirectsRemaining)
 {
     // Split the URL up into host and resource parts
     const auto resourcePos = url.find('/', url.find("://") + 3);
 
-    const auto resource = (resourcePos != sf::base::StringView::nPos) ? url.substrByPosLen(resourcePos)
-                                                                      : sf::base::StringView("/");
+    const auto resource = (resourcePos != za::StringView::nPos) ? url.substrByPosLen(resourcePos) : za::StringView("/");
 
     const auto host = url.substrByPosLen(0, resourcePos);
 
     const auto portPos = host.find(':', 6);
 
-    const auto port = (portPos != sf::base::StringView::nPos) ? host.substrByPosLen(portPos + 1)
-                                                              : sf::base::StringView("0");
+    const auto port = (portPos != za::StringView::nPos) ? host.substrByPosLen(portPos + 1) : za::StringView("0");
 
     // Create a new HTTP client
-    sf::Http http;
+    za::Http http;
 
     unsigned short portNum = 0;
 
-    const auto [ptr, ec] = sf::base::fromChars(port.data(), port.data() + port.size(), portNum);
+    const auto [ptr, ec] = za::fromChars(port.data(), port.data() + port.size(), portNum);
 
-    if (ec != sf::base::FromCharsError::None)
+    if (ec != za::FromCharsError::None)
     {
-        sf::base::printLn("Invalid port number in URL: {}", port);
+        za::printLn("Invalid port number in URL: {}", port);
         return;
     }
 
-    http.setHost(host.substrByPosLen(0, portPos).to<sf::base::String>(), portNum);
+    http.setHost(host.substrByPosLen(0, portPos).to<za::String>(), portNum);
 
     // Prepare a request to get the resource
-    const sf::Http::Request request(resource.to<sf::base::String>());
+    const za::Http::Request request(resource.to<za::String>());
 
     // Send the request
-    const sf::Http::Response response = http.sendRequest(request);
+    const za::Http::Response response = http.sendRequest(request);
 
     // Check the numeric status code and display the result
     const auto statusNum = static_cast<int>(response.getStatus());
-    sf::base::printLn("Server responded with HTTP status {}", statusNum);
+    za::printLn("Server responded with HTTP status {}", statusNum);
 
     // Output body if its content type is text-based and not compressed
     if (response.getField("Content-Type").find("text") == 0)
     {
         if (const auto encoding = response.getField("Content-Encoding"); encoding.empty())
         {
-            sf::base::printLn("{}", response.getBody());
+            za::printLn("{}", response.getBody());
         }
         else
         {
-            sf::base::printLn("{} compressed body content, length: {}", encoding, response.getBody().size());
+            za::printLn("{} compressed body content, length: {}", encoding, response.getBody().size());
         }
     }
 
@@ -79,7 +79,7 @@ void requestUrl(const sf::base::StringView& url, int redirectsRemaining)
     {
         if (redirectsRemaining == 0)
         {
-            sf::base::printLn("Maximum number of redirects reached");
+            za::printLn("Maximum number of redirects reached");
             return;
         }
 
@@ -88,7 +88,7 @@ void requestUrl(const sf::base::StringView& url, int redirectsRemaining)
             if ((nextUrl.find("http://") != 0) && (nextUrl.find("https://") != 0))
                 nextUrl = host + nextUrl;
 
-            sf::base::printLn("Following redirect to {}", nextUrl);
+            za::printLn("Following redirect to {}", nextUrl);
             requestUrl(nextUrl, redirectsRemaining - 1);
         }
     }
@@ -105,21 +105,21 @@ void requestUrl(const sf::base::StringView& url, int redirectsRemaining)
 int main()
 {
     // Ask for the complete webpage URL
-    sf::base::String url;
+    za::String url;
 
     do
     {
-        sf::base::print("Type the complete URL of the webpage to request: ");
-        (void)sf::base::scnStdinInto(url);
+        za::print("Type the complete URL of the webpage to request: ");
+        (void)za::scnStdinInto(url);
     } while ((url.find("http://") != 0) && (url.find("https://") != 0));
 
-    sf::base::printLn("\nRequesting {}", url);
+    za::printLn("\nRequesting {}", url);
 
     // Request the URL stopping at a maximum of 16 redirects
     requestUrl(url, 16);
 
     // Wait until the user presses 'enter' key
-    sf::base::printLn("Press enter to exit...");
-    sf::base::scnStdinIgnoreLine();
-    sf::base::scnStdinIgnoreLine();
+    za::printLn("Press enter to exit...");
+    za::scnStdinIgnoreLine();
+    za::scnStdinIgnoreLine();
 }

@@ -1,29 +1,29 @@
 #pragma once
-#include <SFML/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
+#include <Zancle/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Graphics/Export.hpp"
+#include "Zancle/Graphics/Export.hpp"
 
-#include "SFML/Graphics/Color.hpp"
-#include "SFML/Graphics/IndexType.hpp"
-#include "SFML/Graphics/PrimitiveType.hpp"
-#include "SFML/Graphics/RenderStates.hpp"
+#include "Zancle/Graphics/Color.hpp"
+#include "Zancle/Graphics/IndexType.hpp"
+#include "Zancle/Graphics/PrimitiveType.hpp"
+#include "Zancle/Graphics/RenderStates.hpp"
 
-#include "SFML/System/Rect.hpp"
-#include "SFML/System/Vector2.hpp"
+#include "Zancle/System/Rect.hpp"
+#include "Zancle/System/Vector2.hpp"
 
-#include "SFML/Base/InPlacePImpl.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Traits/IsSame.hpp"
+#include "Zancle/Vocabulary/InPlacePImpl.hpp"
+#include "Zancle/Base/SizeT.hpp"
+#include "ZancleBase/Traits/IsSame.hpp"
 
 
 ////////////////////////////////////////////////////////////
 // Forward declarations
 ////////////////////////////////////////////////////////////
-namespace sf
+namespace za
 {
 class CPUDrawableBatch;
 
@@ -59,34 +59,34 @@ struct TextData;
 struct Transform;
 struct Vertex;
 struct View;
-} // namespace sf
+} // namespace za
 
 
-namespace sf::priv
+namespace za::priv
 {
 ////////////////////////////////////////////////////////////
 template <typename T>
 concept ShapeDataConcept =                             //
-    SFML_BASE_IS_SAME(T, ArrowShapeData) ||            //
-    SFML_BASE_IS_SAME(T, CircleShapeData) ||           //
-    SFML_BASE_IS_SAME(T, EllipseShapeData) ||          //
-    SFML_BASE_IS_SAME(T, PieSliceShapeData) ||         //
-    SFML_BASE_IS_SAME(T, RectangleShapeData) ||        //
-    SFML_BASE_IS_SAME(T, RingShapeData) ||             //
-    SFML_BASE_IS_SAME(T, RingPieSliceShapeData) ||     //
-    SFML_BASE_IS_SAME(T, RoundedRectangleShapeData) || //
-    SFML_BASE_IS_SAME(T, StarShapeData);
+    ZA_IS_SAME(T, ArrowShapeData) ||            //
+    ZA_IS_SAME(T, CircleShapeData) ||           //
+    ZA_IS_SAME(T, EllipseShapeData) ||          //
+    ZA_IS_SAME(T, PieSliceShapeData) ||         //
+    ZA_IS_SAME(T, RectangleShapeData) ||        //
+    ZA_IS_SAME(T, RingShapeData) ||             //
+    ZA_IS_SAME(T, RingPieSliceShapeData) ||     //
+    ZA_IS_SAME(T, RoundedRectangleShapeData) || //
+    ZA_IS_SAME(T, StarShapeData);
 
-} // namespace sf::priv
+} // namespace za::priv
 
 
-namespace sf
+namespace za
 {
 ////////////////////////////////////////////////////////////
 /// \brief Base class for all render targets (window, texture, ...)
 ///
 ////////////////////////////////////////////////////////////
-class [[nodiscard]] SFML_GRAPHICS_API RenderTarget
+class [[nodiscard]] ZA_GRAPHICS_API RenderTarget
 {
 public:
     ////////////////////////////////////////////////////////////
@@ -970,7 +970,7 @@ public:
         renderTarget(theRenderTarget),
         renderStates(theRenderStates)
         {
-            SFML_BASE_ASSERT(renderTarget.m_autoBatchMode != AutoBatchMode::Disabled);
+            ZA_ASSERT(renderTarget.m_autoBatchMode != AutoBatchMode::Disabled);
             renderTarget.flushIfNeeded(renderStates);
         }
 
@@ -1040,23 +1040,23 @@ private:
     base::InPlacePImpl<Impl, 768> m_impl; //!< Implementation details
 };
 
-} // namespace sf
+} // namespace za
 
 
 ////////////////////////////////////////////////////////////
-/// \class sf::RenderTarget
+/// \class za::RenderTarget
 /// \ingroup graphics
 ///
-/// `sf::RenderTarget` defines the common behavior of all the
+/// `za::RenderTarget` defines the common behavior of all the
 /// 2D render targets usable in the graphics module. It makes
 /// it possible to draw 2D entities like sprites, shapes, text
 /// without using any OpenGL command directly.
 ///
-/// A `sf::RenderTarget` is also able to use views (`sf::View`),
+/// A `za::RenderTarget` is also able to use views (`za::View`),
 /// which are a kind of 2D cameras. With views you can globally
 /// scroll, rotate or zoom everything that is drawn,
 /// without having to transform every single entity. See the
-/// documentation of `sf::View` for more details and sample pieces of
+/// documentation of `za::View` for more details and sample pieces of
 /// code about this class.
 ///
 /// On top of that, render targets are still able to render direct
@@ -1070,7 +1070,7 @@ private:
 /// works in multithreaded environments. Please ensure you only move
 /// render targets within the same thread.
 ///
-/// \see `sf::RenderWindow`, `sf::RenderTexture`, `sf::View`
+/// \see `za::RenderWindow`, `za::RenderTexture`, `za::View`
 ///
 ////////////////////////////////////////////////////////////
 
@@ -1081,47 +1081,47 @@ private:
 
 
 
-#include <SFML/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
+#include <Zancle/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Graphics/BlendMode.hpp"
-#include "SFML/Graphics/Color.hpp"
-#include "SFML/Graphics/DrawableBatch.hpp"
-#include "SFML/Graphics/DrawableBatchUtils.hpp"
-#include "SFML/Graphics/Font.hpp"
-#include "SFML/Graphics/GraphicsContext.hpp"
-#include "SFML/Graphics/PrimitiveType.hpp"
-#include "SFML/Graphics/RenderStates.hpp"
-#include "SFML/Graphics/RenderTarget.hpp"
-#include "SFML/Graphics/Shader.hpp"
-#include "SFML/Graphics/Shape.hpp"
-#include "SFML/Graphics/Sprite.hpp"
-#include "SFML/Graphics/StencilMode.hpp"
-#include "SFML/Graphics/Text.hpp"
-#include "SFML/Graphics/Texture.hpp"
-#include "SFML/Graphics/Transform.hpp"
-#include "SFML/Graphics/Vertex.hpp"
-#include "SFML/Graphics/VertexBuffer.hpp"
-#include "SFML/Graphics/View.hpp"
+#include "Zancle/Graphics/BlendMode.hpp"
+#include "Zancle/Graphics/Color.hpp"
+#include "Zancle/Graphics/DrawableBatch.hpp"
+#include "Zancle/Graphics/DrawableBatchUtils.hpp"
+#include "Zancle/Graphics/Font.hpp"
+#include "Zancle/Graphics/GraphicsContext.hpp"
+#include "Zancle/Graphics/PrimitiveType.hpp"
+#include "Zancle/Graphics/RenderStates.hpp"
+#include "Zancle/Graphics/RenderTarget.hpp"
+#include "Zancle/Graphics/Shader.hpp"
+#include "Zancle/Graphics/Shape.hpp"
+#include "Zancle/Graphics/Sprite.hpp"
+#include "Zancle/Graphics/StencilMode.hpp"
+#include "Zancle/Graphics/Text.hpp"
+#include "Zancle/Graphics/Texture.hpp"
+#include "Zancle/Graphics/Transform.hpp"
+#include "Zancle/Graphics/Vertex.hpp"
+#include "Zancle/Graphics/VertexBuffer.hpp"
+#include "Zancle/Graphics/View.hpp"
 
-#include "SFML/GLUtils/GLCheck.hpp"
-#include "SFML/GLUtils/GLVAOGroup.hpp"
-#include "SFML/GLUtils/Glad.hpp"
+#include "Zancle/GLUtils/GLCheck.hpp"
+#include "Zancle/GLUtils/GLVAOGroup.hpp"
+#include "Zancle/GLUtils/Glad.hpp"
 
-#include "SFML/System/Err.hpp"
-#include "SFML/System/Rect.hpp"
+#include "Zancle/Err/Err.hpp"
+#include "Zancle/System/Rect.hpp"
 
-#include "SFML/Base/Algorithm.hpp"
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Builtins/OffsetOf.hpp"
-#include "SFML/Base/FastSinCos.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/Math/Lround.hpp"
-#include "SFML/Base/MinMax.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "ZancleBase/Algorithm.hpp"
+#include "Zancle/Diagnostic/Assert.hpp"
+#include "ZancleBase/Builtins/OffsetOf.hpp"
+#include "ZancleBase/FastSinCos.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Math/Lround.hpp"
+#include "Zancle/Math/MinMax.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include <atomic>
 
@@ -1149,7 +1149,7 @@ constexpr IdType invalidId{0ul};
 
 ////////////////////////////////////////////////////////////
 // Maximum supported number of render targets or contexts
-constexpr sf::base::SizeT maxIdCount{256ul};
+constexpr zb::SizeT maxIdCount{256ul};
 
 
 ////////////////////////////////////////////////////////////
@@ -1161,7 +1161,7 @@ constinit std::atomic<IdType> contextRenderTargetMap[maxIdCount]{};
 // Check if a render target with the given ID is active in the current context
 [[nodiscard]] bool isActive(const IdType contextId, const IdType id)
 {
-    SFML_BASE_ASSERT(contextId < maxIdCount);
+    ZA_ASSERT(contextId < maxIdCount);
 
     const auto renderTargetId = contextRenderTargetMap[contextId].load();
     return (renderTargetId != invalidId) && (renderTargetId == id);
@@ -1169,21 +1169,21 @@ constinit std::atomic<IdType> contextRenderTargetMap[maxIdCount]{};
 
 
 ////////////////////////////////////////////////////////////
-#define SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(fnName, sfEnumType, ...)                                        \
+#define ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(fnName, sfEnumType, ...)                                        \
     [[nodiscard, gnu::always_inline, gnu::flatten, gnu::const]] constexpr GLenum fnName(const sfEnumType sfEnumValue) \
     {                                                                                                                 \
         constexpr GLenum glValues[] __VA_ARGS__;                                                                      \
                                                                                                                       \
-        SFML_BASE_ASSERT(static_cast<unsigned int>(sfEnumValue) < ::sf::base::getArraySize(glValues));                \
+        ZA_ASSERT(static_cast<unsigned int>(sfEnumValue) < ::zb::getArraySize(glValues));                \
         return glValues[static_cast<unsigned int>(sfEnumValue)];                                                      \
     }
 
 
 ////////////////////////////////////////////////////////////
-// Convert an sf::BlendMode::Factor constant to the corresponding OpenGL constant.
-SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
+// Convert an za::BlendMode::Factor constant to the corresponding OpenGL constant.
+ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
     factorToGlConstant,
-    sf::BlendMode::Factor,
+    za::BlendMode::Factor,
     {GL_ZERO,
      GL_ONE,
      GL_SRC_COLOR,
@@ -1197,66 +1197,66 @@ SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
 
 
 ////////////////////////////////////////////////////////////
-// Convert an sf::BlendMode::Equation constant to the corresponding OpenGL constant.
-SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(equationToGlConstant,
-                                              sf::BlendMode::Equation,
+// Convert an za::BlendMode::Equation constant to the corresponding OpenGL constant.
+ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(equationToGlConstant,
+                                              za::BlendMode::Equation,
                                               {GL_FUNC_ADD, GL_FUNC_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT, GL_MIN, GL_MAX});
 
 
 ////////////////////////////////////////////////////////////
 // Convert an UpdateOperation constant to the corresponding OpenGL constant.
-SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(stencilOperationToGlConstant,
-                                              sf::StencilUpdateOperation,
+ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(stencilOperationToGlConstant,
+                                              za::StencilUpdateOperation,
                                               {GL_KEEP, GL_ZERO, GL_REPLACE, GL_INCR, GL_DECR, GL_INVERT});
 
 
 ////////////////////////////////////////////////////////////
 // Convert a Comparison constant to the corresponding OpenGL constant.
-SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
+ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
     stencilFunctionToGlConstant,
-    sf::StencilComparison,
+    za::StencilComparison,
     {GL_NEVER, GL_LESS, GL_LEQUAL, GL_GREATER, GL_GEQUAL, GL_EQUAL, GL_NOTEQUAL, GL_ALWAYS});
 
 
 ////////////////////////////////////////////////////////////
-SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
+ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
     primitiveTypeToOpenGLMode,
-    sf::PrimitiveType,
+    za::PrimitiveType,
     {GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN});
 
 
 ////////////////////////////////////////////////////////////
-#undef SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN
+#undef ZA_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN
 
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] inline sf::IntRect getMultipliedBySizeAndRoundedRect(
-    const sf::Vector2u   renderTargetSize,
-    const sf::FloatRect& inputRect)
+[[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] inline za::IntRect getMultipliedBySizeAndRoundedRect(
+    const za::Vector2u   renderTargetSize,
+    const za::FloatRect& inputRect)
 {
     const auto [width, height] = renderTargetSize.toVector2f();
 
-    return sf::Rect<long>({SFML_BASE_MATH_LROUNDF(width * inputRect.position.x),
-                           SFML_BASE_MATH_LROUNDF(height * inputRect.position.y)},
-                          {SFML_BASE_MATH_LROUNDF(width * inputRect.size.x),
-                           SFML_BASE_MATH_LROUNDF(height * inputRect.size.y)})
-        .to<sf::IntRect>();
+    return za::Rect<long>({ZA_MATH_LROUNDF(width * inputRect.position.x),
+                           ZA_MATH_LROUNDF(height * inputRect.position.y)},
+                          {ZA_MATH_LROUNDF(width * inputRect.size.x),
+                           ZA_MATH_LROUNDF(height * inputRect.size.y)})
+        .to<za::IntRect>();
 }
 
 
 ////////////////////////////////////////////////////////////
-[[gnu::always_inline, gnu::flatten]] inline void streamVerticesToGPU(const sf::Vertex* vertexData, const sf::base::SizeT vertexCount)
+[[gnu::always_inline, gnu::flatten]] inline void streamVerticesToGPU(const za::Vertex* vertexData, const zb::SizeT vertexCount)
 {
     glCheck(
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(sizeof(sf::Vertex) * vertexCount), vertexData, GL_STREAM_DRAW));
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(sizeof(za::Vertex) * vertexCount), vertexData, GL_STREAM_DRAW));
 }
 
 
 ////////////////////////////////////////////////////////////
-[[gnu::always_inline, gnu::flatten]] inline void streamIndicesToGPU(const sf::IndexType*  indexData,
-                                                                    const sf::base::SizeT indexCount)
+[[gnu::always_inline, gnu::flatten]] inline void streamIndicesToGPU(const za::IndexType*  indexData,
+                                                                    const zb::SizeT indexCount)
 {
     glCheck(glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                         static_cast<GLsizeiptr>(sizeof(sf::IndexType) * indexCount),
+                         static_cast<GLsizeiptr>(sizeof(za::IndexType) * indexCount),
                          indexData,
                          GL_STREAM_DRAW));
 }
@@ -1265,60 +1265,60 @@ SFML_PRIV_DEFINE_ENUM_TO_GLENUM_CONVERSION_FN(
 ////////////////////////////////////////////////////////////
 void setupVertexAttribPointers()
 {
-#define SFML_PRIV_OFFSETOF(...) reinterpret_cast<const void*>(SFML_BASE_OFFSETOF(__VA_ARGS__))
+#define ZA_PRIV_OFFSETOF(...) reinterpret_cast<const void*>(ZA_OFFSETOF(__VA_ARGS__))
 
-    // Hardcoded layout location `0u` for `sf_a_position`
+    // Hardcoded layout location `0u` for `za_a_position`
     glCheck(glEnableVertexAttribArray(0u));
     glCheck(glVertexAttribPointer(/*      index */ 0u,
                                   /*       size */ 2,
                                   /*       type */ GL_FLOAT,
                                   /* normalized */ GL_FALSE,
-                                  /*     stride */ sizeof(sf::Vertex),
-                                  /*     offset */ SFML_PRIV_OFFSETOF(sf::Vertex, position)));
+                                  /*     stride */ sizeof(za::Vertex),
+                                  /*     offset */ ZA_PRIV_OFFSETOF(za::Vertex, position)));
 
-    // Hardcoded layout location `1u` for `sf_a_color`
+    // Hardcoded layout location `1u` for `za_a_color`
     glCheck(glEnableVertexAttribArray(1u));
     glCheck(glVertexAttribPointer(/*      index */ 1u,
                                   /*       size */ 4,
                                   /*       type */ GL_UNSIGNED_BYTE,
                                   /* normalized */ GL_TRUE,
-                                  /*     stride */ sizeof(sf::Vertex),
-                                  /*     offset */ SFML_PRIV_OFFSETOF(sf::Vertex, color)));
+                                  /*     stride */ sizeof(za::Vertex),
+                                  /*     offset */ ZA_PRIV_OFFSETOF(za::Vertex, color)));
 
-    // Hardcoded layout location `2u` for `sf_a_texCoord`
+    // Hardcoded layout location `2u` for `za_a_texCoord`
     glCheck(glEnableVertexAttribArray(2u));
     glCheck(glVertexAttribPointer(/*      index */ 2u,
                                   /*       size */ 2,
                                   /*       type */ GL_FLOAT,
                                   /* normalized */ GL_FALSE,
-                                  /*     stride */ sizeof(sf::Vertex),
-                                  /*     offset */ SFML_PRIV_OFFSETOF(sf::Vertex, texCoords)));
+                                  /*     stride */ sizeof(za::Vertex),
+                                  /*     offset */ ZA_PRIV_OFFSETOF(za::Vertex, texCoords)));
 
-#undef SFML_PRIV_OFFSETOF
+#undef ZA_PRIV_OFFSETOF
 }
 
 
 ////////////////////////////////////////////////////////////
 constexpr unsigned int precomputedQuadIndices[]{
-#include "SFML/Graphics/PrecomputedQuadIndices.inl"
+#include "Zancle/Graphics/PrecomputedQuadIndices.inl"
 };
 
 
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
 ////////////////////////////////////////////////////////////
 struct [[nodiscard]] PersistentGPUAutoBatchState
 {
-    enum : sf::base::SizeT
+    enum : zb::SizeT
     {
         maxFramesInFlight = 3u //!< Number of frames in flight for GPU autobatching
     };
 
-    sf::base::SizeT indexOffset{0u};  //!< Index offset for GPU autobatching
-    sf::base::SizeT vertexOffset{0u}; //!< Vertex offset for GPU autobatching
-    sf::base::SizeT numVertices{0u};  //!< Vertex count for GPU autobatching
+    zb::SizeT indexOffset{0u};  //!< Index offset for GPU autobatching
+    zb::SizeT vertexOffset{0u}; //!< Vertex offset for GPU autobatching
+    zb::SizeT numVertices{0u};  //!< Vertex count for GPU autobatching
 
     GLsync          fences[maxFramesInFlight]{}; //!< Fences for GPU autobatching
-    sf::base::SizeT currentFenceIndex{0u};       //!< Cycles `0`, `1`, ..., `maxFramesInFlight - 1`
+    zb::SizeT currentFenceIndex{0u};       //!< Cycles `0`, `1`, ..., `maxFramesInFlight - 1`
 };
 #endif
 
@@ -1326,7 +1326,7 @@ struct [[nodiscard]] PersistentGPUAutoBatchState
 } // namespace
 
 
-namespace sf
+namespace za
 {
 ////////////////////////////////////////////////////////////
 /// \brief Render states cache
@@ -1368,7 +1368,7 @@ struct [[nodiscard]] RenderTarget::Impl
     ////////////////////////////////////////////////////////////
     CPUDrawableBatch cpuAutoBatch; //!< Internal CPU autobatch
 
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
     PersistentGPUDrawableBatch                    gpuAutoBatch;        //!< Internal GPU autobatch
     RenderTargetImpl::PersistentGPUAutoBatchState gpuAutoBatchState{}; //!< State for GPU autobatching
 #endif
@@ -1396,21 +1396,21 @@ struct [[nodiscard]] RenderTarget::Impl
 ////////////////////////////////////////////////////////////
 void RenderTarget::addToAutoBatch(auto&&... xs)
 {
-    SFML_BASE_ASSERT(m_autoBatchMode != AutoBatchMode::Disabled);
+    ZA_ASSERT(m_autoBatchMode != AutoBatchMode::Disabled);
 
-#ifdef SFML_OPENGL_ES
-    m_impl->cpuAutoBatch.add(SFML_BASE_FORWARD(xs)...);
+#ifdef ZA_OPENGL_ES
+    m_impl->cpuAutoBatch.add(ZA_FORWARD(xs)...);
 #else
     if (m_autoBatchMode == AutoBatchMode::CPUStorage)
     {
-        m_impl->cpuAutoBatch.add(SFML_BASE_FORWARD(xs)...);
+        m_impl->cpuAutoBatch.add(ZA_FORWARD(xs)...);
         return;
     }
 
-    SFML_BASE_ASSERT(m_autoBatchMode == AutoBatchMode::GPUStorage);
+    ZA_ASSERT(m_autoBatchMode == AutoBatchMode::GPUStorage);
 
     const auto prevVertices = m_impl->gpuAutoBatch.getNumVertices();
-    m_impl->gpuAutoBatch.add(SFML_BASE_FORWARD(xs)...);
+    m_impl->gpuAutoBatch.add(ZA_FORWARD(xs)...);
     m_impl->gpuAutoBatchState.numVertices += m_impl->gpuAutoBatch.getNumVertices() - prevVertices;
 #endif
 }
@@ -1427,15 +1427,15 @@ template void RenderTarget::addToAutoBatch(const Vertex* const, const base::Size
 ////////////////////////////////////////////////////////////
 base::SizeT RenderTarget::getAutoBatchNumVertices() const
 {
-    SFML_BASE_ASSERT(m_autoBatchMode != AutoBatchMode::Disabled);
+    ZA_ASSERT(m_autoBatchMode != AutoBatchMode::Disabled);
 
-#ifdef SFML_OPENGL_ES
+#ifdef ZA_OPENGL_ES
     return m_impl->cpuAutoBatch.getNumVertices();
 #else
     if (m_autoBatchMode == AutoBatchMode::CPUStorage)
         return m_impl->cpuAutoBatch.getNumVertices();
 
-    SFML_BASE_ASSERT(m_autoBatchMode == AutoBatchMode::GPUStorage);
+    ZA_ASSERT(m_autoBatchMode == AutoBatchMode::GPUStorage);
     return m_impl->gpuAutoBatchState.numVertices;
 #endif
 }
@@ -1473,7 +1473,7 @@ RenderTarget& RenderTarget::operator=(RenderTarget&&) noexcept = default;
     m_currentDrawStats = {};
 
     // Unbind texture to fix RenderTexture preventing clear
-    unapplyTexture(); // See https://en.sfml-dev.org/forums/index.php?topic=9350
+    unapplyTexture(); // See https://en.zancle-dev.org/forums/index.php?topic=9350
 
     // Apply the view (scissor testing can affect clearing)
     if (!m_impl->cache.enable || m_impl->cache.viewChanged)
@@ -1623,7 +1623,7 @@ Vector2i RenderTarget::mapCoordsToPixel(const Vector2f point, const View& view) 
 
     // Then convert to viewport coordinates
     const auto viewport = getViewport(view).to<FloatRect>();
-    return ((normalized.componentWiseMul({1.f, -1.f}) + sf::Vector2f{1.f, 1.f})
+    return ((normalized.componentWiseMul({1.f, -1.f}) + za::Vector2f{1.f, 1.f})
                 .componentWiseMul({0.5f, 0.5f})
                 .componentWiseMul(viewport.size) +
             viewport.position)
@@ -1694,7 +1694,7 @@ void RenderTarget::draw(const Texture& texture, const TextureDrawParams& params,
 ////////////////////////////////////////////////////////////
 void RenderTarget::draw(const Sprite& sprite, const RenderStates& states)
 {
-    SFML_BASE_ASSERT(states.texture != nullptr);
+    ZA_ASSERT(states.texture != nullptr);
 
     if (m_autoBatchMode != AutoBatchMode::Disabled)
     {
@@ -1767,7 +1767,7 @@ struct [[nodiscard]] RenderTarget::DrawGuard
 
     [[gnu::always_inline]] ~DrawGuard()
     {
-        SFML_BASE_ASSERT(renderTarget.m_lastRenderStates == renderStates); // TODO P1: remove?
+        ZA_ASSERT(renderTarget.m_lastRenderStates == renderStates); // TODO P1: remove?
         renderTarget.cleanupDraw(renderStates);
     }
 };
@@ -1818,7 +1818,7 @@ void RenderTarget::immediateDrawIndexedQuads(const Vertex*       vertexData,
                                              const PrimitiveType type,
                                              const RenderStates& states)
 {
-    SFML_BASE_ASSERT(vertexCount % 4u == 0u);
+    ZA_ASSERT(vertexCount % 4u == 0u);
 
     immediateDrawIndexedVertices(vertexData, vertexCount, RenderTargetImpl::precomputedQuadIndices, vertexCount / 4u * 6u, type, states);
 }
@@ -1833,7 +1833,7 @@ void RenderTarget::immediateDrawPersistentMappedIndexedVertices(
     [[maybe_unused]] const PrimitiveType               type,
     [[maybe_unused]] const RenderStates&               states)
 {
-#ifdef SFML_OPENGL_ES
+#ifdef ZA_OPENGL_ES
     priv::err() << "FATAL ERROR: Persistent OpenGL buffers are not available in OpenGL ES";
     base::abort();
 #else
@@ -1851,7 +1851,7 @@ void RenderTarget::immediateDrawPersistentMappedIndexedVertices(
 ////////////////////////////////////////////////////////////
 void RenderTarget::immediateDrawDrawableBatch(const CPUDrawableBatch& drawableBatch, RenderStates states)
 {
-    SFML_BASE_ASSERT(drawableBatch.m_storage.indices.size() % 3u == 0u);
+    ZA_ASSERT(drawableBatch.m_storage.indices.size() % 3u == 0u);
 
     states.transform *= drawableBatch.getTransform();
 
@@ -1949,7 +1949,7 @@ void RenderTarget::draw(const priv::ShapeDataConcept auto& shapeData, const Rend
         return;
     }
 
-    SFML_BASE_ASSERT(m_impl->cpuAutoBatch.getNumVertices() == 0u);
+    ZA_ASSERT(m_impl->cpuAutoBatch.getNumVertices() == 0u);
 
     m_impl->cpuAutoBatch.add(shapeData);
     immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states);
@@ -1981,7 +1981,7 @@ void RenderTarget::draw(const Font& font, const TextData& textData, RenderStates
         return;
     }
 
-    SFML_BASE_ASSERT(m_impl->cpuAutoBatch.getNumVertices() == 0u);
+    ZA_ASSERT(m_impl->cpuAutoBatch.getNumVertices() == 0u);
 
     m_impl->cpuAutoBatch.add(font, textData);
     draw(m_impl->cpuAutoBatch, states);
@@ -2034,7 +2034,7 @@ void RenderTarget::drawIndexedQuads(const Vertex* const vertexData,
                                     const PrimitiveType type,
                                     const RenderStates& states)
 {
-    SFML_BASE_ASSERT(vertexCount % 4u == 0u);
+    ZA_ASSERT(vertexCount % 4u == 0u);
     drawIndexedVertices(vertexData, vertexCount, RenderTargetImpl::precomputedQuadIndices, vertexCount / 4u * 6u, type, states);
 }
 
@@ -2072,7 +2072,7 @@ bool RenderTarget::setActive(const bool active)
         (active && isAlreadyActive) || (!active && !isAlreadyActive))
         return true;
 
-    SFML_BASE_ASSERT(contextId < RenderTargetImpl::maxIdCount);
+    ZA_ASSERT(contextId < RenderTargetImpl::maxIdCount);
     std::atomic<RenderTargetImpl::IdType>& renderTargetId = RenderTargetImpl::contextRenderTargetMap[contextId];
 
     const auto loadedRenderTargetId = renderTargetId.load();
@@ -2080,7 +2080,7 @@ bool RenderTarget::setActive(const bool active)
     // Deactivation
     if (!active)
     {
-        SFML_BASE_ASSERT(loadedRenderTargetId != RenderTargetImpl::invalidId);
+        ZA_ASSERT(loadedRenderTargetId != RenderTargetImpl::invalidId);
         renderTargetId.store(RenderTargetImpl::invalidId);
 
         m_impl->cache.enable = false;
@@ -2100,8 +2100,8 @@ bool RenderTarget::setActive(const bool active)
     }
 
     // Activation on a different context
-    SFML_BASE_ASSERT(loadedRenderTargetId != RenderTargetImpl::invalidId);
-    SFML_BASE_ASSERT(loadedRenderTargetId != m_impl->id);
+    ZA_ASSERT(loadedRenderTargetId != RenderTargetImpl::invalidId);
+    ZA_ASSERT(loadedRenderTargetId != m_impl->id);
     renderTargetId.store(m_impl->id);
 
     m_impl->cache.enable = false;
@@ -2122,7 +2122,7 @@ void RenderTarget::resetGLStatesImpl()
 {
 // Workaround for states not being properly reset on
 // macOS unless a context switch really takes place
-#if defined(SFML_SYSTEM_MACOS)
+#if defined(ZA_SYSTEM_MACOS)
     if (!setActive(false))
         priv::err() << "Failed to set render target inactive";
 #endif
@@ -2130,7 +2130,7 @@ void RenderTarget::resetGLStatesImpl()
     if (!setActive(true))
         return;
 
-#ifdef SFML_DEBUG
+#ifdef ZA_DEBUG
     // Make sure that the user didn't leave an unchecked OpenGL error
     if (const GLenum error = glGetError(); error != GL_NO_ERROR)
         priv::err() << "OpenGL error (" << error << ") detected in user code, you should check for errors with glGetError()";
@@ -2178,7 +2178,7 @@ RenderTarget::DrawStatistics RenderTarget::flush()
     if (m_autoBatchMode == AutoBatchMode::Disabled)
         return m_currentDrawStats;
 
-#ifdef SFML_OPENGL_ES
+#ifdef ZA_OPENGL_ES
     immediateDrawDrawableBatch(m_impl->cpuAutoBatch, m_lastRenderStates);
     m_impl->cpuAutoBatch.clear();
     return m_currentDrawStats;
@@ -2191,7 +2191,7 @@ RenderTarget::DrawStatistics RenderTarget::flush()
         return m_currentDrawStats;
     }
 
-    SFML_BASE_ASSERT(m_autoBatchMode == AutoBatchMode::GPUStorage);
+    ZA_ASSERT(m_autoBatchMode == AutoBatchMode::GPUStorage);
 
     const auto vertexOffset = m_impl->gpuAutoBatchState.vertexOffset;
     const auto vertexCount  = m_impl->gpuAutoBatch.getNumVertices() - vertexOffset;
@@ -2224,7 +2224,7 @@ RenderTarget::DrawStatistics RenderTarget::flush()
 ////////////////////////////////////////////////////////////
 void RenderTarget::syncGPUStartFrame()
 {
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
     auto& fenceToWaitOn = m_impl->gpuAutoBatchState.fences[m_impl->gpuAutoBatchState.currentFenceIndex];
 
     if (!fenceToWaitOn) // No need to wait
@@ -2256,9 +2256,9 @@ void RenderTarget::syncGPUStartFrame()
 ////////////////////////////////////////////////////////////
 void RenderTarget::syncGPUEndFrame()
 {
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
     auto& fenceToCreate = m_impl->gpuAutoBatchState.fences[m_impl->gpuAutoBatchState.currentFenceIndex];
-    SFML_BASE_ASSERT(fenceToCreate == nullptr);
+    ZA_ASSERT(fenceToCreate == nullptr);
 
     fenceToCreate = glCheck(glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0));
     if (fenceToCreate == nullptr) [[unlikely]]
@@ -2384,7 +2384,7 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
 {
     // GL_FRAMEBUFFER_SRGB is not available on OpenGL ES
     // If a framebuffer supports sRGB, it will always be enabled on OpenGL ES
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
     // Enable or disable sRGB encoding
     // This is needed for drivers that do not check the format of the surface drawn to before applying sRGB conversion
     if (!m_impl->cache.enable)
@@ -2480,7 +2480,7 @@ void RenderTarget::setupDrawMVP(const Transform& renderStatesTransform,
                                         trsfm.a02, trsfm.a12, 0.f, 1.f};
     // clang-format on
 
-    // Upload uniform data to GPU (hardcoded layout location `0u` for `sf_u_mvpMatrix`)
+    // Upload uniform data to GPU (hardcoded layout location `0u` for `za_u_mvpMatrix`)
     glCheck(glUniformMatrix4fv(/* location */ 0u, /* count */ 1, /* transpose */ GL_FALSE, transformMatrixBuffer));
 }
 
@@ -2563,7 +2563,7 @@ void RenderTarget::invokePrimitiveDrawCallIndexedBaseVertex(
     [[maybe_unused]] const base::SizeT   indexOffset,
     [[maybe_unused]] const base::SizeT   vertexOffset)
 {
-#ifdef SFML_OPENGL_ES
+#ifdef ZA_OPENGL_ES
     priv::err() << "FATAL ERROR: `glDrawElementsBaseVertex` only available in OpenGL ES 3.2+ (unsupported)";
     base::abort();
 #else
@@ -2577,7 +2577,7 @@ void RenderTarget::invokePrimitiveDrawCallIndexedBaseVertex(
 #endif
 }
 
-} // namespace sf
+} // namespace za
 
 ////////////////////////////////////////////////////////////
 // Render states caching strategies
@@ -2594,7 +2594,7 @@ void RenderTarget::invokePrimitiveDrawCallIndexedBaseVertex(
 //
 // * Texture
 //   Storing the pointer or OpenGL ID of the last used texture
-//   is not enough; if the sf::Texture instance is destroyed,
+//   is not enough; if the za::Texture instance is destroyed,
 //   both the pointer and the OpenGL ID might be recycled in
 //   a new texture instance. We need to use our own unique
 //   identifier system to ensure consistent caching.

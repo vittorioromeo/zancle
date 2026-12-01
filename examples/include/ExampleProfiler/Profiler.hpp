@@ -1,55 +1,60 @@
 #pragma once
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Span.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Vocabulary/Span.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #ifdef SFEX_PROFILER_ENABLED
-    #include "SFML/System/Clock.hpp"
-    #include "SFML/System/IO.hpp"
-    #include "SFML/System/Time.hpp"
+    #include "Zancle/Fmt/Fmt.hpp"
+    #include "Zancle/Fmt/FmtNumeric.hpp"
 
-    #include "SFML/Base/Abort.hpp"
-    #include "SFML/Base/Fmt/Fmt.hpp"
-    #include "SFML/Base/Fmt/FmtNumeric.hpp"
+    #include "Zancle/IO/IO.hpp"
+
+    #include "Zancle/Chrono/Clock.hpp"
+    #include "Zancle/Chrono/Time.hpp"
+
+    #include "Zancle/Base/Abort.hpp"
 #endif
 
 
 namespace sfex
 {
 ////////////////////////////////////////////////////////////
-using NodeId = sf::base::SizeT;
+using NodeId = za::SizeT;
 
 
 ////////////////////////////////////////////////////////////
-inline constexpr auto          nullNode = static_cast<NodeId>(-1u);
-inline constexpr NodeId        maxNodes = 512u;
-inline constexpr sf::base::I64 nullTime = -1;
+inline constexpr auto    nullNode = static_cast<NodeId>(-1u);
+inline constexpr NodeId  maxNodes = 512u;
+inline constexpr za::I64 nullTime = -1;
 
 
 ////////////////////////////////////////////////////////////
 struct [[nodiscard]] ScopeInfo // NOLINT(cppcoreguidelines-pro-type-member-init)
 {
-    sf::base::StringView label;
-    sf::base::StringView file;
-    sf::base::StringView func;
+    za::StringView label;
+    za::StringView file;
+    za::StringView func;
 
     int line;
 
-    sf::base::I64 timeUs;
+    za::I64 timeUs;
 
     NodeId nodeId;
     NodeId parentNodeId;
 
-    sf::base::SizeT depth;
+    za::SizeT depth;
 };
 
 } // namespace sfex
@@ -68,19 +73,16 @@ struct [[nodiscard]] Database
     NodeId nextNodeId    = 0u;
     NodeId currentNodeId = nullNode;
 
-    sf::base::SizeT currentDepth = 0u;
+    za::SizeT currentDepth = 0u;
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] ScopeInfo& initNode(const sf::base::StringView label,
-                                      const sf::base::StringView file,
-                                      const sf::base::StringView func,
-                                      const int                  line)
+    [[nodiscard]] ScopeInfo& initNode(const za::StringView label, const za::StringView file, const za::StringView func, const int line)
     {
         if (nextNodeId >= maxNodes) [[unlikely]]
         {
-            sf::base::printErrLn("SFEX Profiler: exceeded maximum number of nodes ({})", maxNodes);
-            sf::base::abort();
+            za::printErrLn("SFEX Profiler: exceeded maximum number of nodes ({})", maxNodes);
+            za::abort();
         }
 
         const NodeId id = nextNodeId++;
@@ -110,14 +112,14 @@ struct [[nodiscard]] ScopeGuard
 {
     ////////////////////////////////////////////////////////////
     ScopeInfo& scopeInfo;
-    sf::Time   startTime;
+    za::Time   startTime;
     NodeId     previousNodeId;
 
 
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] explicit ScopeGuard(ScopeInfo& theScopeInfo) :
         scopeInfo{theScopeInfo},
-        startTime{sf::Clock::now()},
+        startTime{za::Clock::now()},
         previousNodeId{priv::tlDatabase.currentNodeId}
     {
         auto& db = priv::tlDatabase;
@@ -133,7 +135,7 @@ struct [[nodiscard]] ScopeGuard
     {
         auto& db = priv::tlDatabase;
 
-        scopeInfo.timeUs = (sf::Clock::now() - startTime).asMicroseconds();
+        scopeInfo.timeUs = (za::Clock::now() - startTime).asMicroseconds();
         db.currentNodeId = previousNodeId;
         db.currentDepth  = scopeInfo.depth;
     }
@@ -146,10 +148,10 @@ struct [[nodiscard]] ScopeGuard
 namespace sfex
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline]] inline sf::base::Span<const ScopeInfo> getScopeInfos()
+[[nodiscard, gnu::always_inline]] inline za::Span<const ScopeInfo> getScopeInfos()
 {
 #ifdef SFEX_PROFILER_ENABLED
-    return sf::base::Span<const ScopeInfo>{priv::tlDatabase.nodes, priv::tlDatabase.nextNodeId};
+    return za::Span<const ScopeInfo>{priv::tlDatabase.nodes, priv::tlDatabase.nextNodeId};
 #else
     return {};
 #endif
@@ -198,9 +200,9 @@ namespace sfex
 
 ////////////////////////////////////////////////////////////
 // TODO P1: nicer interface?
-inline void populateNodes([[maybe_unused]] sf::base::Span<const ScopeInfo>             scopeInfos,
-                          [[maybe_unused]] sf::base::Vector<sf::base::Vector<NodeId>>& childrenMap,
-                          [[maybe_unused]] sf::base::Vector<NodeId>&                   rootNodes)
+inline void populateNodes([[maybe_unused]] za::Span<const ScopeInfo>       scopeInfos,
+                          [[maybe_unused]] za::Vector<za::Vector<NodeId>>& childrenMap,
+                          [[maybe_unused]] za::Vector<NodeId>&             rootNodes)
 {
 #ifdef SFEX_PROFILER_ENABLED
     childrenMap.resize(maxNodes);
@@ -278,7 +280,7 @@ inline void resetNodes()
 
 
 ////////////////////////////////////////////////////////////
-/// \class sf::Profiler
+/// \class za::Profiler
 /// \ingroup system
 ///
 /// TODO P1: docs

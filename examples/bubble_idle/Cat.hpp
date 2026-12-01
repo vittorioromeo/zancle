@@ -6,17 +6,19 @@
 
 #include "ExampleUtils/Progress.hpp"
 
-#include "SFML/System/Angle.hpp"
-#include "SFML/System/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Constants.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/Math/Fabs.hpp"
-#include "SFML/Base/Math/Sin.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/Remainder.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Math/Constants.hpp"
+#include "Zancle/Math/Fabs.hpp"
+#include "Zancle/Math/Remainder.hpp"
+#include "Zancle/Math/Sin.hpp"
+
+#include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -42,7 +44,7 @@ struct [[nodiscard]] Cat
     //
     // TODO P2: when more cat-specific structs accumulate, replace
     // `Optional<WardenBonkState>` (and friends like `astroState`) with a
-    // single `sf::base::Variant<...>` keyed off `CatType`.
+    // single `za::Variant<...>` keyed off `CatType`.
     struct [[nodiscard]] WardenBonkState
     {
         // Sequential phases: Windup raises the baton up-and-behind; Travel
@@ -58,7 +60,7 @@ struct [[nodiscard]] Cat
         //   - Return start = `cat.pawPosition`
         //   - Return end   = idle paw pose
         // Per-phase durations live in `GameConstants` so they're tunable.
-        enum class [[nodiscard]] Phase : sf::base::U8
+        enum class [[nodiscard]] Phase : za::U8
         {
             Windup,
             Travel,
@@ -66,21 +68,21 @@ struct [[nodiscard]] Cat
             Return,
         };
 
-        Phase                               phase   = Phase::Windup;
-        float                               phaseMs = 0.f; // counts down to 0
-        sf::base::Optional<sf::base::SizeT> pendingTargetIdx{sf::base::nullOpt};
+        Phase                   phase   = Phase::Windup;
+        float                   phaseMs = 0.f; // counts down to 0
+        za::Optional<za::SizeT> pendingTargetIdx{za::nullOpt};
     };
 
     ////////////////////////////////////////////////////////////
     Progress spawnEffectTimer{};
 
-    sf::Vec2f position;
+    za::Vec2f position;
 
     float     wobbleRadians{0.f};
     Countdown cooldown;
 
-    sf::Vec2f pawPosition;
-    sf::Angle pawRotation{sf::Angle::Zero};
+    za::Vec2f pawPosition;
+    za::Angle pawRotation{za::Angle::Zero};
 
     float pawOpacity = 255.f;
 
@@ -92,7 +94,7 @@ struct [[nodiscard]] Cat
 
     // Wardencat bonk animation state: lazily emplaced when a wardencat
     // starts a bonk action, reset when the return phase completes.
-    sf::base::Optional<WardenBonkState> wardenBonk{sf::base::nullOpt};
+    za::Optional<WardenBonkState> wardenBonk{za::nullOpt};
 
     // While > 0 the cat rocks side-to-side like a struck pendulum -- used by
     // the Warden's bonk to give the target a visible reaction. Ticked down
@@ -104,21 +106,21 @@ struct [[nodiscard]] Cat
     Countdown inspiredCountdown{};
     Countdown boostCountdown{};
 
-    sf::base::SizeT nameIdx;
+    za::SizeT nameIdx;
 
     TextShakeEffect textStatusShakeEffect{};
     TextShakeEffect textMoneyShakeEffect{};
 
-    sf::base::U32 hits = 0u;
+    za::U32 hits = 0u;
 
     CatType type;
 
-    sf::base::Optional<Transition> hexedTimer{sf::base::nullOpt};
-    sf::base::Optional<Transition> hexedCopyTimer{sf::base::nullOpt};
+    za::Optional<Transition> hexedTimer{za::nullOpt};
+    za::Optional<Transition> hexedCopyTimer{za::nullOpt};
 
     MoneyType moneyEarned = 0u;
 
-    sf::base::Optional<AstroState> astroState{sf::base::nullOpt};
+    za::Optional<AstroState> astroState{za::nullOpt};
 
     Countdown blinkCountdown{};
     Countdown blinkAnimCountdown{};
@@ -135,14 +137,14 @@ struct [[nodiscard]] Cat
     // the cat early by grabbing and shaking it: `napShakeProgress` (0..1)
     // accumulates drag motion and triggers wake-up on reaching 1.
     // `napWakeWobble` is a transient feedback rotation that decays to zero.
-    sf::base::Optional<Transition> napTransition{sf::base::nullOpt};
-    sf::base::Optional<Countdown>  napSleepCountdown{sf::base::nullOpt};
-    float                          napShakeProgress{0.f};
-    float                          napWakeWobble{0.f};
+    za::Optional<Transition> napTransition{za::nullOpt};
+    za::Optional<Countdown>  napSleepCountdown{za::nullOpt};
+    float                    napShakeProgress{0.f};
+    float                    napWakeWobble{0.f};
 
     // Transient per-frame kinematics used to derive a velocity-based tilt
     // while being dragged (and also the delta for `napShakeProgress`).
-    sf::Vec2f lastFramePosition{};
+    za::Vec2f lastFramePosition{};
     float     dragTiltRadians{0.f};
 
     // Per-cat retrigger countdown for the looping `sleep` sound. Reset to
@@ -171,7 +173,7 @@ struct [[nodiscard]] Cat
     {
         textStatusShakeEffect.update(deltaTime);
         textMoneyShakeEffect.update(deltaTime);
-        wobbleRadians = sf::base::remainder(wobbleRadians + deltaTime * 0.002f, sf::base::tau);
+        wobbleRadians = za::truncatedRemainder(wobbleRadians + deltaTime * 0.002f, za::tau);
     }
 
     ////////////////////////////////////////////////////////////
@@ -193,23 +195,23 @@ struct [[nodiscard]] Cat
     }
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::pure]] inline sf::base::Optional<Transition>& getHexedTimer()
+    [[nodiscard, gnu::always_inline, gnu::pure]] inline za::Optional<Transition>& getHexedTimer()
     {
-        SFML_BASE_ASSERT(isHexedOrCopyHexed());
+        ZA_ASSERT(isHexedOrCopyHexed());
         return hexedTimer.hasValue() ? hexedTimer : hexedCopyTimer;
     }
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::pure]] inline const sf::base::Optional<Transition>& getHexedTimer() const
+    [[nodiscard, gnu::always_inline, gnu::pure]] inline const za::Optional<Transition>& getHexedTimer() const
     {
-        SFML_BASE_ASSERT(isHexedOrCopyHexed());
+        ZA_ASSERT(isHexedOrCopyHexed());
         return hexedTimer.hasValue() ? hexedTimer : hexedCopyTimer;
     }
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::pure]] inline sf::Vec2f getDrawPosition(const bool enableBobbing) const
+    [[nodiscard, gnu::always_inline, gnu::pure]] inline za::Vec2f getDrawPosition(const bool enableBobbing) const
     {
-        return enableBobbing ? position + sf::Vec2f{0.f, sf::base::sin(wobbleRadians) * 7.f} : position;
+        return enableBobbing ? position + za::Vec2f{0.f, za::sin(wobbleRadians) * 7.f} : position;
     }
 
     ////////////////////////////////////////////////////////////
@@ -241,10 +243,10 @@ struct [[nodiscard]] Cat
     ////////////////////////////////////////////////////////////
     [[nodiscard, gnu::always_inline, gnu::pure]] inline bool isCloseToStartX() const noexcept
     {
-        SFML_BASE_ASSERT(type == CatType::Astro);
-        SFML_BASE_ASSERT(astroState.hasValue());
+        ZA_ASSERT(type == CatType::Astro);
+        ZA_ASSERT(astroState.hasValue());
 
-        return astroState->wrapped && sf::base::fabs(position.x - astroState->startX) < 400.f;
+        return astroState->wrapped && za::fabs(position.x - astroState->startX) < 400.f;
     }
 
     ////////////////////////////////////////////////////////////

@@ -1,15 +1,19 @@
 #include "Tst/Tst.hpp"
 
-#include "SFML/System/Atomic.hpp"
+#include "Zancle/Concurrency/Atomic.hpp"
 
-#include "SFML/System/Thread.hpp"
-#include "SFML/System/Time.hpp"
+#include "Zancle/Concurrency/Thread.hpp"
 
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/PtrDiffT.hpp"
-#include "SFML/Base/Trait/IsConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyRelocatable.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/PtrDiffT.hpp"
+
+#include "Zancle/Trait/IsConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
 
 
 namespace
@@ -20,40 +24,40 @@ namespace
 ////////////////////////////////////////////////////////////
 // Compile-time properties
 ////////////////////////////////////////////////////////////
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<bool>));
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<char>));
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<int>));
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<sf::base::U64>));
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<float>));
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<double>));
-static_assert(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::Atomic<int*>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<bool>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<char>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<int>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<za::U64>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<float>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<double>));
+static_assert(ZA_IS_TRIVIALLY_RELOCATABLE(za::Atomic<int*>));
 
 
 ////////////////////////////////////////////////////////////
-static_assert(sizeof(sf::Atomic<bool>) == 1u);
-static_assert(sizeof(sf::Atomic<char>) == 1u);
-static_assert(sizeof(sf::Atomic<sf::base::I8>) == 1u);
-static_assert(sizeof(sf::Atomic<sf::base::U8>) == 1u);
-static_assert(sizeof(sf::Atomic<sf::base::I16>) == 2u);
-static_assert(sizeof(sf::Atomic<sf::base::U16>) == 2u);
-static_assert(sizeof(sf::Atomic<sf::base::I32>) == 4u);
-static_assert(sizeof(sf::Atomic<sf::base::U32>) == 4u);
-static_assert(sizeof(sf::Atomic<sf::base::I64>) == 8u);
-static_assert(sizeof(sf::Atomic<sf::base::U64>) == 8u);
-static_assert(sizeof(sf::Atomic<float>) == 4u);
-static_assert(sizeof(sf::Atomic<double>) == 8u);
-static_assert(sizeof(sf::Atomic<int*>) == sizeof(int*));
+static_assert(sizeof(za::Atomic<bool>) == 1u);
+static_assert(sizeof(za::Atomic<char>) == 1u);
+static_assert(sizeof(za::Atomic<za::I8>) == 1u);
+static_assert(sizeof(za::Atomic<za::U8>) == 1u);
+static_assert(sizeof(za::Atomic<za::I16>) == 2u);
+static_assert(sizeof(za::Atomic<za::U16>) == 2u);
+static_assert(sizeof(za::Atomic<za::I32>) == 4u);
+static_assert(sizeof(za::Atomic<za::U32>) == 4u);
+static_assert(sizeof(za::Atomic<za::I64>) == 8u);
+static_assert(sizeof(za::Atomic<za::U64>) == 8u);
+static_assert(sizeof(za::Atomic<float>) == 4u);
+static_assert(sizeof(za::Atomic<double>) == 8u);
+static_assert(sizeof(za::Atomic<int*>) == sizeof(int*));
 
 
 ////////////////////////////////////////////////////////////
-static_assert(alignof(sf::Atomic<sf::base::I64>) >= 8u);
-static_assert(alignof(sf::Atomic<sf::base::U64>) >= 8u);
-static_assert(alignof(sf::Atomic<double>) >= 8u);
+static_assert(alignof(za::Atomic<za::I64>) >= 8u);
+static_assert(alignof(za::Atomic<za::U64>) >= 8u);
+static_assert(alignof(za::Atomic<double>) >= 8u);
 
 
 ////////////////////////////////////////////////////////////
-static_assert(!SFML_BASE_IS_CONSTRUCTIBLE(sf::Atomic<int>, const sf::Atomic<int>&));
-static_assert(!SFML_BASE_IS_CONSTRUCTIBLE(sf::Atomic<int>, sf::Atomic<int>&&));
+static_assert(!ZA_IS_CONSTRUCTIBLE(za::Atomic<int>, const za::Atomic<int>&));
+static_assert(!ZA_IS_CONSTRUCTIBLE(za::Atomic<int>, za::Atomic<int>&&));
 
 
 ////////////////////////////////////////////////////////////
@@ -63,30 +67,30 @@ static_assert(!SFML_BASE_IS_CONSTRUCTIBLE(sf::Atomic<int>, sf::Atomic<int>&&));
 template <typename A, typename T>
 concept HasFetchAnd = requires(A& a, T v) { a.fetchAndRelaxed(v); };
 
-static_assert(HasFetchAnd<sf::Atomic<int>, int>);
-static_assert(HasFetchAnd<sf::Atomic<sf::base::U64>, sf::base::U64>);
-static_assert(!HasFetchAnd<sf::Atomic<float>, float>);
-static_assert(!HasFetchAnd<sf::Atomic<double>, double>);
-static_assert(!HasFetchAnd<sf::Atomic<int*>, int*>);
+static_assert(HasFetchAnd<za::Atomic<int>, int>);
+static_assert(HasFetchAnd<za::Atomic<za::U64>, za::U64>);
+static_assert(!HasFetchAnd<za::Atomic<float>, float>);
+static_assert(!HasFetchAnd<za::Atomic<double>, double>);
+static_assert(!HasFetchAnd<za::Atomic<int*>, int*>);
 
 
 ////////////////////////////////////////////////////////////
 template <typename A, typename T>
 concept HasFetchAddT = requires(A& a, T v) { a.fetchAddRelaxed(v); };
 
-static_assert(HasFetchAddT<sf::Atomic<int>, int>);
-static_assert(HasFetchAddT<sf::Atomic<int*>, sf::base::PtrDiffT>); // pointer takes ptrdiff_t
-static_assert(!HasFetchAddT<sf::Atomic<float>, float>);            // floats have no fetchAdd
-static_assert(!HasFetchAddT<sf::Atomic<double>, double>);
+static_assert(HasFetchAddT<za::Atomic<int>, int>);
+static_assert(HasFetchAddT<za::Atomic<int*>, za::PtrDiffT>); // pointer takes ptrdiff_t
+static_assert(!HasFetchAddT<za::Atomic<float>, float>);      // floats have no fetchAdd
+static_assert(!HasFetchAddT<za::Atomic<double>, double>);
 
 
 ////////////////////////////////////////////////////////////
-// `sf::Atomic<bool>` must NOT expose any arithmetic / bitwise fetch op,
+// `za::Atomic<bool>` must NOT expose any arithmetic / bitwise fetch op,
 // matching `std`. Bool arithmetic is nonsensical and
 // the GCC/Clang `__atomic_fetch_*` builtins are not specified for it.
 ////////////////////////////////////////////////////////////
-static_assert(!HasFetchAddT<sf::Atomic<bool>, bool>);
-static_assert(!HasFetchAnd<sf::Atomic<bool>, bool>);
+static_assert(!HasFetchAddT<za::Atomic<bool>, bool>);
+static_assert(!HasFetchAnd<za::Atomic<bool>, bool>);
 
 
 ////////////////////////////////////////////////////////////
@@ -100,19 +104,19 @@ namespace
 {
     int dummy = 0;
 
-    sf::Atomic<sf::base::U32> a32{0u};
+    za::Atomic<za::U32> a32{0u};
     a32.waitOnceAcquire(0u);
 
-    sf::Atomic<sf::base::U64> a64{0u};
+    za::Atomic<za::U64> a64{0u};
     a64.waitOnceAcquire(0u);
 
-    sf::Atomic<float> af{0.0f};
+    za::Atomic<float> af{0.0f};
     af.waitOnceAcquire(0.0f);
 
-    sf::Atomic<double> ad{0.0};
+    za::Atomic<double> ad{0.0};
     ad.waitOnceAcquire(0.0);
 
-    sf::Atomic<int*> ap{&dummy};
+    za::Atomic<int*> ap{&dummy};
     ap.waitOnceAcquire(&dummy); // pointer wait must compile
 }
 
@@ -128,7 +132,7 @@ namespace
     int dummy = 0;
 
     // load: 3 orders
-    sf::Atomic<int> ai{0};
+    za::Atomic<int> ai{0};
     (void)ai.loadRelaxed();
     (void)ai.loadAcquire();
     (void)ai.loadSeqCst();
@@ -173,7 +177,7 @@ namespace
     (void)ai.fetchXorSeqCst(1);
 
     // fetchAdd / fetchSub (pointer) -- 5 orders x 2 ops
-    sf::Atomic<int*> ap2{&dummy};
+    za::Atomic<int*> ap2{&dummy};
     (void)ap2.fetchAddRelaxed(1);
     (void)ap2.fetchAddAcquire(1);
     (void)ap2.fetchAddRelease(1);
@@ -186,32 +190,32 @@ namespace
     (void)ap2.fetchSubSeqCst(1);
 
     // wait / waitUntil (4-byte) -- 3 orders x 2 ops
-    sf::Atomic<sf::base::U32> w32{0u};
+    za::Atomic<za::U32> w32{0u};
     w32.waitOnceRelaxed(0u);
     w32.waitOnceAcquire(0u);
     w32.waitOnceSeqCst(0u);
-    w32.waitUntilRelaxed([](sf::base::U32) { return true; });
-    w32.waitUntilAcquire([](sf::base::U32) { return true; });
-    w32.waitUntilSeqCst([](sf::base::U32) { return true; });
+    w32.waitUntilRelaxed([](za::U32) { return true; });
+    w32.waitUntilAcquire([](za::U32) { return true; });
+    w32.waitUntilSeqCst([](za::U32) { return true; });
 
     // wait / waitUntil (8-byte) -- 3 orders x 2 ops
-    sf::Atomic<sf::base::U64> w64{0u};
+    za::Atomic<za::U64> w64{0u};
     w64.waitOnceRelaxed(0u);
     w64.waitOnceAcquire(0u);
     w64.waitOnceSeqCst(0u);
-    w64.waitUntilRelaxed([](sf::base::U64) { return true; });
-    w64.waitUntilAcquire([](sf::base::U64) { return true; });
-    w64.waitUntilSeqCst([](sf::base::U64) { return true; });
+    w64.waitUntilRelaxed([](za::U64) { return true; });
+    w64.waitUntilAcquire([](za::U64) { return true; });
+    w64.waitUntilSeqCst([](za::U64) { return true; });
 }
 } // namespace
 
 
 ////////////////////////////////////////////////////////////
-static_assert(static_cast<int>(sf::MemoryOrder::Relaxed) == __ATOMIC_RELAXED);
-static_assert(static_cast<int>(sf::MemoryOrder::Acquire) == __ATOMIC_ACQUIRE);
-static_assert(static_cast<int>(sf::MemoryOrder::Release) == __ATOMIC_RELEASE);
-static_assert(static_cast<int>(sf::MemoryOrder::AcqRel) == __ATOMIC_ACQ_REL);
-static_assert(static_cast<int>(sf::MemoryOrder::SeqCst) == __ATOMIC_SEQ_CST);
+static_assert(static_cast<int>(za::MemoryOrder::Relaxed) == __ATOMIC_RELAXED);
+static_assert(static_cast<int>(za::MemoryOrder::Acquire) == __ATOMIC_ACQUIRE);
+static_assert(static_cast<int>(za::MemoryOrder::Release) == __ATOMIC_RELEASE);
+static_assert(static_cast<int>(za::MemoryOrder::AcqRel) == __ATOMIC_ACQ_REL);
+static_assert(static_cast<int>(za::MemoryOrder::SeqCst) == __ATOMIC_SEQ_CST);
 
 
 ////////////////////////////////////////////////////////////
@@ -222,7 +226,7 @@ namespace
 template <typename T>
 void singleThreadedRoundTrip(const T initial, const T other)
 {
-    sf::Atomic<T> a{initial};
+    za::Atomic<T> a{initial};
     CHECK(a.loadRelaxed() == initial);
     CHECK(a.loadAcquire() == initial);
     CHECK(a.loadSeqCst() == initial);
@@ -242,7 +246,7 @@ void singleThreadedRoundTrip(const T initial, const T other)
 template <typename T>
 void exchangeRoundTrip(const T initial, const T other)
 {
-    sf::Atomic<T> a{initial};
+    za::Atomic<T> a{initial};
 
     const T prev = a.exchangeSeqCst(other);
     CHECK(prev == initial);
@@ -256,30 +260,30 @@ void casRoundTrip(const T initial, const T other, const T third)
 {
     // compareExchangeStrong success
     {
-        sf::Atomic<T> a{initial};
+        za::Atomic<T> a{initial};
         T             expected = initial;
 
-        CHECK(a.template compareExchangeStrong<sf::MemoryOrder::SeqCst, sf::MemoryOrder::Relaxed>(expected, other));
+        CHECK(a.template compareExchangeStrong<za::MemoryOrder::SeqCst, za::MemoryOrder::Relaxed>(expected, other));
         CHECK(expected == initial); // unchanged on success
         CHECK(a.loadRelaxed() == other);
     }
 
     // compareExchangeStrong failure
     {
-        sf::Atomic<T> a{initial};
+        za::Atomic<T> a{initial};
         T             expected = other;
 
-        CHECK(!a.template compareExchangeStrong<sf::MemoryOrder::SeqCst, sf::MemoryOrder::Acquire>(expected, third));
+        CHECK(!a.template compareExchangeStrong<za::MemoryOrder::SeqCst, za::MemoryOrder::Acquire>(expected, third));
         CHECK(expected == initial); // updated to actual on failure
         CHECK(a.loadRelaxed() == initial);
     }
 
     // compareExchangeWeak in a retry loop (handles spurious failure)
     {
-        sf::Atomic<T> a{initial};
+        za::Atomic<T> a{initial};
         T             expected = initial;
 
-        while (!a.template compareExchangeWeak<sf::MemoryOrder::SeqCst, sf::MemoryOrder::Relaxed>(expected, other))
+        while (!a.template compareExchangeWeak<za::MemoryOrder::SeqCst, za::MemoryOrder::Relaxed>(expected, other))
         {
             // keep retrying with refreshed `expected`
         }
@@ -289,9 +293,9 @@ void casRoundTrip(const T initial, const T other, const T third)
 
     // compareExchangeWeak hard failure (single shot, expected mismatches)
     {
-        sf::Atomic<T> a{initial};
+        za::Atomic<T> a{initial};
         T             expected = other;
-        const bool ok = a.template compareExchangeWeak<sf::MemoryOrder::SeqCst, sf::MemoryOrder::Acquire>(expected, third);
+        const bool ok = a.template compareExchangeWeak<za::MemoryOrder::SeqCst, za::MemoryOrder::Acquire>(expected, third);
 
         // weak CAS may spuriously fail; we only require: if it failed, `expected` reflects reality
         if (!ok)
@@ -305,35 +309,35 @@ template <typename T>
 void integralFetchOps(const T zero, const T one, const T mask)
 {
     {
-        sf::Atomic<T> a{zero};
+        za::Atomic<T> a{zero};
         const T       prev = a.fetchAddSeqCst(one);
         CHECK(prev == zero);
         CHECK(a.loadRelaxed() == static_cast<T>(zero + one));
     }
 
     {
-        sf::Atomic<T> a{static_cast<T>(zero + one)};
+        za::Atomic<T> a{static_cast<T>(zero + one)};
         const T       prev = a.fetchSubSeqCst(one);
         CHECK(prev == static_cast<T>(zero + one));
         CHECK(a.loadRelaxed() == zero);
     }
 
     {
-        sf::Atomic<T> a{mask};
+        za::Atomic<T> a{mask};
         const T       prev = a.fetchAndSeqCst(static_cast<T>(zero));
         CHECK(prev == mask);
         CHECK(a.loadRelaxed() == zero);
     }
 
     {
-        sf::Atomic<T> a{zero};
+        za::Atomic<T> a{zero};
         const T       prev = a.fetchOrSeqCst(mask);
         CHECK(prev == zero);
         CHECK(a.loadRelaxed() == mask);
     }
 
     {
-        sf::Atomic<T> a{mask};
+        za::Atomic<T> a{mask};
         const T       prev = a.fetchXorSeqCst(mask);
         CHECK(prev == mask);
         CHECK(a.loadRelaxed() == zero);
@@ -341,14 +345,14 @@ void integralFetchOps(const T zero, const T one, const T mask)
 }
 } // namespace
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - bool")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - bool")
 {
     singleThreadedRoundTrip<bool>(false, true);
     exchangeRoundTrip<bool>(false, true);
     casRoundTrip<bool>(false, true, false);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - char")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - char")
 {
     singleThreadedRoundTrip<char>('a', 'z');
     exchangeRoundTrip<char>('a', 'z');
@@ -356,57 +360,57 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - char")
     integralFetchOps<char>(static_cast<char>(0x00), static_cast<char>(0x01), static_cast<char>(0x55));
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - signed/unsigned 8-bit")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - signed/unsigned 8-bit")
 {
-    singleThreadedRoundTrip<sf::base::I8>(-3, 7);
-    exchangeRoundTrip<sf::base::U8>(0u, 0xFFu);
-    casRoundTrip<sf::base::I8>(0, 1, 2);
-    integralFetchOps<sf::base::U8>(0u, 1u, 0x55u);
-    integralFetchOps<sf::base::I8>(0, 1, 0x55);
+    singleThreadedRoundTrip<za::I8>(-3, 7);
+    exchangeRoundTrip<za::U8>(0u, 0xFFu);
+    casRoundTrip<za::I8>(0, 1, 2);
+    integralFetchOps<za::U8>(0u, 1u, 0x55u);
+    integralFetchOps<za::I8>(0, 1, 0x55);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - 16-bit")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 16-bit")
 {
-    singleThreadedRoundTrip<sf::base::I16>(-1234, 5678);
-    exchangeRoundTrip<sf::base::U16>(0u, 0xFF'FFu);
-    casRoundTrip<sf::base::U16>(0u, 1u, 2u);
-    integralFetchOps<sf::base::U16>(0u, 1u, 0x55'55u);
-    integralFetchOps<sf::base::I16>(0, 1, 0x55'55);
+    singleThreadedRoundTrip<za::I16>(-1234, 5678);
+    exchangeRoundTrip<za::U16>(0u, 0xFF'FFu);
+    casRoundTrip<za::U16>(0u, 1u, 2u);
+    integralFetchOps<za::U16>(0u, 1u, 0x55'55u);
+    integralFetchOps<za::I16>(0, 1, 0x55'55);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - 32-bit")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 32-bit")
 {
-    singleThreadedRoundTrip<sf::base::I32>(-100'000, 200'000);
-    exchangeRoundTrip<sf::base::U32>(0u, 0xDE'AD'BE'EFu);
-    casRoundTrip<sf::base::U32>(1u, 2u, 3u);
-    integralFetchOps<sf::base::U32>(0u, 1u, 0x55'55'55'55u);
-    integralFetchOps<sf::base::I32>(0, 1, 0x55'55'55'55);
+    singleThreadedRoundTrip<za::I32>(-100'000, 200'000);
+    exchangeRoundTrip<za::U32>(0u, 0xDE'AD'BE'EFu);
+    casRoundTrip<za::U32>(1u, 2u, 3u);
+    integralFetchOps<za::U32>(0u, 1u, 0x55'55'55'55u);
+    integralFetchOps<za::I32>(0, 1, 0x55'55'55'55);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - 64-bit")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 64-bit")
 {
-    singleThreadedRoundTrip<sf::base::I64>(-(static_cast<sf::base::I64>(1) << 40), static_cast<sf::base::I64>(1) << 50);
-    exchangeRoundTrip<sf::base::U64>(0u, 0xDE'AD'BE'EF'CA'FE'BA'BEu);
-    casRoundTrip<sf::base::U64>(1u, 2u, 3u);
-    integralFetchOps<sf::base::U64>(0u, 1u, 0x55'55'55'55'55'55'55'55u);
-    integralFetchOps<sf::base::I64>(0, 1, 0x55'55'55'55'55'55'55'55);
+    singleThreadedRoundTrip<za::I64>(-(static_cast<za::I64>(1) << 40), static_cast<za::I64>(1) << 50);
+    exchangeRoundTrip<za::U64>(0u, 0xDE'AD'BE'EF'CA'FE'BA'BEu);
+    casRoundTrip<za::U64>(1u, 2u, 3u);
+    integralFetchOps<za::U64>(0u, 1u, 0x55'55'55'55'55'55'55'55u);
+    integralFetchOps<za::I64>(0, 1, 0x55'55'55'55'55'55'55'55);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - float")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - float")
 {
     singleThreadedRoundTrip<float>(1.5f, -2.5f);
     exchangeRoundTrip<float>(0.0f, 3.14f);
     casRoundTrip<float>(1.0f, 2.0f, 3.0f);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - double")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - double")
 {
     singleThreadedRoundTrip<double>(1.5, -2.5);
     exchangeRoundTrip<double>(0.0, 3.14159);
     casRoundTrip<double>(1.0, 2.0, 3.0);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - pointer")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - pointer")
 {
     int storage[8]{};
 
@@ -416,7 +420,7 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - pointer")
 
     SECTION("Pointer fetchAdd / fetchSub scale by element size")
     {
-        sf::Atomic<int*> a{&storage[0]};
+        za::Atomic<int*> a{&storage[0]};
 
         int* const after = a.fetchAddSeqCst(3);
         CHECK(after == &storage[0]);
@@ -428,41 +432,41 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - pointer")
     }
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - default-constructed and value-constructed")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - default-constructed and value-constructed")
 {
-    sf::Atomic<int> defaulted{0};
+    za::Atomic<int> defaulted{0};
     CHECK(defaulted.loadRelaxed() == 0);
     defaulted.storeRelaxed(7);
     CHECK(defaulted.loadRelaxed() == 7);
 
-    constexpr sf::Atomic<int> valueCtor{42};
+    constexpr za::Atomic<int> valueCtor{42};
     CHECK(valueCtor.loadRelaxed() == 42);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - thread fences (smoke)")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - thread fences (smoke)")
 {
-    sf::Atomic<int> a{0};
-    sf::Atomic<int> b{0};
+    za::Atomic<int> a{0};
+    za::Atomic<int> b{0};
 
-    sf::atomicThreadFence<sf::MemoryOrder::SeqCst>();
+    za::atomicThreadFence<za::MemoryOrder::SeqCst>();
     a.storeRelaxed(1);
-    sf::atomicThreadFence<sf::MemoryOrder::Release>();
+    za::atomicThreadFence<za::MemoryOrder::Release>();
     b.storeRelaxed(2);
-    sf::atomicThreadFence<sf::MemoryOrder::Acquire>();
+    za::atomicThreadFence<za::MemoryOrder::Acquire>();
 
     CHECK(a.loadRelaxed() == 1);
     CHECK(b.loadRelaxed() == 2);
 
-    sf::atomicSignalFence<sf::MemoryOrder::SeqCst>();
+    za::atomicSignalFence<za::MemoryOrder::SeqCst>();
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - concurrent fetchAdd is consistent")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - concurrent fetchAdd is consistent")
 {
-    constexpr int             threadCount         = 8;
-    constexpr int             incrementsPerThread = 50'000;
-    sf::Atomic<sf::base::I64> counter{0};
+    constexpr int       threadCount         = 8;
+    constexpr int       incrementsPerThread = 50'000;
+    za::Atomic<za::I64> counter{0};
 
-    sf::base::Vector<sf::Thread> threads;
+    za::Vector<za::Thread> threads;
     threads.reserve(threadCount);
 
     for (int t = 0; t < threadCount; ++t)
@@ -475,24 +479,24 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - concurrent fetchAdd is consistent")
     for (auto& th : threads)
         th.join();
 
-    CHECK(counter.loadSeqCst() == static_cast<sf::base::I64>(threadCount) * static_cast<sf::base::I64>(incrementsPerThread));
+    CHECK(counter.loadSeqCst() == static_cast<za::I64>(threadCount) * static_cast<za::I64>(incrementsPerThread));
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - producer/consumer release-acquire handoff")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - producer/consumer release-acquire handoff")
 {
-    sf::Atomic<int> data{0};
-    sf::Atomic<int> ready{0};
+    za::Atomic<int> data{0};
+    za::Atomic<int> ready{0};
 
-    sf::Thread producer([&]
+    za::Thread producer([&]
     {
         data.storeRelaxed(42);
         ready.storeRelease(1);
     });
 
-    sf::Thread consumer([&]
+    za::Thread consumer([&]
     {
         while (ready.loadAcquire() == 0)
-            sf::ThisThread::yield();
+            za::ThisThread::yield();
 
         CHECK(data.loadRelaxed() == 42);
     });
@@ -501,15 +505,15 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - producer/consumer release-acquire h
     consumer.join();
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - CAS-loop float increment (no fetchAdd for floats)")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - CAS-loop float increment (no fetchAdd for floats)")
 {
-    sf::Atomic<float> total{0.0f};
+    za::Atomic<float> total{0.0f};
 
     constexpr int   threadCount         = 4;
     constexpr int   incrementsPerThread = 25'000;
     constexpr float perStep             = 0.25f;
 
-    sf::base::Vector<sf::Thread> threads;
+    za::Vector<za::Thread> threads;
     threads.reserve(threadCount);
 
     for (int t = 0; t < threadCount; ++t)
@@ -519,7 +523,7 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - CAS-loop float increment (no fetchA
             {
                 float current = total.loadRelaxed();
 
-                while (!total.compareExchangeWeak<sf::MemoryOrder::Release, sf::MemoryOrder::Relaxed>(current, current + perStep))
+                while (!total.compareExchangeWeak<za::MemoryOrder::Release, za::MemoryOrder::Relaxed>(current, current + perStep))
                 {
                     // keep retrying with refreshed `current`
                 }
@@ -541,35 +545,35 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - CAS-loop float increment (no fetchA
 template <typename A, typename T>
 concept HasWait = requires(A& a, T v) { a.waitOnceAcquire(v); };
 
-static_assert(HasWait<sf::Atomic<sf::base::U32>, sf::base::U32>);
-static_assert(HasWait<sf::Atomic<sf::base::U64>, sf::base::U64>);
-static_assert(HasWait<sf::Atomic<float>, float>);
-static_assert(HasWait<sf::Atomic<double>, double>);
-static_assert(HasWait<sf::Atomic<int*>, int*>);
-static_assert(!HasWait<sf::Atomic<bool>, bool>);
-static_assert(!HasWait<sf::Atomic<char>, char>);
-static_assert(!HasWait<sf::Atomic<sf::base::U16>, sf::base::U16>);
+static_assert(HasWait<za::Atomic<za::U32>, za::U32>);
+static_assert(HasWait<za::Atomic<za::U64>, za::U64>);
+static_assert(HasWait<za::Atomic<float>, float>);
+static_assert(HasWait<za::Atomic<double>, double>);
+static_assert(HasWait<za::Atomic<int*>, int*>);
+static_assert(!HasWait<za::Atomic<bool>, bool>);
+static_assert(!HasWait<za::Atomic<char>, char>);
+static_assert(!HasWait<za::Atomic<za::U16>, za::U16>);
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - waitUntil / notifyOne (latch pattern)")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - waitUntil / notifyOne (latch pattern)")
 {
-    constexpr int             workerCount = 6;
-    sf::Atomic<sf::base::U32> nRemaining{static_cast<sf::base::U32>(workerCount)};
+    constexpr int       workerCount = 6;
+    za::Atomic<za::U32> nRemaining{static_cast<za::U32>(workerCount)};
 
-    sf::base::Vector<sf::Thread> workers;
+    za::Vector<za::Thread> workers;
     workers.reserve(workerCount);
 
     for (int i = 0; i < workerCount; ++i)
         workers.emplaceBack([&]
         {
             // simulate a tiny chunk of work
-            sf::ThisThread::sleepFor(sf::microseconds(100));
+            za::ThisThread::sleepFor(za::microseconds(100));
 
             // last worker to finish notifies the latch (mirrors std::latch semantics)
             if (nRemaining.fetchSubRelease(1) == 1u)
                 nRemaining.notifyOne();
         });
 
-    nRemaining.waitUntilAcquire([](const sf::base::U32 v) { return v == 0u; });
+    nRemaining.waitUntilAcquire([](const za::U32 v) { return v == 0u; });
 
     CHECK(nRemaining.loadRelaxed() == 0u);
 
@@ -577,23 +581,23 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - waitUntil / notifyOne (latch patter
         th.join();
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - notifyAll wakes multiple waiters")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - notifyAll wakes multiple waiters")
 {
-    sf::Atomic<sf::base::U32>    gate{0u};
-    sf::Atomic<sf::base::U32>    woken{0u};
-    constexpr int                waiterCount = 4;
-    sf::base::Vector<sf::Thread> waiters;
+    za::Atomic<za::U32>    gate{0u};
+    za::Atomic<za::U32>    woken{0u};
+    constexpr int          waiterCount = 4;
+    za::Vector<za::Thread> waiters;
     waiters.reserve(waiterCount);
 
     for (int i = 0; i < waiterCount; ++i)
         waiters.emplaceBack([&]
         {
-            gate.waitUntilAcquire([](const sf::base::U32 v) { return v != 0u; });
+            gate.waitUntilAcquire([](const za::U32 v) { return v != 0u; });
             woken.fetchAddRelaxed(1u);
         });
 
     // Give the waiters a moment to actually start blocking
-    sf::ThisThread::sleepFor(sf::milliseconds(50));
+    za::ThisThread::sleepFor(za::milliseconds(50));
 
     gate.storeRelease(1u);
     gate.notifyAll();
@@ -601,31 +605,73 @@ TEST_CASE("[System] SFML/System/Atomic.hpp - notifyAll wakes multiple waiters")
     for (auto& th : waiters)
         th.join();
 
-    CHECK(woken.loadRelaxed() == static_cast<sf::base::U32>(waiterCount));
+    CHECK(woken.loadRelaxed() == static_cast<za::U32>(waiterCount));
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - waitUntil predicate already true returns immediately")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - waitUntil predicate already true returns immediately")
 {
-    sf::Atomic<sf::base::U32> a{42u};
+    za::Atomic<za::U32> a{42u};
 
-    a.waitUntilAcquire([](const sf::base::U32 v) { return v == 42u; });
+    a.waitUntilAcquire([](const za::U32 v) { return v == 42u; });
 
     CHECK(a.loadRelaxed() == 42u);
 }
 
-TEST_CASE("[System] SFML/System/Atomic.hpp - 64-bit waitUntil")
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 64-bit waitUntil")
 {
-    sf::Atomic<sf::base::U64> counter{3u};
+    za::Atomic<za::U64> counter{3u};
 
-    sf::Thread decrementer([&]
+    za::Thread decrementer([&]
     {
-        sf::ThisThread::sleepFor(sf::milliseconds(20));
+        za::ThisThread::sleepFor(za::milliseconds(20));
         counter.storeRelease(0u);
         counter.notifyAll();
     });
 
-    counter.waitUntilAcquire([](const sf::base::U64 v) { return v == 0u; });
+    counter.waitUntilAcquire([](const za::U64 v) { return v == 0u; });
     CHECK(counter.loadRelaxed() == 0u);
 
     decrementer.join();
+}
+
+
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 64-bit waits on values differing only in their upper half")
+{
+    // Regression: on platforms that only wait on 32-bit words (Linux, macOS, BSDs), 64-bit waits used to
+    // sleep on the lower half of the value, so a change of the upper half only (e.g. a `double` going from
+    // `1.0` to `2.0`) racing with the wait was a lost wakeup: a stall of seconds (Linux), or forever
+    constexpr za::U64 roundTrips = 20'000u;
+
+    za::Atomic<za::U64> value{0u};
+    za::Atomic<int>     stalls{0};
+
+    const auto handoff = [&](const za::U64 target)
+    {
+        const za::Clock clock;
+        value.waitUntilAcquire([target](const za::U64 v) { return v == target; });
+
+        if (clock.getElapsedTime() > za::milliseconds(500))
+            stalls.fetchAddRelaxed(1);
+    };
+
+    {
+        za::Thread pong{[&]
+        {
+            for (za::U64 i = 0u; i < roundTrips; ++i)
+            {
+                handoff((2u * i) << 32u);
+                value.storeRelease((2u * i + 1u) << 32u);
+                value.notifyOne();
+            }
+        }};
+
+        for (za::U64 i = 0u; i < roundTrips; ++i)
+        {
+            value.storeRelease((2u * i) << 32u);
+            value.notifyOne();
+            handoff((2u * i + 1u) << 32u);
+        }
+    } // joins
+
+    CHECK(stalls.loadRelaxed() == 0);
 }

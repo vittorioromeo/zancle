@@ -1,36 +1,37 @@
 #include "Tst/Tst.hpp"
 #include "WindowUtil.hpp"
 
-#include "SFML/GLUtils/GLPersistentBuffer.hpp"
+#include "Zancle/GLUtils/GLPersistentBuffer.hpp"
 
-#include "SFML/Graphics/GraphicsContext.hpp"
+#include "Zancle/GLUtils/GLBufferObject.hpp"
+#include "Zancle/GLUtils/GLCheck.hpp"
+#include "Zancle/GLUtils/GLUniqueResource.hpp"
+#include "Zancle/GLUtils/Glad.hpp"
 
-#include "SFML/Window/WindowContext.hpp"
+#include "Zancle/Graphics/GraphicsContext.hpp"
 
-#include "SFML/GLUtils/GLBufferObject.hpp"
-#include "SFML/GLUtils/GLCheck.hpp"
-#include "SFML/GLUtils/GLUniqueResource.hpp"
-#include "SFML/GLUtils/Glad.hpp"
+#include "Zancle/Window/WindowContext.hpp"
 
-#include "SFML/Base/Builtin/Memcmp.hpp"
-#include "SFML/Base/Builtin/Memcpy.hpp"
-#include "SFML/Base/Builtin/Memset.hpp"
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Trait/IsCopyAssignable.hpp"
-#include "SFML/Base/Trait/IsCopyConstructible.hpp"
-#include "SFML/Base/Trait/IsNothrowMoveAssignable.hpp"
-#include "SFML/Base/Trait/IsNothrowMoveConstructible.hpp"
+#include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/Memcmp.hpp"
+#include "Zancle/Base/Memcpy.hpp"
+#include "Zancle/Base/Memset.hpp"
+#include "Zancle/Base/SizeT.hpp"
+
+#include "Zancle/Trait/IsCopyAssignable.hpp"
+#include "Zancle/Trait/IsCopyConstructible.hpp"
+#include "Zancle/Trait/IsNothrowMoveAssignable.hpp"
+#include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
 
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
 
 namespace
 {
-using VBO     = sf::GLVertexBufferObject;
-using EBO     = sf::GLElementBufferObject;
-using VBuffer = sf::GLPersistentBuffer<VBO>;
-using EBuffer = sf::GLPersistentBuffer<EBO>;
+using VBO     = za::GLVertexBufferObject;
+using EBO     = za::GLElementBufferObject;
+using VBuffer = za::GLPersistentBuffer<VBO>;
+using EBuffer = za::GLPersistentBuffer<EBO>;
 
 
 ////////////////////////////////////////////////////////////
@@ -40,7 +41,7 @@ using EBuffer = sf::GLPersistentBuffer<EBO>;
 /// a readable mapping (`GL_MAP_READ_BIT`).
 ////////////////////////////////////////////////////////////
 template <typename TBufferObject>
-void readbackBufferBytes(const TBufferObject& obj, const sf::base::SizeT offset, const sf::base::SizeT size, unsigned char* const out)
+void readbackBufferBytes(const TBufferObject& obj, const za::SizeT offset, const za::SizeT size, unsigned char* const out)
 {
     glCheck(glGetNamedBufferSubData(obj.getId(), static_cast<GLintptr>(offset), static_cast<GLsizeiptr>(size), out));
 }
@@ -55,9 +56,9 @@ template <typename TBufferObject>
 struct ScopedPersistentBuffer
 {
     TBufferObject                         obj;
-    sf::GLPersistentBuffer<TBufferObject> buffer;
+    za::GLPersistentBuffer<TBufferObject> buffer;
 
-    ScopedPersistentBuffer() : obj{sf::tryCreateGLUniqueResource<TBufferObject>().value()}
+    ScopedPersistentBuffer() : obj{za::tryCreateGLUniqueResource<TBufferObject>().value()}
     {
     }
 
@@ -80,8 +81,8 @@ struct ScopedPersistentBuffer
         // buffer object is replaced, otherwise the driver mapping leaks.
         buffer.unmapIfNeeded(obj);
 
-        obj    = SFML_BASE_MOVE(rhs.obj);
-        buffer = SFML_BASE_MOVE(rhs.buffer);
+        obj    = ZA_MOVE(rhs.obj);
+        buffer = ZA_MOVE(rhs.buffer);
 
         return *this;
     }
@@ -90,21 +91,21 @@ struct ScopedPersistentBuffer
 } // namespace
 
 
-TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
+TEST_CASE("[GLUtils] za::GLPersistentBuffer" * tst::skip(skipDisplayTests))
 {
-    auto graphicsContext = sf::GraphicsContext::create().value();
+    [[maybe_unused]] auto& graphicsContext = TST_CASE_SHARED(za::GraphicsContext::create().value());
 
     SECTION("Type traits")
     {
-        STATIC_CHECK(!sf::base::isCopyConstructible<VBuffer>);
-        STATIC_CHECK(!sf::base::isCopyAssignable<VBuffer>);
-        STATIC_CHECK(sf::base::isNoThrowMoveConstructible<VBuffer>);
-        STATIC_CHECK(sf::base::isNoThrowMoveAssignable<VBuffer>);
+        STATIC_CHECK(!za::isCopyConstructible<VBuffer>);
+        STATIC_CHECK(!za::isCopyAssignable<VBuffer>);
+        STATIC_CHECK(za::isNoThrowMoveConstructible<VBuffer>);
+        STATIC_CHECK(za::isNoThrowMoveAssignable<VBuffer>);
 
-        STATIC_CHECK(!sf::base::isCopyConstructible<EBuffer>);
-        STATIC_CHECK(!sf::base::isCopyAssignable<EBuffer>);
-        STATIC_CHECK(sf::base::isNoThrowMoveConstructible<EBuffer>);
-        STATIC_CHECK(sf::base::isNoThrowMoveAssignable<EBuffer>);
+        STATIC_CHECK(!za::isCopyConstructible<EBuffer>);
+        STATIC_CHECK(!za::isCopyAssignable<EBuffer>);
+        STATIC_CHECK(za::isNoThrowMoveConstructible<EBuffer>);
+        STATIC_CHECK(za::isNoThrowMoveAssignable<EBuffer>);
     }
 
     SECTION("Default-constructed state has no mapping")
@@ -210,7 +211,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         auto* const bytes = static_cast<unsigned char*>(sb.buffer.data());
         REQUIRE(bytes != nullptr);
 
-        SFML_BASE_MEMSET(bytes, 0x5A, 1024u);
+        ZA_MEMSET(bytes, 0x5A, 1024u);
 
         sb.buffer.flushBytesToGPU(sb.obj, /* byteOffset */ 0u, /* byteCount */ 1024u);
     }
@@ -234,7 +235,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         sb.buffer.flushBytesToGPU(sb.obj, /* byteOffset */ 32u, /* byteCount */ 64u);
     }
 
-    SECTION("Growth with preserveExistingData=true retains the original bytes")
+    SECTION("Growth with preserveByteCount retains the original bytes")
     {
         ScopedPersistentBuffer<VBO> sb;
         REQUIRE(sb.buffer.reserve(sb.obj, 128u, false));
@@ -243,41 +244,36 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         REQUIRE(writePtr != nullptr);
 
         unsigned char pattern[128];
-        for (sf::base::SizeT i = 0u; i < 128u; ++i)
+        for (za::SizeT i = 0u; i < 128u; ++i)
             pattern[i] = static_cast<unsigned char>((i * 17u) ^ 0xABu);
 
-        SFML_BASE_MEMCPY(writePtr, pattern, 128u);
+        ZA_MEMCPY(writePtr, pattern, 128u);
         sb.buffer.flushBytesToGPU(sb.obj, 0u, 128u);
 
-        // Grow: internally memcpys the old [0, 128) range into the new mapping.
-        REQUIRE(sb.buffer.reserve(sb.obj, 4096u, /* preserveExistingData */ true));
+        // Grow: server-side-copies the old live [0, 128) range into the new buffer.
+        REQUIRE(sb.buffer.reserve(sb.obj, 4096u, /* preserveByteCount */ 128u));
         REQUIRE(sb.buffer.data() != nullptr);
-
-        // The internal memcpy is done through the CPU-side mapping; the new
-        // mapping must be flushed before `glGetNamedBufferSubData` is allowed
-        // to see the bytes.
-        sb.buffer.flushBytesToGPU(sb.obj, 0u, 128u);
 
         unsigned char readback[128]{};
         readbackBufferBytes(sb.obj, /* offset */ 0u, /* size */ 128u, readback);
 
-        CHECK(SFML_BASE_MEMCMP(readback, pattern, 128u) == 0);
+        CHECK(ZA_MEMCMP(readback, pattern, 128u) == 0);
 
         // The rest of the grown buffer remains writable and round-trips through
         // the GL server.
         unsigned char tail[256];
-        for (sf::base::SizeT i = 0u; i < 256u; ++i)
+        for (za::SizeT i = 0u; i < 256u; ++i)
             tail[i] = static_cast<unsigned char>(i);
 
-        SFML_BASE_MEMCPY(static_cast<unsigned char*>(sb.buffer.data()) + 128u, tail, 256u);
+        ZA_MEMCPY(static_cast<unsigned char*>(sb.buffer.data()) + 128u, tail, 256u);
         sb.buffer.flushBytesToGPU(sb.obj, 128u, 256u);
 
         unsigned char tailReadback[256]{};
         readbackBufferBytes(sb.obj, 128u, 256u, tailReadback);
-        CHECK(SFML_BASE_MEMCMP(tailReadback, tail, 256u) == 0);
+        CHECK(ZA_MEMCMP(tailReadback, tail, 256u) == 0);
     }
 
-    SECTION("Growth with preserveExistingData=false leaves a writable mapping")
+    SECTION("Growth with preserveByteCount=0 leaves a writable mapping")
     {
         ScopedPersistentBuffer<VBO> sb;
         REQUIRE(sb.buffer.reserve(sb.obj, 128u, false));
@@ -285,23 +281,23 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         // The pre-growth contents are intentionally discarded by the grow path;
         // the spec only guarantees that the post-growth bytes are indeterminate,
         // so we don't assert anything about them.
-        SFML_BASE_MEMSET(sb.buffer.data(), 0xAB, 128u);
+        ZA_MEMSET(sb.buffer.data(), 0xAB, 128u);
         sb.buffer.flushBytesToGPU(sb.obj, 0u, 128u);
 
-        REQUIRE(sb.buffer.reserve(sb.obj, 4096u, /* preserveExistingData */ false));
+        REQUIRE(sb.buffer.reserve(sb.obj, 4096u, /* preserveByteCount */ 0u));
         REQUIRE(sb.buffer.data() != nullptr);
 
         unsigned char fresh[256];
-        for (sf::base::SizeT i = 0u; i < 256u; ++i)
+        for (za::SizeT i = 0u; i < 256u; ++i)
             fresh[i] = static_cast<unsigned char>((i + 7u) * 13u);
 
-        SFML_BASE_MEMCPY(sb.buffer.data(), fresh, 256u);
+        ZA_MEMCPY(sb.buffer.data(), fresh, 256u);
         sb.buffer.flushBytesToGPU(sb.obj, 0u, 256u);
 
         unsigned char readback[256]{};
         readbackBufferBytes(sb.obj, 0u, 256u, readback);
 
-        CHECK(SFML_BASE_MEMCMP(readback, fresh, 256u) == 0);
+        CHECK(ZA_MEMCMP(readback, fresh, 256u) == 0);
     }
 
     SECTION("CPU writes through the mapping round-trip through glGetNamedBufferSubData")
@@ -310,38 +306,39 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         REQUIRE(sb.buffer.reserve(sb.obj, 512u, false));
 
         unsigned char pattern[512];
-        for (sf::base::SizeT i = 0u; i < 512u; ++i)
+        for (za::SizeT i = 0u; i < 512u; ++i)
             pattern[i] = static_cast<unsigned char>(i & 0xFFu);
 
-        SFML_BASE_MEMCPY(sb.buffer.data(), pattern, 512u);
+        ZA_MEMCPY(sb.buffer.data(), pattern, 512u);
         sb.buffer.flushBytesToGPU(sb.obj, 0u, 512u);
 
         unsigned char readback[512]{};
         readbackBufferBytes(sb.obj, 0u, 512u, readback);
-        CHECK(SFML_BASE_MEMCMP(readback, pattern, 512u) == 0);
+        CHECK(ZA_MEMCMP(readback, pattern, 512u) == 0);
 
         // Partial overwrite + partial readback.
-        for (sf::base::SizeT i = 0u; i < 64u; ++i)
+        for (za::SizeT i = 0u; i < 64u; ++i)
             pattern[128u + i] = static_cast<unsigned char>(0xF0u - i);
 
-        SFML_BASE_MEMCPY(static_cast<unsigned char*>(sb.buffer.data()) + 128u, pattern + 128u, 64u);
+        ZA_MEMCPY(static_cast<unsigned char*>(sb.buffer.data()) + 128u, pattern + 128u, 64u);
         sb.buffer.flushBytesToGPU(sb.obj, 128u, 64u);
 
         unsigned char slice[64]{};
         readbackBufferBytes(sb.obj, 128u, 64u, slice);
-        CHECK(SFML_BASE_MEMCMP(slice, pattern + 128u, 64u) == 0);
+        CHECK(ZA_MEMCMP(slice, pattern + 128u, 64u) == 0);
     }
 
     SECTION("Repeated grow-write-flush cycles succeed")
     {
         ScopedPersistentBuffer<VBO> sb;
 
-        for (sf::base::SizeT size = 64u; size <= 16u * 1024u; size *= 2u)
+        for (za::SizeT size = 64u; size <= 16u * 1024u; size *= 2u)
         {
-            (void)sb.buffer.reserve(sb.obj, size, /* preserveExistingData */ true);
+            // Previous iteration wrote `size / 2` bytes (nothing on the first).
+            (void)sb.buffer.reserve(sb.obj, size, /* preserveByteCount */ size / 2u);
             REQUIRE(sb.buffer.data() != nullptr);
 
-            SFML_BASE_MEMSET(sb.buffer.data(), static_cast<int>(size & 0xFFu), size);
+            ZA_MEMSET(sb.buffer.data(), static_cast<int>(size & 0xFFu), size);
             sb.buffer.flushBytesToGPU(sb.obj, 0u, size);
         }
     }
@@ -367,7 +364,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         void* const originalPtr = source.buffer.data();
         REQUIRE(originalPtr != nullptr);
 
-        ScopedPersistentBuffer<VBO> dest{SFML_BASE_MOVE(source)};
+        ScopedPersistentBuffer<VBO> dest{ZA_MOVE(source)};
 
         CHECK(source.buffer.data() == nullptr);
         CHECK(dest.buffer.data() == originalPtr);
@@ -376,7 +373,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         CHECK(!dest.buffer.reserve(dest.obj, 512u, false));
 
         // And can still grow further.
-        CHECK(dest.buffer.reserve(dest.obj, 2048u, /* preserveExistingData */ true));
+        CHECK(dest.buffer.reserve(dest.obj, 2048u, /* preserveByteCount */ 512u));
         CHECK(dest.buffer.data() != nullptr);
     }
 
@@ -389,7 +386,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         REQUIRE(originalPtr != nullptr);
 
         ScopedPersistentBuffer<VBO> dest;
-        dest = SFML_BASE_MOVE(source);
+        dest = ZA_MOVE(source);
 
         CHECK(source.buffer.data() == nullptr);
         CHECK(dest.buffer.data() == originalPtr);
@@ -407,7 +404,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         #pragma GCC diagnostic push
         #pragma GCC diagnostic ignored "-Wself-move"
     #endif
-        sb.buffer = SFML_BASE_MOVE(sb.buffer);
+        sb.buffer = ZA_MOVE(sb.buffer);
     #if defined(__GNUC__)
         #pragma GCC diagnostic pop
     #endif
@@ -423,7 +420,7 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         REQUIRE(sb.buffer.data() != nullptr);
 
         auto* const bytes = static_cast<unsigned char*>(sb.buffer.data());
-        SFML_BASE_MEMSET(bytes, 0x7F, 128u);
+        ZA_MEMSET(bytes, 0x7F, 128u);
         sb.buffer.flushBytesToGPU(sb.obj, 0u, 128u);
 
         REQUIRE(sb.buffer.reserve(sb.obj, 4096u, /* preserveExistingData */ true));
@@ -434,4 +431,4 @@ TEST_CASE("[GLUtils] sf::GLPersistentBuffer" * tst::skip(skipDisplayTests))
     }
 }
 
-#endif // !SFML_OPENGL_ES
+#endif // !ZA_OPENGL_ES

@@ -14,9 +14,9 @@ body:
           options:
               - label: "I searched for [existing issues](https://github.com/search?q=repo%3ASFML%2FSFML&type=issues) to prevent duplicates"
                 required: true
-              - label: "I searched for [existing discussions on the forum](https://www.google.com/search?q=site%3Ahttps%3A%2F%2Fen.sfml-dev.org) to prevent duplicates"
+              - label: "I searched for [existing discussions on the forum](https://www.google.com/search?q=site%3Ahttps%3A%2F%2Fen.zancle.org) to prevent duplicates"
                 required: true
-              - label: "I am here to report an issue and not to just ask a question or look for help (use the [forum](https://en.sfml-dev.org/forums/index.php#c3) or [Discord](https://discord.gg/nr4X7Fh) instead)"
+              - label: "I am here to report an issue and not to just ask a question or look for help (use the [forum](https://en.zancle.org/forums/index.php#c3) or [Discord](https://discord.gg/nr4X7Fh) instead)"
                 required: true
     - type: textarea
       id: description
@@ -48,23 +48,23 @@ body:
               2.
 
               ```cpp
-              #include "SFML/Graphics/RenderWindow.hpp"
+              #include "Zancle/Graphics/RenderWindow.hpp"
 
-              #include "SFML/Window/Event.hpp"
-              #include "SFML/Window/WindowSettings.hpp"
+              #include "Zancle/Window/Event.hpp"
+              #include "Zancle/Window/WindowSettings.hpp"
 
-              #include "SFML/Base/Optional.hpp"
+              #include "ZancleBase/Optional.hpp"
 
               int main()
               {
-                  sf::RenderWindow window(
+                  za::RenderWindow window(
                     {.size{1280u, 720u}, .title = "Minimal, complete and verifiable example", .framerateLimit = 60});
 
                   while (true)
                   {
-                      while (const sf::base::Optional event = window.pollEvent())
+                      while (const zb::Optional event = window.pollEvent())
                       {
-                          if (event->is<sf::Event::Closed>())
+                          if (event->is<za::Event::Closed>())
                               return 0;
                       }
 

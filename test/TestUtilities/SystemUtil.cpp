@@ -2,90 +2,92 @@
 #include "Tst/Detail/StringifyValue.hpp"
 #include "Tst/Tst.hpp"
 
-#include "SFML/System/Angle.hpp"
-#include "SFML/System/AutoWrapAngle.hpp"
-#include "SFML/System/Rect2.hpp"
-#include "SFML/System/Time.hpp"
-#include "SFML/System/Utf8String.hpp"
-#include "SFML/System/Vec2.hpp"
-#include "SFML/System/Vec3.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/ToChars.hpp"
+#include "Zancle/String/Utf8String.hpp"
 
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/ToChars.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/AutoWrapAngle.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+#include "Zancle/Geometry/Vec3.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 namespace
 {
 ////////////////////////////////////////////////////////////
-sf::base::String sysFloatToString(const float value, const int precision = 6)
+za::String sysFloatToString(const float value, const int precision = 6)
 {
     char       buf[64];
-    char*      end = sf::base::toChars(buf, buf + sizeof(buf), value, precision);
-    const auto len = static_cast<sf::base::SizeT>(end - buf);
-    return sf::base::String{buf, len};
+    char*      end = za::toChars(buf, buf + sizeof(buf), value, precision);
+    const auto len = static_cast<za::SizeT>(end - buf);
+    return za::String{buf, len};
 }
 
 
 ////////////////////////////////////////////////////////////
 template <typename T>
-sf::base::String sysIntToString(const T value)
+za::String sysIntToString(const T value)
 {
     char       buf[32];
-    char*      end = sf::base::toChars(buf, buf + sizeof(buf), value);
-    const auto len = static_cast<sf::base::SizeT>(end - buf);
-    return sf::base::String{buf, len};
+    char*      end = za::toChars(buf, buf + sizeof(buf), value);
+    const auto len = static_cast<za::SizeT>(end - buf);
+    return za::String{buf, len};
 }
 
 } // namespace
 
 
-namespace sf
+namespace za
 {
 ////////////////////////////////////////////////////////////
-sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const sf::Angle& angle) noexcept
+za::SizeT stringifyValue(char* buf, za::SizeT cap, const za::Angle& angle) noexcept
 {
-    const sf::base::String s = sysFloatToString(angle.asDegrees()) + sf::base::String{" deg"};
+    const za::String s = sysFloatToString(angle.asDegrees()) + za::String{" deg"};
     return ::tst::detail::copyInto(buf, cap, s.data(), s.size());
 }
 
 
 ////////////////////////////////////////////////////////////
-sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const sf::AutoWrapAngle& angle) noexcept
+za::SizeT stringifyValue(char* buf, za::SizeT cap, const za::AutoWrapAngle& angle) noexcept
 {
-    const sf::base::String s = sysFloatToString(angle.asDegrees()) + sf::base::String{" deg"};
+    const za::String s = sysFloatToString(angle.asDegrees()) + za::String{" deg"};
     return ::tst::detail::copyInto(buf, cap, s.data(), s.size());
 }
 
 
 ////////////////////////////////////////////////////////////
-sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const sf::Utf8String& string) noexcept
+za::SizeT stringifyValue(char* buf, za::SizeT cap, const za::Utf8String& string) noexcept
 {
-    const sf::base::String s{string.data(), static_cast<sf::base::SizeT>(string.byteSize())};
+    const za::String s{string.data(), static_cast<za::SizeT>(string.byteSize())};
     return ::tst::detail::copyInto(buf, cap, s.data(), s.size());
 }
 
 
 ////////////////////////////////////////////////////////////
-sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const sf::Time& time) noexcept
+za::SizeT stringifyValue(char* buf, za::SizeT cap, const za::Time& time) noexcept
 {
-    const sf::base::String s = sysIntToString(time.asMicroseconds()) + sf::base::String{"us"};
+    const za::String s = sysIntToString(time.asMicroseconds()) + za::String{"us"};
     return ::tst::detail::copyInto(buf, cap, s.data(), s.size());
 }
 
-} // namespace sf
+} // namespace za
 
 
 ////////////////////////////////////////////////////////////
 // `::Approx<T>` renders as `Approx(<value>)`, recursing through the same
 // ADL-enabled dispatch for its nested value. Wrapped types whose
-// `stringifyValue` overload is not visible in this TU (e.g. `sf::Color`)
+// `stringifyValue` overload is not visible in this TU (e.g. `za::Color`)
 // render their value as "<?>" -- matching the prior behavior.
 ////////////////////////////////////////////////////////////
 template <typename T>
-sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const ::Approx<T>& approx) noexcept
+za::SizeT stringifyValue(char* buf, za::SizeT cap, const ::Approx<T>& approx) noexcept
 {
-    sf::base::SizeT len = ::tst::detail::copyInto(buf, cap, "Approx(", 7u);
+    za::SizeT len = ::tst::detail::copyInto(buf, cap, "Approx(", 7u);
     len += ::tst::detail::renderValue(buf + len, cap - len, approx.value);
 
     if (len < cap)
@@ -97,10 +99,10 @@ sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const ::Approx<T>
 
 ////////////////////////////////////////////////////////////
 // Explicit instantiations for the wrapped types actually used by tests.
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<float>&) noexcept;
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<sf::Angle>&) noexcept;
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<sf::Vec2<float>>&) noexcept;
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<sf::Vec3<float>>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<float>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<za::Angle>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<za::Vec2<float>>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<za::Vec3<float>>&) noexcept;
 
 
 ////////////////////////////////////////////////////////////
@@ -108,17 +110,17 @@ template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<s
 // `stringifyValue` overload lives in `GraphicsUtil`), but the `::Approx`
 // instantiations must live in the TU that defines the template body.
 ////////////////////////////////////////////////////////////
-namespace sf
+namespace za
 {
 struct Color;
 struct Transform;
 template <typename>
 class Rect2;
-} // namespace sf
+} // namespace za
 
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<sf::Color>&) noexcept;
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<sf::Transform>&) noexcept;
-template sf::base::SizeT stringifyValue(char*, sf::base::SizeT, const ::Approx<sf::Rect2<float>>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<za::Color>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<za::Transform>&) noexcept;
+template za::SizeT stringifyValue(char*, za::SizeT, const ::Approx<za::Rect2<float>>&) noexcept;
 
 
 ////////////////////////////////////////////////////////////
@@ -129,28 +131,28 @@ bool operator==(const float& lhs, const Approx<float>& rhs)
 
 
 ////////////////////////////////////////////////////////////
-bool operator==(sf::Vec2f lhs, const Approx<sf::Vec2f>& rhs)
+bool operator==(za::Vec2f lhs, const Approx<za::Vec2f>& rhs)
 {
     return (lhs - rhs.value).length() == Approx(0.f);
 }
 
 
 ////////////////////////////////////////////////////////////
-bool operator==(const sf::Vec3f& lhs, const Approx<sf::Vec3f>& rhs)
+bool operator==(const za::Vec3f& lhs, const Approx<za::Vec3f>& rhs)
 {
     return (lhs - rhs.value).length() == Approx(0.f);
 }
 
 
 ////////////////////////////////////////////////////////////
-bool operator==(const sf::Angle& lhs, const Approx<sf::Angle>& rhs)
+bool operator==(const za::Angle& lhs, const Approx<za::Angle>& rhs)
 {
     return lhs.asRadians() == Approx(rhs.value.asRadians());
 }
 
 
 ////////////////////////////////////////////////////////////
-bool operator==(const sf::Rect2f& lhs, const Approx<sf::Rect2f>& rhs)
+bool operator==(const za::Rect2f& lhs, const Approx<za::Rect2f>& rhs)
 {
     return lhs.position == Approx(rhs.value.position) && lhs.size == Approx(rhs.value.size);
 }

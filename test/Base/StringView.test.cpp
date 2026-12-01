@@ -1,51 +1,55 @@
-#include "StringifySfBaseStringUtil.hpp"
 #include "StringifyStringViewUtil.hpp"
+#include "StringifyZbStringUtil.hpp"
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/StringView.hpp"
+#include "Zancle/String/StringView.hpp"
 
-#include "SFML/Base/Builtin/Strlen.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringViewSplits.hpp" // IWYU pragma: keep
-#include "SFML/Base/Trait/IsAggregate.hpp"
-#include "SFML/Base/Trait/IsStandardLayout.hpp"
-#include "SFML/Base/Trait/IsTrivial.hpp"
-#include "SFML/Base/Trait/IsTriviallyAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyable.hpp"
-#include "SFML/Base/Trait/IsTriviallyDestructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyMoveAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyMoveConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyRelocatable.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringViewSplits.hpp" // IWYU pragma: keep
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Strlen.hpp"
+
+#include "Zancle/Trait/IsAggregate.hpp"
+#include "Zancle/Trait/IsConstructible.hpp"
+#include "Zancle/Trait/IsStandardLayout.hpp"
+#include "Zancle/Trait/IsTrivial.hpp"
+#include "Zancle/Trait/IsTriviallyAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyCopyAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyCopyConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyCopyable.hpp"
+#include "Zancle/Trait/IsTriviallyDestructible.hpp"
+#include "Zancle/Trait/IsTriviallyMoveAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyMoveConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
 
 
 TEST_CASE("[Base] Base/StringView.hpp")
 {
     SECTION("Type traits")
     {
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(sf::base::StringView));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_COPY_ASSIGNABLE(sf::base::StringView));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(sf::base::StringView));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_MOVE_ASSIGNABLE(sf::base::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(za::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_COPY_ASSIGNABLE(za::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(za::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_MOVE_ASSIGNABLE(za::StringView));
 
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIAL(sf::base::StringView)); // because of member initializers
-        STATIC_CHECK(SFML_BASE_IS_STANDARD_LAYOUT(sf::base::StringView));
-        STATIC_CHECK(!SFML_BASE_IS_AGGREGATE(sf::base::StringView));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_COPYABLE(sf::base::StringView));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_DESTRUCTIBLE(sf::base::StringView));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_ASSIGNABLE(sf::base::StringView, sf::base::StringView));
+        STATIC_CHECK(!ZA_IS_TRIVIAL(za::StringView)); // because of member initializers
+        STATIC_CHECK(ZA_IS_STANDARD_LAYOUT(za::StringView));
+        STATIC_CHECK(!ZA_IS_AGGREGATE(za::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_COPYABLE(za::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_DESTRUCTIBLE(za::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_ASSIGNABLE(za::StringView, za::StringView));
 
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::base::StringView));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::StringView));
     }
 
     //----------------------------------------------------------------------------
 
     SECTION("Structured bindings")
     {
-        sf::base::StringView span{nullptr, 0u};
+        za::StringView span{nullptr, 0u};
 
         auto [data, size] = span;
 
@@ -57,7 +61,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Default constructor")
     {
-        sf::base::StringView view;
+        za::StringView view;
 
         REQUIRE(view.empty());
         REQUIRE(view.size() == 0);
@@ -66,10 +70,10 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     //----------------------------------------------------------------------------
 
-    SECTION("Constructor with sf::base::String")
+    SECTION("Constructor with za::String")
     {
-        sf::base::String     str  = "Hello xyz";
-        sf::base::StringView view = str;
+        za::String     str  = "Hello xyz";
+        za::StringView view = str;
 
         REQUIRE_FALSE(view.empty());
         REQUIRE(view.size() != 0);
@@ -84,27 +88,27 @@ TEST_CASE("[Base] Base/StringView.hpp")
         const char* nonEmptyStr = "Hello World";
 
         {
-            sf::base::StringView view = emptyStr;
+            za::StringView view = emptyStr;
             REQUIRE(view.empty());
         }
 
         {
-            sf::base::StringView view = nonEmptyStr;
+            za::StringView view = nonEmptyStr;
             REQUIRE_FALSE(view.empty());
         }
 
         {
-            sf::base::StringView view = emptyStr;
+            za::StringView view = emptyStr;
             REQUIRE(view.size() == 0);
         }
 
         {
-            sf::base::StringView view = nonEmptyStr;
+            za::StringView view = nonEmptyStr;
             REQUIRE(view.size() != 0);
         }
 
         {
-            sf::base::StringView view = nonEmptyStr;
+            za::StringView view = nonEmptyStr;
             REQUIRE(view.data() == nonEmptyStr);
         }
     }
@@ -113,8 +117,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Constructor with const char array")
     {
-        sf::base::StringView empty = "";
-        sf::base::StringView view  = "Hello xyz";
+        za::StringView empty = "";
+        za::StringView view  = "Hello xyz";
 
         REQUIRE(empty.empty());
         REQUIRE_FALSE(view.empty());
@@ -128,12 +132,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Size method")
     {
-        const char*          str  = "Hello World";
-        sf::base::StringView view = str;
+        const char*    str  = "Hello World";
+        za::StringView view = str;
 
         SECTION("Non-zero size")
         {
-            REQUIRE(view.size() == SFML_BASE_STRLEN(str));
+            REQUIRE(view.size() == ZA_STRLEN(str));
         }
 
         SECTION("Zero size")
@@ -148,8 +152,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Empty method")
     {
-        const char*          str  = "Hello World";
-        sf::base::StringView view = str;
+        const char*    str  = "Hello World";
+        za::StringView view = str;
 
         SECTION("Non-empty string")
         {
@@ -170,8 +174,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Data method")
     {
-        const char*          str  = "Hello World";
-        sf::base::StringView view = str;
+        const char*    str  = "Hello World";
+        za::StringView view = str;
 
         REQUIRE(view.data() == str);
     }
@@ -180,15 +184,15 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Operator[] method")
     {
-        const char*          str  = "Hello World";
-        sf::base::StringView view = str;
+        const char*    str  = "Hello World";
+        za::StringView view = str;
 
         REQUIRE(view.data() == str);
     }
 
     SECTION("Substring method")
     {
-        sf::base::StringView view = "Abcde Fghil";
+        za::StringView view = "Abcde Fghil";
 
         REQUIRE(view.substrByPosLen() == "Abcde Fghil");
         REQUIRE(view.substrByPosLen(6) == "Fghil");
@@ -198,14 +202,14 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("Prefix removal method")
     {
-        sf::base::StringView view = "AbcdeXFghil";
+        za::StringView view = "AbcdeXFghil";
         view.removePrefix(6);
         REQUIRE(view == "Fghil");
     }
 
     SECTION("Suffix removal method")
     {
-        sf::base::StringView view = "AbcdeXFghil";
+        za::StringView view = "AbcdeXFghil";
         view.removeSuffix(6);
         REQUIRE(view == "Abcde");
     }
@@ -216,7 +220,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
     {
         SECTION("Empty view")
         {
-            const auto sv = sf::base::StringView{""};
+            const auto sv = za::StringView{""};
 
             SECTION("Empty argument")
             {
@@ -229,14 +233,14 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 SECTION("Offset out of bounds")
                 {
                     const auto res = sv.find("hello", 100);
-                    REQUIRE(res == sf::base::StringView::nPos);
+                    REQUIRE(res == za::StringView::nPos);
                 }
             }
         }
 
         SECTION("Non-empty view")
         {
-            const auto sv = sf::base::StringView{"hello hello xyz"};
+            const auto sv = za::StringView{"hello hello xyz"};
             SECTION("Empty argument")
             {
                 SECTION("Offset in bounds")
@@ -248,7 +252,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 SECTION("Offset out of bounds")
                 {
                     const auto res = sv.find("", 100);
-                    REQUIRE(res == sf::base::StringView::nPos);
+                    REQUIRE(res == za::StringView::nPos);
                 }
             }
 
@@ -287,20 +291,20 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
             SECTION("Argument is string, offset in bounds, no match")
             {
-                sf::base::StringView s1 = "01234567890ABCDEFGHIJ";
-                sf::base::StringView s2 = "01";
+                za::StringView s1 = "01234567890ABCDEFGHIJ";
+                za::StringView s2 = "01";
 
                 auto res = s1.find(s2);
                 SECTION("Prefix find")
                 {
-                    REQUIRE(res != sf::base::StringView::nPos);
+                    REQUIRE(res != za::StringView::nPos);
                     REQUIRE(s1.size() > 10);
                 }
 
                 auto res1 = s1.find(s2, 10);
                 SECTION("Non-matching substring")
                 {
-                    REQUIRE(res1 == sf::base::StringView::nPos);
+                    REQUIRE(res1 == za::StringView::nPos);
                 }
             }
         }
@@ -310,7 +314,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
     {
         SECTION("Empty view")
         {
-            const auto sv = sf::base::StringView{""};
+            const auto sv = za::StringView{""};
             SECTION("Empty argument")
             {
                 const auto res = sv.rfind("");
@@ -322,14 +326,14 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 SECTION("Offset out of bounds")
                 {
                     const auto res = sv.rfind("hello", 100);
-                    REQUIRE(res == sf::base::StringView::nPos);
+                    REQUIRE(res == za::StringView::nPos);
                 }
             }
         }
 
         SECTION("Non-empty view")
         {
-            const auto sv = sf::base::StringView{"hello xyz xyz"};
+            const auto sv = za::StringView{"hello xyz xyz"};
             SECTION("Empty argument")
             {
                 SECTION("Offset in bounds")
@@ -381,17 +385,17 @@ TEST_CASE("[Base] Base/StringView.hpp")
             SECTION("Other Tests")
             {
                 {
-                    const sf::base::StringView xsv{" () abc.def.x () "};
+                    const za::StringView xsv{" () abc.def.x () "};
                     REQUIRE(xsv.rfind(".") == 11);
                 }
 
                 {
-                    const sf::base::StringView xsv{
-                        "auto sf::base::minipfr::priv::nameOfFieldImpl() [MsvcWorkaround = (anonymous namespace)::S1, "
+                    const za::StringView xsv{
+                        "auto za::rfl::priv::nameOfFieldImpl() [MsvcWorkaround = (anonymous namespace)::S1, "
                         "ptr = ClangWrapper<const int *>{&fakeObjectImpl.value.i}]"};
 
-                    const sf::base::StringView untilRuntime{"."};
-                    REQUIRE(xsv.rfind(untilRuntime) != sf::base::StringView::nPos);
+                    const za::StringView untilRuntime{"."};
+                    REQUIRE(xsv.rfind(untilRuntime) != za::StringView::nPos);
                 }
             }
         }
@@ -400,31 +404,31 @@ TEST_CASE("[Base] Base/StringView.hpp")
         {
             SECTION("Empty view")
             {
-                const auto sv = sf::base::StringView{""};
+                const auto sv = za::StringView{""};
                 SECTION("Empty characters")
                 {
                     SECTION("Out-of-bounds position")
                     {
                         const auto res = sv.findFirstOf("", 100);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
 
                     SECTION("In-bounds position")
                     {
                         const auto res = sv.findFirstOf("", 0);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
                 }
             }
 
             SECTION("Non-empty view")
             {
-                const auto sv = sf::base::StringView{"Hello xyz"};
+                const auto sv = za::StringView{"Hello xyz"};
 
                 SECTION("Empty characters")
                 {
-                    REQUIRE(sv.findFirstOf("", 100) == sf::base::StringView::nPos);
-                    REQUIRE(sv.findFirstOf("", 5) == sf::base::StringView::nPos);
+                    REQUIRE(sv.findFirstOf("", 100) == za::StringView::nPos);
+                    REQUIRE(sv.findFirstOf("", 5) == za::StringView::nPos);
                 }
 
                 SECTION("Non-empty characters")
@@ -435,7 +439,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
                     REQUIRE(sv.findFirstOf("5 2_") == 5u);
                     REQUIRE(sv.findFirstOf("l15") == 2u);
 
-                    REQUIRE(sv.findFirstOf("12-09'") == sf::base::StringView::nPos);
+                    REQUIRE(sv.findFirstOf("12-09'") == za::StringView::nPos);
                 }
             }
         }
@@ -444,31 +448,31 @@ TEST_CASE("[Base] Base/StringView.hpp")
         {
             SECTION("Empty view")
             {
-                const auto sv = sf::base::StringView{""};
+                const auto sv = za::StringView{""};
                 SECTION("Empty characters")
                 {
                     SECTION("Out-of-bounds position")
                     {
                         const auto res = sv.findFirstNotOf("", 100);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
 
                     SECTION("In-bounds position")
                     {
                         const auto res = sv.findFirstNotOf("", 0);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
                 }
             }
 
             SECTION("Non-empty view")
             {
-                const auto sv = sf::base::StringView{"Hello xyz"};
+                const auto sv = za::StringView{"Hello xyz"};
 
                 SECTION("Empty characters")
                 {
                     REQUIRE(sv.findFirstOf("y", 5) == 7u);
-                    REQUIRE(sv.findFirstNotOf("", 100) == sf::base::StringView::nPos);
+                    REQUIRE(sv.findFirstNotOf("", 100) == za::StringView::nPos);
                     REQUIRE(sv.findFirstNotOf("", 5) == 5u);
                 }
 
@@ -491,39 +495,39 @@ TEST_CASE("[Base] Base/StringView.hpp")
         {
             SECTION("Empty view")
             {
-                const auto sv = sf::base::StringView{""};
+                const auto sv = za::StringView{""};
                 SECTION("Empty characters")
                 {
                     SECTION("Out-of-bounds position")
                     {
                         const auto res = sv.findLastOf("", 100);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
 
                     SECTION("In-bounds position")
                     {
                         const auto res = sv.findLastOf("", 0);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
                 }
             }
 
             SECTION("Non-empty view")
             {
-                const auto sv = sf::base::StringView{"Hello xyz"};
+                const auto sv = za::StringView{"Hello xyz"};
 
                 SECTION("Empty characters")
                 {
                     SECTION("Out-of-bounds position")
                     {
                         const auto res = sv.findLastOf("", 100);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
 
                     SECTION("In-bounds position")
                     {
                         const auto res = sv.findLastOf("", 5);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
                 }
 
@@ -565,7 +569,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
                     SECTION("Characters not in string")
                     {
                         const auto res = sv.findLastOf("12-09'");
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
                 }
             }
@@ -575,26 +579,26 @@ TEST_CASE("[Base] Base/StringView.hpp")
         {
             SECTION("Empty view")
             {
-                const auto sv = sf::base::StringView{""};
+                const auto sv = za::StringView{""};
                 SECTION("Empty characters")
                 {
                     SECTION("Out-of-bounds position")
                     {
                         const auto res = sv.findLastNotOf("", 100);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
 
                     SECTION("In-bounds position")
                     {
                         const auto res = sv.findLastNotOf("", 0);
-                        REQUIRE(res == sf::base::StringView::nPos);
+                        REQUIRE(res == za::StringView::nPos);
                     }
                 }
             }
 
             SECTION("Non-empty view")
             {
-                const auto sv = sf::base::StringView{"Hello xyz"};
+                const auto sv = za::StringView{"Hello xyz"};
 
                 SECTION("Empty characters")
                 {
@@ -632,12 +636,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Equality operator")
         {
-            sf::base::StringView view = "Abcdef";
+            za::StringView view = "Abcdef";
 
             SECTION("Equal cases")
             {
                 {
-                    sf::base::StringView view2 = "Abcdef";
+                    za::StringView view2 = "Abcdef";
                     REQUIRE(view == view2);
                 }
 
@@ -655,12 +659,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 }
 
                 {
-                    sf::base::String str = "Abcdef";
+                    za::String str = "Abcdef";
                     REQUIRE(str == view);
                 }
 
                 {
-                    sf::base::String str = "Abcdef";
+                    za::String str = "Abcdef";
                     REQUIRE(view == str);
                 }
             }
@@ -668,7 +672,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
             SECTION("Not equal cases")
             {
                 {
-                    sf::base::StringView view2 = "Xyzw";
+                    za::StringView view2 = "Xyzw";
                     REQUIRE_FALSE(view == view2);
                 }
 
@@ -686,12 +690,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 }
 
                 {
-                    sf::base::String str = "Xyzw";
+                    za::String str = "Xyzw";
                     REQUIRE_FALSE(str == view);
                 }
 
                 {
-                    sf::base::String str = "Xyzw";
+                    za::String str = "Xyzw";
                     REQUIRE_FALSE(view == str);
                 }
             }
@@ -701,12 +705,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Inequality operator")
         {
-            sf::base::StringView view = "Abcdef";
+            za::StringView view = "Abcdef";
 
             SECTION("Equal cases")
             {
                 {
-                    sf::base::StringView view2 = "Abcdef";
+                    za::StringView view2 = "Abcdef";
                     REQUIRE_FALSE(view != view2);
                 }
 
@@ -724,12 +728,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 }
 
                 {
-                    sf::base::String str = "Abcdef";
+                    za::String str = "Abcdef";
                     REQUIRE_FALSE(str != view);
                 }
 
                 {
-                    sf::base::String str = "Abcdef";
+                    za::String str = "Abcdef";
                     REQUIRE_FALSE(view != str);
                 }
             }
@@ -737,7 +741,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
             SECTION("Not equal cases")
             {
                 {
-                    sf::base::StringView view2 = "Xyzw";
+                    za::StringView view2 = "Xyzw";
                     REQUIRE(view != view2);
                 }
 
@@ -755,12 +759,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
                 }
 
                 {
-                    sf::base::String str = "Xyzw";
+                    za::String str = "Xyzw";
                     REQUIRE(str != view);
                 }
 
                 {
-                    sf::base::String str = "Xyzw";
+                    za::String str = "Xyzw";
                     REQUIRE(view != str);
                 }
             }
@@ -771,10 +775,10 @@ TEST_CASE("[Base] Base/StringView.hpp")
     {
         SECTION("Empty view")
         {
-            const auto sv = sf::base::StringView{""};
+            const auto sv = za::StringView{""};
 
-            CHECK(sv.startsWith(sf::base::StringView{""}));
-            CHECK_FALSE(sv.startsWith(sf::base::StringView{"a"}));
+            CHECK(sv.startsWith(za::StringView{""}));
+            CHECK_FALSE(sv.startsWith(za::StringView{"a"}));
             CHECK_FALSE(sv.startsWith('a'));
             CHECK(sv.startsWith(""));
             CHECK_FALSE(sv.startsWith("hello"));
@@ -782,17 +786,17 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Non-empty view")
         {
-            const auto sv = sf::base::StringView{"Hello, world!"};
+            const auto sv = za::StringView{"Hello, world!"};
 
             SECTION("StringView prefix")
             {
-                CHECK(sv.startsWith(sf::base::StringView{""}));
-                CHECK(sv.startsWith(sf::base::StringView{"H"}));
-                CHECK(sv.startsWith(sf::base::StringView{"Hello"}));
-                CHECK(sv.startsWith(sf::base::StringView{"Hello, world!"}));
-                CHECK_FALSE(sv.startsWith(sf::base::StringView{"hello"})); // case-sensitive
-                CHECK_FALSE(sv.startsWith(sf::base::StringView{"world"}));
-                CHECK_FALSE(sv.startsWith(sf::base::StringView{"Hello, world!!"})); // longer than view
+                CHECK(sv.startsWith(za::StringView{""}));
+                CHECK(sv.startsWith(za::StringView{"H"}));
+                CHECK(sv.startsWith(za::StringView{"Hello"}));
+                CHECK(sv.startsWith(za::StringView{"Hello, world!"}));
+                CHECK_FALSE(sv.startsWith(za::StringView{"hello"})); // case-sensitive
+                CHECK_FALSE(sv.startsWith(za::StringView{"world"}));
+                CHECK_FALSE(sv.startsWith(za::StringView{"Hello, world!!"})); // longer than view
             }
 
             SECTION("char prefix")
@@ -816,10 +820,10 @@ TEST_CASE("[Base] Base/StringView.hpp")
     {
         SECTION("Empty view")
         {
-            const auto sv = sf::base::StringView{""};
+            const auto sv = za::StringView{""};
 
-            CHECK(sv.endsWith(sf::base::StringView{""}));
-            CHECK_FALSE(sv.endsWith(sf::base::StringView{"a"}));
+            CHECK(sv.endsWith(za::StringView{""}));
+            CHECK_FALSE(sv.endsWith(za::StringView{"a"}));
             CHECK_FALSE(sv.endsWith('a'));
             CHECK(sv.endsWith(""));
             CHECK_FALSE(sv.endsWith("hello"));
@@ -827,17 +831,17 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Non-empty view")
         {
-            const auto sv = sf::base::StringView{"Hello, world!"};
+            const auto sv = za::StringView{"Hello, world!"};
 
             SECTION("StringView suffix")
             {
-                CHECK(sv.endsWith(sf::base::StringView{""}));
-                CHECK(sv.endsWith(sf::base::StringView{"!"}));
-                CHECK(sv.endsWith(sf::base::StringView{"world!"}));
-                CHECK(sv.endsWith(sf::base::StringView{"Hello, world!"}));
-                CHECK_FALSE(sv.endsWith(sf::base::StringView{"World!"}));         // case-sensitive
-                CHECK_FALSE(sv.endsWith(sf::base::StringView{"Hello"}));          // not a suffix
-                CHECK_FALSE(sv.endsWith(sf::base::StringView{"!Hello, world!"})); // longer than view
+                CHECK(sv.endsWith(za::StringView{""}));
+                CHECK(sv.endsWith(za::StringView{"!"}));
+                CHECK(sv.endsWith(za::StringView{"world!"}));
+                CHECK(sv.endsWith(za::StringView{"Hello, world!"}));
+                CHECK_FALSE(sv.endsWith(za::StringView{"World!"}));         // case-sensitive
+                CHECK_FALSE(sv.endsWith(za::StringView{"Hello"}));          // not a suffix
+                CHECK_FALSE(sv.endsWith(za::StringView{"!Hello, world!"})); // longer than view
             }
 
             SECTION("char suffix")
@@ -861,10 +865,10 @@ TEST_CASE("[Base] Base/StringView.hpp")
     {
         SECTION("Empty view")
         {
-            const auto sv = sf::base::StringView{""};
+            const auto sv = za::StringView{""};
 
-            CHECK(sv.contains(sf::base::StringView{""})); // empty needle in empty view
-            CHECK_FALSE(sv.contains(sf::base::StringView{"a"}));
+            CHECK(sv.contains(za::StringView{""})); // empty needle in empty view
+            CHECK_FALSE(sv.contains(za::StringView{"a"}));
             CHECK_FALSE(sv.contains('a'));
             CHECK(sv.contains(""));
             CHECK_FALSE(sv.contains("hello"));
@@ -872,18 +876,18 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Non-empty view")
         {
-            const auto sv = sf::base::StringView{"Hello, world!"};
+            const auto sv = za::StringView{"Hello, world!"};
 
             SECTION("StringView needle")
             {
-                CHECK(sv.contains(sf::base::StringView{""}));
-                CHECK(sv.contains(sf::base::StringView{"Hello"}));         // start
-                CHECK(sv.contains(sf::base::StringView{", "}));            // middle
-                CHECK(sv.contains(sf::base::StringView{"world!"}));        // end
-                CHECK(sv.contains(sf::base::StringView{"Hello, world!"})); // exact
-                CHECK_FALSE(sv.contains(sf::base::StringView{"World"}));   // case-sensitive
-                CHECK_FALSE(sv.contains(sf::base::StringView{"foo"}));
-                CHECK_FALSE(sv.contains(sf::base::StringView{"Hello, world!!"})); // longer than view
+                CHECK(sv.contains(za::StringView{""}));
+                CHECK(sv.contains(za::StringView{"Hello"}));         // start
+                CHECK(sv.contains(za::StringView{", "}));            // middle
+                CHECK(sv.contains(za::StringView{"world!"}));        // end
+                CHECK(sv.contains(za::StringView{"Hello, world!"})); // exact
+                CHECK_FALSE(sv.contains(za::StringView{"World"}));   // case-sensitive
+                CHECK_FALSE(sv.contains(za::StringView{"foo"}));
+                CHECK_FALSE(sv.contains(za::StringView{"Hello, world!!"})); // longer than view
             }
 
             SECTION("char needle")
@@ -906,20 +910,20 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("contains is consistent with find")
         {
-            const auto sv = sf::base::StringView{"foobarbaz"};
+            const auto sv = za::StringView{"foobarbaz"};
 
             CHECK(sv.contains("bar"));
-            CHECK(sv.find("bar") != sf::base::StringView::nPos);
+            CHECK(sv.find("bar") != za::StringView::nPos);
 
             CHECK_FALSE(sv.contains("qux"));
-            CHECK(sv.find("qux") == sf::base::StringView::nPos);
+            CHECK(sv.find("qux") == za::StringView::nPos);
         }
     }
 
     SECTION("constexpr evaluation of startsWith / endsWith / contains")
     {
         // Ensure the new methods are usable in constant expressions.
-        constexpr sf::base::StringView sv = "Hello";
+        constexpr za::StringView sv = "Hello";
         STATIC_CHECK(sv.startsWith("He"));
         STATIC_CHECK(sv.startsWith('H'));
         STATIC_CHECK(sv.endsWith("lo"));
@@ -933,36 +937,36 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("forLines method")
     {
-        const auto collect = [](sf::base::StringView sv)
+        const auto collect = [](za::StringView sv)
         {
-            sf::base::Vector<sf::base::String> out;
-            sv.forLines([&](sf::base::StringView line) { out.emplaceBack(line); });
+            za::Vector<za::String> out;
+            sv.forLines([&](za::StringView line) { out.emplaceBack(line); });
             return out;
         };
 
         SECTION("Empty view yields no lines")
         {
-            const auto lines = collect(sf::base::StringView{""});
+            const auto lines = collect(za::StringView{""});
             CHECK(lines.empty());
         }
 
         SECTION("Single line without trailing newline")
         {
-            const auto lines = collect(sf::base::StringView{"hello"});
+            const auto lines = collect(za::StringView{"hello"});
             REQUIRE(lines.size() == 1u);
             CHECK(lines[0] == "hello");
         }
 
         SECTION("Single line with trailing newline -- no extra empty line")
         {
-            const auto lines = collect(sf::base::StringView{"hello\n"});
+            const auto lines = collect(za::StringView{"hello\n"});
             REQUIRE(lines.size() == 1u);
             CHECK(lines[0] == "hello");
         }
 
         SECTION("Multiple lines without trailing newline")
         {
-            const auto lines = collect(sf::base::StringView{"alpha\nbeta\ngamma"});
+            const auto lines = collect(za::StringView{"alpha\nbeta\ngamma"});
             REQUIRE(lines.size() == 3u);
             CHECK(lines[0] == "alpha");
             CHECK(lines[1] == "beta");
@@ -971,7 +975,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Multiple lines with trailing newline")
         {
-            const auto lines = collect(sf::base::StringView{"alpha\nbeta\ngamma\n"});
+            const auto lines = collect(za::StringView{"alpha\nbeta\ngamma\n"});
             REQUIRE(lines.size() == 3u);
             CHECK(lines[0] == "alpha");
             CHECK(lines[1] == "beta");
@@ -980,7 +984,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Leading newline produces empty first line")
         {
-            const auto lines = collect(sf::base::StringView{"\nbeta"});
+            const auto lines = collect(za::StringView{"\nbeta"});
             REQUIRE(lines.size() == 2u);
             CHECK(lines[0].empty());
             CHECK(lines[1] == "beta");
@@ -988,7 +992,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Consecutive newlines preserve empty middle lines")
         {
-            const auto lines = collect(sf::base::StringView{"alpha\n\ngamma"});
+            const auto lines = collect(za::StringView{"alpha\n\ngamma"});
             REQUIRE(lines.size() == 3u);
             CHECK(lines[0] == "alpha");
             CHECK(lines[1].empty());
@@ -997,14 +1001,14 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Single newline yields one empty line")
         {
-            const auto lines = collect(sf::base::StringView{"\n"});
+            const auto lines = collect(za::StringView{"\n"});
             REQUIRE(lines.size() == 1u);
             CHECK(lines[0].empty());
         }
 
         SECTION("Two newlines yield two empty lines")
         {
-            const auto lines = collect(sf::base::StringView{"\n\n"});
+            const auto lines = collect(za::StringView{"\n\n"});
             REQUIRE(lines.size() == 2u);
             CHECK(lines[0].empty());
             CHECK(lines[1].empty());
@@ -1013,7 +1017,7 @@ TEST_CASE("[Base] Base/StringView.hpp")
         SECTION("CRLF line endings keep the \\r in the line view")
         {
             // Documents the deliberate "split on \\n, do not strip \\r" choice.
-            const auto lines = collect(sf::base::StringView{"alpha\r\nbeta"});
+            const auto lines = collect(za::StringView{"alpha\r\nbeta"});
             REQUIRE(lines.size() == 2u);
             CHECK(lines[0] == "alpha\r");
             CHECK(lines[1] == "beta");
@@ -1021,11 +1025,11 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Lines view into the original buffer (no allocation)")
         {
-            const char                 source[] = "first\nsecond\nthird";
-            const sf::base::StringView sv{source, sizeof(source) - 1};
+            const char           source[] = "first\nsecond\nthird";
+            const za::StringView sv{source, sizeof(source) - 1};
 
-            sf::base::SizeT count = 0u;
-            sv.forLines([&](sf::base::StringView line)
+            za::SizeT count = 0u;
+            sv.forLines([&](za::StringView line)
             {
                 // Each `line.data()` must be a pointer into `source`.
                 CHECK(line.data() >= source);
@@ -1037,18 +1041,18 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Forwards mutable lambda")
         {
-            sf::base::SizeT total = 0u;
-            sf::base::StringView{"a\nbb\nccc"}.forLines([&](sf::base::StringView line) mutable { total += line.size(); });
+            za::SizeT total = 0u;
+            za::StringView{"a\nbb\nccc"}.forLines([&](za::StringView line) mutable { total += line.size(); });
             CHECK(total == 6u);
         }
     }
 
     SECTION("forSplits method")
     {
-        const auto collect = [](sf::base::StringView sv, sf::base::StringView splitter)
+        const auto collect = [](za::StringView sv, za::StringView splitter)
         {
-            sf::base::Vector<sf::base::String> out;
-            sv.forSplits(splitter, [&](sf::base::StringView seg) { out.emplaceBack(seg); });
+            za::Vector<za::String> out;
+            sv.forSplits(splitter, [&](za::StringView seg) { out.emplaceBack(seg); });
             return out;
         };
 
@@ -1137,26 +1141,26 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("forLines is consistent with forSplits(\"\\n\")")
         {
-            const sf::base::StringView input{"alpha\nbeta\n\ngamma"};
+            const za::StringView input{"alpha\nbeta\n\ngamma"};
 
-            sf::base::Vector<sf::base::String> viaLines;
-            input.forLines([&](sf::base::StringView l) { viaLines.emplaceBack(l); });
+            za::Vector<za::String> viaLines;
+            input.forLines([&](za::StringView l) { viaLines.emplaceBack(l); });
 
             const auto viaSplits = collect(input, "\n");
 
             REQUIRE(viaLines.size() == viaSplits.size());
-            for (sf::base::SizeT i = 0u; i < viaLines.size(); ++i)
+            for (za::SizeT i = 0u; i < viaLines.size(); ++i)
                 CHECK(viaLines[i] == viaSplits[i]);
         }
 
         SECTION("Segments view into the original buffer (no allocation)")
         {
-            const char                 source[] = "alpha::beta::gamma";
-            const sf::base::StringView sv{source, sizeof(source) - 1};
+            const char           source[] = "alpha::beta::gamma";
+            const za::StringView sv{source, sizeof(source) - 1};
 
-            sf::base::SizeT count = 0u;
+            za::SizeT count = 0u;
             sv.forSplits("::",
-                         [&](sf::base::StringView seg)
+                         [&](za::StringView seg)
             {
                 CHECK(seg.data() >= source);
                 CHECK(seg.data() <= source + sizeof(source));
@@ -1168,10 +1172,10 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
     SECTION("forSplits method (char overload)")
     {
-        const auto collect = [](sf::base::StringView sv, char splitter)
+        const auto collect = [](za::StringView sv, char splitter)
         {
-            sf::base::Vector<sf::base::String> out;
-            sv.forSplits(splitter, [&](sf::base::StringView seg) { out.emplaceBack(seg); });
+            za::Vector<za::String> out;
+            sv.forSplits(splitter, [&](za::StringView seg) { out.emplaceBack(seg); });
             return out;
         };
 
@@ -1233,16 +1237,16 @@ TEST_CASE("[Base] Base/StringView.hpp")
         {
             // Cross-check: both overloads must produce identical output for
             // a single-character splitter.
-            const sf::base::StringView input{"alpha,,beta,gamma,"};
+            const za::StringView input{"alpha,,beta,gamma,"};
 
-            sf::base::Vector<sf::base::String> viaChar;
-            input.forSplits(',', [&](sf::base::StringView s) { viaChar.emplaceBack(s); });
+            za::Vector<za::String> viaChar;
+            input.forSplits(',', [&](za::StringView s) { viaChar.emplaceBack(s); });
 
-            sf::base::Vector<sf::base::String> viaView;
-            input.forSplits(",", [&](sf::base::StringView s) { viaView.emplaceBack(s); });
+            za::Vector<za::String> viaView;
+            input.forSplits(",", [&](za::StringView s) { viaView.emplaceBack(s); });
 
             REQUIRE(viaChar.size() == viaView.size());
-            for (sf::base::SizeT i = 0u; i < viaChar.size(); ++i)
+            for (za::SizeT i = 0u; i < viaChar.size(); ++i)
                 CHECK(viaChar[i] == viaView[i]);
         }
 
@@ -1250,15 +1254,15 @@ TEST_CASE("[Base] Base/StringView.hpp")
         {
             // Just a smoke test that the char-based forLines path still matches
             // the StringView-splitter behavior on a typical input.
-            const sf::base::StringView input{"alpha\nbeta\n\ngamma"};
+            const za::StringView input{"alpha\nbeta\n\ngamma"};
 
-            sf::base::Vector<sf::base::String> viaLines;
-            input.forLines([&](sf::base::StringView l) { viaLines.emplaceBack(l); });
+            za::Vector<za::String> viaLines;
+            input.forLines([&](za::StringView l) { viaLines.emplaceBack(l); });
 
             const auto viaCharSplit = collect(input, '\n');
 
             REQUIRE(viaLines.size() == viaCharSplit.size());
-            for (sf::base::SizeT i = 0u; i < viaLines.size(); ++i)
+            for (za::SizeT i = 0u; i < viaLines.size(); ++i)
                 CHECK(viaLines[i] == viaCharSplit[i]);
         }
     }
@@ -1272,8 +1276,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
         const char raw1[] = {'a', '\0', 'b'};
         const char raw2[] = {'a', '\0', 'c'};
 
-        const sf::base::StringView v1{raw1, 3};
-        const sf::base::StringView v2{raw2, 3};
+        const za::StringView v1{raw1, 3};
+        const za::StringView v2{raw2, 3};
 
         SECTION("operator== distinguishes bytes past NUL")
         {
@@ -1298,25 +1302,25 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("find finds the right offset across NULs")
         {
-            const char                 haystack[] = {'x', 'a', '\0', 'b', 'y', 'a', '\0', 'c', 'z'};
-            const sf::base::StringView hv{haystack, 9};
+            const char           haystack[] = {'x', 'a', '\0', 'b', 'y', 'a', '\0', 'c', 'z'};
+            const za::StringView hv{haystack, 9};
 
             const char needle1[] = {'a', '\0', 'b'};
             const char needle2[] = {'a', '\0', 'c'};
 
-            CHECK(hv.find(sf::base::StringView{needle1, 3}) == 1u);
-            CHECK(hv.find(sf::base::StringView{needle2, 3}) == 5u);
+            CHECK(hv.find(za::StringView{needle1, 3}) == 1u);
+            CHECK(hv.find(za::StringView{needle2, 3}) == 5u);
             // The wrong needle must NOT be found at the other position.
-            CHECK(hv.find(sf::base::StringView{needle1, 3}, 2u) == sf::base::StringView::nPos);
+            CHECK(hv.find(za::StringView{needle1, 3}, 2u) == za::StringView::nPos);
         }
 
         SECTION("rfind honours bytes past NUL")
         {
-            const char                 haystack[] = {'x', 'a', '\0', 'b', 'y', 'a', '\0', 'b', 'z'};
-            const sf::base::StringView hv{haystack, 9};
+            const char           haystack[] = {'x', 'a', '\0', 'b', 'y', 'a', '\0', 'b', 'z'};
+            const za::StringView hv{haystack, 9};
 
             const char needle[] = {'a', '\0', 'b'};
-            CHECK(hv.rfind(sf::base::StringView{needle, 3}) == 5u);
+            CHECK(hv.rfind(za::StringView{needle, 3}) == 5u);
         }
 
         SECTION("startsWith honours bytes past NUL")
@@ -1324,8 +1328,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
             const char prefix1[] = {'a', '\0', 'b'};
             const char prefix2[] = {'a', '\0', 'c'};
 
-            CHECK(v1.startsWith(sf::base::StringView{prefix1, 3}));
-            CHECK_FALSE(v1.startsWith(sf::base::StringView{prefix2, 3}));
+            CHECK(v1.startsWith(za::StringView{prefix1, 3}));
+            CHECK_FALSE(v1.startsWith(za::StringView{prefix2, 3}));
         }
 
         SECTION("endsWith honours bytes past NUL")
@@ -1333,20 +1337,20 @@ TEST_CASE("[Base] Base/StringView.hpp")
             const char suffix1[] = {'\0', 'b'};
             const char suffix2[] = {'\0', 'c'};
 
-            CHECK(v1.endsWith(sf::base::StringView{suffix1, 2}));
-            CHECK_FALSE(v1.endsWith(sf::base::StringView{suffix2, 2}));
+            CHECK(v1.endsWith(za::StringView{suffix1, 2}));
+            CHECK_FALSE(v1.endsWith(za::StringView{suffix2, 2}));
         }
 
         SECTION("contains honours bytes past NUL")
         {
-            const char                 haystack[] = {'x', 'a', '\0', 'c', 'y'};
-            const sf::base::StringView hv{haystack, 5};
+            const char           haystack[] = {'x', 'a', '\0', 'c', 'y'};
+            const za::StringView hv{haystack, 5};
 
             const char needle1[] = {'a', '\0', 'b'};
             const char needle2[] = {'a', '\0', 'c'};
 
-            CHECK_FALSE(hv.contains(sf::base::StringView{needle1, 3}));
-            CHECK(hv.contains(sf::base::StringView{needle2, 3}));
+            CHECK_FALSE(hv.contains(za::StringView{needle1, 3}));
+            CHECK(hv.contains(za::StringView{needle2, 3}));
         }
 
         SECTION("compare empty operands does not deref null pointers")
@@ -1354,12 +1358,12 @@ TEST_CASE("[Base] Base/StringView.hpp")
             // Default-constructed views have `theData == nullptr`; the
             // explicit `minSize == 0` short-circuit in `compare` keeps memcmp
             // from being called with null.
-            const sf::base::StringView empty1;
-            const sf::base::StringView empty2;
+            const za::StringView empty1;
+            const za::StringView empty2;
             CHECK(empty1.compare(empty2) == 0);
             CHECK(empty1 == empty2);
 
-            const sf::base::StringView nonEmpty = "x";
+            const za::StringView nonEmpty = "x";
             CHECK(empty1.compare(nonEmpty) < 0);
             CHECK(nonEmpty.compare(empty1) > 0);
         }
@@ -1369,8 +1373,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
     {
         SECTION("Swaps two non-empty views")
         {
-            sf::base::StringView a = "alpha";
-            sf::base::StringView b = "betacarotene";
+            za::StringView a = "alpha";
+            za::StringView b = "betacarotene";
 
             const auto* const aOldData = a.data();
             const auto* const bOldData = b.data();
@@ -1387,8 +1391,8 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Swap with default-constructed view")
         {
-            sf::base::StringView a = "hello";
-            sf::base::StringView b;
+            za::StringView a = "hello";
+            za::StringView b;
 
             swap(a, b); // ADL-found friend
 
@@ -1398,9 +1402,9 @@ TEST_CASE("[Base] Base/StringView.hpp")
 
         SECTION("Self-swap is a no-op")
         {
-            sf::base::StringView a = "stable";
-            const auto* const    p = a.data();
-            const auto           s = a.size();
+            za::StringView    a = "stable";
+            const auto* const p = a.data();
+            const auto        s = a.size();
 
             swap(a, a); // ADL-found friend
 
@@ -1408,4 +1412,107 @@ TEST_CASE("[Base] Base/StringView.hpp")
             CHECK(a.size() == s);
         }
     }
+}
+
+
+TEST_CASE("[Base] za::StringView find (runtime and constant evaluation)")
+{
+    SECTION("find(char)")
+    {
+        constexpr za::StringView sv{"abcabc"};
+
+        STATIC_CHECK(sv.find('a') == 0u);
+        STATIC_CHECK(sv.find('c') == 2u);
+        STATIC_CHECK(sv.find('a', 1u) == 3u);
+        STATIC_CHECK(sv.find('z') == za::StringView::nPos);
+        STATIC_CHECK(sv.find('a', 6u) == za::StringView::nPos);
+
+        const za::StringView rt = sv; // runtime path (`memchr`)
+        CHECK(rt.find('a') == 0u);
+        CHECK(rt.find('c') == 2u);
+        CHECK(rt.find('a', 1u) == 3u);
+        CHECK(rt.find('c', 5u) == 5u);
+        CHECK(rt.find('z') == za::StringView::nPos);
+        CHECK(rt.find('a', 6u) == za::StringView::nPos);
+        CHECK(rt.find('a', 100u) == za::StringView::nPos);
+        CHECK(za::StringView{}.find('a') == za::StringView::nPos);
+
+        // Bytes above 0x7F
+        const za::StringView high{"a\xE9z"};
+        CHECK(high.find('\xE9') == 1u);
+    }
+
+    SECTION("find(StringView)")
+    {
+        constexpr za::StringView sv{"aaabaab"};
+
+        STATIC_CHECK(sv.find("aab") == 1u);
+        STATIC_CHECK(sv.find("aab", 2u) == 4u);
+        STATIC_CHECK(sv.find("b") == 3u);
+        STATIC_CHECK(sv.find("aaabaab") == 0u);
+        STATIC_CHECK(sv.find("aaabaabx") == za::StringView::nPos);
+        STATIC_CHECK(sv.find("x") == za::StringView::nPos);
+        STATIC_CHECK(sv.find("") == 0u);
+
+        const za::StringView rt = sv; // runtime path (`memchr` + `memcmp`)
+        CHECK(rt.find("aab") == 1u);  // candidates starting with 'a' that fail first
+        CHECK(rt.find("aab", 2u) == 4u);
+        CHECK(rt.find("ab", 5u) == 5u); // match ending exactly at the end
+        CHECK(rt.find("b") == 3u);
+        CHECK(rt.find("aaabaab") == 0u);
+        CHECK(rt.find("aaabaabx") == za::StringView::nPos);
+        CHECK(rt.find("x") == za::StringView::nPos);
+        CHECK(rt.find("ba", 5u) == za::StringView::nPos);
+        CHECK(rt.find("") == 0u);
+        CHECK(rt.find("", 7u) == 7u);
+        CHECK(rt.find("", 8u) == za::StringView::nPos);
+        CHECK(rt.contains("baa"));
+    }
+}
+
+
+TEST_CASE("[Base] za::StringView construction from containers")
+{
+    SECTION("Empty containers may have no storage")
+    {
+        const za::Vector<char> empty;
+        const za::StringView   sv{empty};
+
+        CHECK(sv.empty());
+        CHECK(sv.startsWith(za::StringView{}));
+        CHECK(sv.endsWith(za::StringView{}));
+        CHECK(sv == za::StringView{});
+    }
+
+    SECTION("Non-empty containers")
+    {
+        za::Vector<char> v;
+        v.pushBack('h');
+        v.pushBack('i');
+
+        const za::StringView sv{v};
+        CHECK(sv == "hi");
+    }
+
+    SECTION("Only containers of `char` convert")
+    {
+        STATIC_CHECK(ZA_IS_CONSTRUCTIBLE(za::StringView, const za::Vector<char>&));
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::StringView, const za::Vector<int>&));
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::StringView, const za::Vector<float>&));
+    }
+}
+
+
+TEST_CASE("[Base] StringView.hpp - front, back, positional compare")
+{
+    constexpr za::StringView view{"hello"};
+
+    STATIC_CHECK(view.front() == 'h');
+    STATIC_CHECK(view.back() == 'o');
+    STATIC_CHECK(za::StringView{"x"}.front() == za::StringView{"x"}.back());
+
+    STATIC_CHECK(view.compare(1u, 3u, "ell") == 0);
+    STATIC_CHECK(view.compare(1u, 3u, "elm") < 0);
+    STATIC_CHECK(view.compare(1u, 3u, "elk") > 0);
+    STATIC_CHECK(view.compare(5u, 0u, "") == 0);
 }

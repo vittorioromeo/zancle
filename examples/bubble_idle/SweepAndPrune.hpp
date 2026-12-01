@@ -1,13 +1,16 @@
 #pragma once
 
-#include "SFML/System/Atomic.hpp"
+#include "Zancle/Concurrency/ParallelFor.hpp"
+#include "Zancle/Concurrency/ThreadPool.hpp"
 
-#include "SFML/Base/Algorithm/Sort.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/InterferenceSize.hpp"
-#include "SFML/Base/MinMax.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Algorithm/Sort.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -16,26 +19,26 @@ class SweepAndPrune
 private:
     struct AABB
     {
-        float         minX, maxX, minY, maxY;
-        sf::base::U32 objIdx;
+        float   minX, maxX, minY, maxY;
+        za::U32 objIdx;
     };
 
-    sf::base::Vector<AABB> m_aabbs;
+    za::Vector<AABB> m_aabbs;
 
 public:
     ////////////////////////////////////////////////////////////
-    void forEachUniqueIndexPair(const sf::base::SizeT nWorkers, auto& pool, auto& func)
+    void forEachUniqueIndexPair(za::ThreadPool& pool, za::ParallelForSlots& parallelForSlots, auto& func)
     {
-        const sf::base::SizeT numObjects = m_aabbs.size();
+        const za::SizeT numObjects = m_aabbs.size();
 
         if (numObjects < 2)
             return;
 
-        const auto processOne = [this, numObjects, &func](sf::base::SizeT i)
+        const auto processOne = [this, numObjects, &func](za::SizeT i)
         {
             const AABB& aabb1 = m_aabbs[i];
 
-            for (sf::base::SizeT j = i + 1; j < numObjects; ++j)
+            for (za::SizeT j = i + 1; j < numObjects; ++j)
             {
                 const AABB& aabb2 = m_aabbs[j];
 
@@ -47,52 +50,22 @@ public:
                 // Since the x intervals overlap, check the y intervals.
                 if (aabb1.minY <= aabb2.maxY && aabb1.maxY >= aabb2.minY)
                 {
-                    func(sf::base::min(aabb1.objIdx, aabb2.objIdx), sf::base::max(aabb1.objIdx, aabb2.objIdx));
+                    func(za::min(aabb1.objIdx, aabb2.objIdx), za::max(aabb1.objIdx, aabb2.objIdx));
                 }
             }
         };
 
-        // If there's only one worker, process synchronously.
-        if (nWorkers <= 1u)
+        // Dynamic scheduling, one row at a time: early rows (low `i`) have much more work than late
+        // rows (high `i`) due to longer inner loops and less effective early exits.
+        za::parallelFor(pool,
+                        parallelForSlots,
+                        numObjects,
+                        [&](za::SizeT i, const za::SizeT end)
         {
-            for (sf::base::SizeT i = 0; i < numObjects; ++i)
+            for (; i < end; ++i)
                 processOne(i);
-
-            return;
-        }
-
-        // Dynamic scheduling: each thread grabs the next row via atomic counter.
-        // This naturally balances load since early rows (low i) have much more work
-        // than late rows (high i) due to longer inner loops and less effective early-exit.
-        alignas(sf::base::hardwareDestructiveInterferenceSize) sf::Atomic<sf::base::SizeT> nextI{0};
-        alignas(sf::base::hardwareDestructiveInterferenceSize) sf::Atomic<sf::base::SizeT> nRemaining{nWorkers};
-
-        auto worker = [&]
-        {
-            while (true)
-            {
-                const auto i = nextI.fetchAddRelaxed(1);
-
-                if (i >= numObjects)
-                    break;
-
-                processOne(i);
-            }
-
-            // Only notify when the last worker finishes (like std::latch).
-            if (nRemaining.fetchSubRelease(1) == 1)
-                nRemaining.notifyOne();
-        };
-
-        // Launch asynchronous workers.
-        for (sf::base::SizeT iWorker = 1u; iWorker < nWorkers; ++iWorker)
-            pool.post(worker);
-
-        // Main thread also participates as a worker.
-        worker();
-
-        // Wait until all workers finish.
-        nRemaining.waitUntilAcquire([](sf::base::SizeT val) { return val == 0; });
+        },
+                        /* chunkSize */ 1u);
     }
 
     ////////////////////////////////////////////////////////////
@@ -101,7 +74,7 @@ public:
         m_aabbs.reserve(bubbles.size());
         m_aabbs.clear();
 
-        for (sf::base::SizeT i = 0u; i < bubbles.size(); ++i)
+        for (za::SizeT i = 0u; i < bubbles.size(); ++i)
         {
             const auto& b = bubbles[i];
             m_aabbs.unsafeEmplaceBack(b.position.x - b.radius,
@@ -111,6 +84,6 @@ public:
                                       static_cast<unsigned int>(i));
         }
 
-        sf::base::quickSort(m_aabbs.begin(), m_aabbs.end(), [](const AABB& a, const AABB& b) { return a.minX < b.minX; });
+        za::quickSort(m_aabbs.begin(), m_aabbs.end(), [](const AABB& a, const AABB& b) { return a.minX < b.minX; });
     }
 };

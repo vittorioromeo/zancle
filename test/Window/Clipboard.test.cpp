@@ -1,24 +1,24 @@
-#include "SFML/Window/Clipboard.hpp"
+#include "Zancle/Window/Clipboard.hpp"
 
-#include "SFML/Window/WindowContext.hpp"
+#include "Zancle/Window/WindowContext.hpp"
 
 // Other 1st party headers
 #include "SystemUtil.hpp"
 #include "Tst/Tst.hpp"
 #include "WindowUtil.hpp"
 
-#include "SFML/System/Utf8String.hpp"
+#include "Zancle/String/Utf8String.hpp"
 
 
-#ifndef SFML_SYSTEM_EMSCRIPTEN // TODO P1: clipboard not implemented for emscripten
-TEST_CASE("[Window] sf::Clipboard" * tst::skip(skipDisplayTests))
+#ifndef ZA_SYSTEM_EMSCRIPTEN // TODO P1: clipboard not implemented for emscripten
+TEST_CASE("[Window] za::Clipboard" * tst::skip(skipDisplayTests))
 {
-    auto windowContext = sf::WindowContext::create().value();
+    [[maybe_unused]] auto& windowContext = TST_CASE_SHARED(za::WindowContext::create().value());
 
     // Capture current clipboard state
-    const auto currentClipboard = sf::Clipboard::getString();
+    const auto currentClipboard = za::Clipboard::getString();
 
-    sf::Utf8String string;
+    za::Utf8String string;
 
     SECTION("ASCII")
     {
@@ -41,15 +41,15 @@ TEST_CASE("[Window] sf::Clipboard" * tst::skip(skipDisplayTests))
     }
 
     INFO("String: " << string.cStr());
-    CHECK(sf::Clipboard::setString(string));
-    CHECK(sf::Clipboard::getString() == string);
+    CHECK(za::Clipboard::setString(string));
+    CHECK(za::Clipboard::getString() == string);
 
     // Restore clipboard
-    CHECK(sf::Clipboard::setString(currentClipboard));
+    CHECK(za::Clipboard::setString(currentClipboard));
 
     // We rely on getString triggering clipboard event processing on X11 to make
     // setString work, but note that the way setString is guaranteed to work is
     // by having an open window for which events are being handled.
-    CHECK(sf::Clipboard::getString() == currentClipboard);
+    CHECK(za::Clipboard::getString() == currentClipboard);
 }
 #endif

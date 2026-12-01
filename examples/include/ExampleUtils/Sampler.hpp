@@ -4,8 +4,9 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -14,7 +15,7 @@ class Sampler
 {
 public:
     ////////////////////////////////////////////////////////////
-    explicit Sampler(const sf::base::SizeT capacity) : m_data(capacity, T(0)), m_capacity(capacity)
+    explicit Sampler(const za::SizeT capacity) : m_data(capacity, T(0)), m_capacity(capacity)
     {
     }
 
@@ -50,7 +51,7 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline]] sf::base::SizeT size() const
+    [[nodiscard, gnu::always_inline]] za::SizeT size() const
     {
         return m_size;
     }
@@ -64,7 +65,7 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline]] sf::base::SizeT capacity() const
+    [[nodiscard, gnu::always_inline]] za::SizeT capacity() const
     {
         return m_capacity;
     }
@@ -75,7 +76,7 @@ public:
     /// Pass this as `values_offset` to `ImGui::PlotLines` together with `data()` and `capacity()`
     /// to plot in chronological order without copying.
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline]] sf::base::SizeT insertionIndex() const
+    [[nodiscard, gnu::always_inline]] za::SizeT insertionIndex() const
     {
         return m_index;
     }
@@ -96,34 +97,34 @@ public:
         if (m_size < m_capacity)
         {
             // Buffer not full: copy the valid samples (indices `0` .. `m_size - 1`)
-            for (sf::base::SizeT i = 0u; i < m_size; ++i)
+            for (za::SizeT i = 0u; i < m_size; ++i)
                 target[i] = m_data[i];
 
             // Fill the rest with zeros
-            for (sf::base::SizeT i = m_size; i < m_capacity; ++i)
+            for (za::SizeT i = m_size; i < m_capacity; ++i)
                 target[i] = T{};
         }
         else
         {
             // Buffer is full: samples are stored in circular order
             // The oldest sample is at `m_data[m_index]`
-            sf::base::SizeT pos = 0u;
+            za::SizeT pos = 0u;
 
             // Copy from `m_index` to the end
-            for (sf::base::SizeT i = m_index; i < m_capacity; ++i)
+            for (za::SizeT i = m_index; i < m_capacity; ++i)
                 target[pos++] = m_data[i];
 
             // Then copy from the beginning up to `m_index - 1`
-            for (sf::base::SizeT i = 0u; i < m_index; ++i)
+            for (za::SizeT i = 0u; i < m_index; ++i)
                 target[pos++] = m_data[i];
         }
     }
 
 private:
-    sf::base::Vector<T>   m_data;
-    const sf::base::SizeT m_capacity;
+    za::Vector<T>   m_data;
+    const za::SizeT m_capacity;
 
-    sf::base::SizeT m_size  = 0; // Number of valid samples currently in the buffer
-    sf::base::SizeT m_index = 0; // Next index for insertion
-    T               m_sum   = 0; // Running sum for fast averaging
+    za::SizeT m_size  = 0; // Number of valid samples currently in the buffer
+    za::SizeT m_index = 0; // Next index for insertion
+    T         m_sum   = 0; // Running sum for fast averaging
 };

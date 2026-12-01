@@ -8,29 +8,30 @@
 #include "StrongTypedef.hpp"
 #include "TetraminoShapes.hpp"
 
-#include "SFML/Graphics/Color.hpp"
+#include "Zancle/Graphics/Color.hpp"
 
-#include "SFML/Base/Array.hpp"
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/IntTypes.hpp"
+#include "Zancle/Container/Array.hpp"
+
+#include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 
 
 namespace tsurv
 {
 ////////////////////////////////////////////////////////////
-inline constexpr sf::base::Array<sf::Color, tetraminoShapeCount> blockPalette{
-    sf::Color{13u, 194u, 255u}, // I - Cyan
-    sf::Color{255u, 225u, 56u}, // O - Yellow
-    sf::Color{245u, 56u, 255u}, // T - Purple
-    sf::Color{255u, 142u, 13u}, // L - Orange
-    sf::Color{56u, 119u, 255u}, // J - Blue
-    sf::Color{13u, 255u, 114u}, // S - Green
-    sf::Color{255u, 13u, 114u}  // Z - Red
+inline constexpr za::Array<za::Color, tetraminoShapeCount> blockPalette{
+    za::Color{13u, 194u, 255u}, // I - Cyan
+    za::Color{255u, 225u, 56u}, // O - Yellow
+    za::Color{245u, 56u, 255u}, // T - Purple
+    za::Color{255u, 142u, 13u}, // L - Orange
+    za::Color{56u, 119u, 255u}, // J - Blue
+    za::Color{13u, 255u, 114u}, // S - Green
+    za::Color{255u, 13u, 114u}  // Z - Red
 };
 
 
 ////////////////////////////////////////////////////////////
-enum class [[nodiscard]] BlockPowerup : sf::base::U8
+enum class [[nodiscard]] BlockPowerup : za::U8
 {
     None          = 0u,
     XPBonus       = 1u,
@@ -40,14 +41,14 @@ enum class [[nodiscard]] BlockPowerup : sf::base::U8
 
 
 ////////////////////////////////////////////////////////////
-TSURV_DEFINE_STRONG_TYPEDEF(BlockId, sf::base::U16);
-TSURV_DEFINE_STRONG_TYPEDEF(TetraminoId, sf::base::U16);
-TSURV_DEFINE_STRONG_TYPEDEF(Health, sf::base::U8);
-TSURV_DEFINE_STRONG_TYPEDEF(PaletteIdx, sf::base::U8);
+TSURV_DEFINE_STRONG_TYPEDEF(BlockId, za::U16);
+TSURV_DEFINE_STRONG_TYPEDEF(TetraminoId, za::U16);
+TSURV_DEFINE_STRONG_TYPEDEF(Health, za::U8);
+TSURV_DEFINE_STRONG_TYPEDEF(PaletteIdx, za::U8);
 
 
 ////////////////////////////////////////////////////////////
-inline constexpr auto nullTickTimerTarget = static_cast<sf::base::U32>(-1);
+inline constexpr auto nullTickTimerTarget = static_cast<za::U32>(-1);
 
 
 ////////////////////////////////////////////////////////////
@@ -68,8 +69,8 @@ struct [[nodiscard]] Block
     BlockPowerup powerup;
 
     ////////////////////////////////////////////////////////////
-    sf::base::U32 tickTimer;
-    sf::base::U32 tickTimerTarget;
+    za::U32 tickTimer;
+    za::U32 tickTimerTarget;
 
     ////////////////////////////////////////////////////////////
     [[nodiscard]] bool isTransformingToArmored() const
@@ -92,7 +93,7 @@ struct [[nodiscard]] Block
     ////////////////////////////////////////////////////////////
     void applyDamage()
     {
-        SFML_BASE_ASSERT(isDamageable());
+        ZA_ASSERT(isDamageable());
 
         if (isTransformingToArmored())
             tickTimerTarget = nullTickTimerTarget;

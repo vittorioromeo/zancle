@@ -1,25 +1,27 @@
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/SmallVector.hpp"
+#include "Zancle/Container/SmallVector.hpp"
 
-#include "SFML/Base/Builtin/Memcpy.hpp"
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/PlacementNew.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Swap.hpp"
-#include "SFML/Base/Trait/IsCopyAssignable.hpp"
-#include "SFML/Base/Trait/IsCopyConstructible.hpp"
-#include "SFML/Base/Trait/IsMoveAssignable.hpp"
-#include "SFML/Base/Trait/IsMoveConstructible.hpp"
-#include "SFML/Base/Trait/IsTrivial.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyable.hpp"
-#include "SFML/Base/Trait/IsTriviallyDestructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyMoveAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyMoveConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyRelocatable.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/Memcpy.hpp"
+#include "Zancle/Base/PlacementNew.hpp"
+#include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Swap.hpp"
+
+#include "Zancle/Trait/IsCopyAssignable.hpp"
+#include "Zancle/Trait/IsCopyConstructible.hpp"
+#include "Zancle/Trait/IsMoveAssignable.hpp"
+#include "Zancle/Trait/IsMoveConstructible.hpp"
+#include "Zancle/Trait/IsTrivial.hpp"
+#include "Zancle/Trait/IsTriviallyCopyAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyCopyConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyCopyable.hpp"
+#include "Zancle/Trait/IsTriviallyDestructible.hpp"
+#include "Zancle/Trait/IsTriviallyMoveAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyMoveConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
 
 
 namespace
@@ -101,33 +103,43 @@ struct Obj
 
     friend void swap(Obj& lhs, Obj& rhs) noexcept // used (found via ADL)
     {
-        sf::base::genericSwap(lhs.value, rhs.value);
+        za::genericSwap(lhs.value, rhs.value);
     }
 };
 
 
-constexpr sf::base::SizeT inlineCapacity = 5;
+constexpr za::SizeT inlineCapacity = 5;
 
 TEST_CASE("[Base] Base/SmallVector.hpp")
 {
     SECTION("Type traits")
     {
-        using T = sf::base::SmallVector<Obj, inlineCapacity>;
+        using T = za::SmallVector<Obj, inlineCapacity>;
 
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIAL(T));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPYABLE(T));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_DESTRUCTIBLE(T));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(T));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPY_ASSIGNABLE(T));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(T));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_MOVE_ASSIGNABLE(T));
+        STATIC_CHECK(!ZA_IS_TRIVIAL(T));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPYABLE(T));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_DESTRUCTIBLE(T));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(T));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_ASSIGNABLE(T));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(T));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_ASSIGNABLE(T));
 
-        STATIC_CHECK(SFML_BASE_IS_COPY_CONSTRUCTIBLE(T));
-        STATIC_CHECK(SFML_BASE_IS_COPY_ASSIGNABLE(T));
-        STATIC_CHECK(SFML_BASE_IS_MOVE_CONSTRUCTIBLE(T));
-        STATIC_CHECK(SFML_BASE_IS_MOVE_ASSIGNABLE(T));
+        STATIC_CHECK(ZA_IS_COPY_CONSTRUCTIBLE(T));
+        STATIC_CHECK(ZA_IS_COPY_ASSIGNABLE(T));
+        STATIC_CHECK(ZA_IS_MOVE_CONSTRUCTIBLE(T));
+        STATIC_CHECK(ZA_IS_MOVE_ASSIGNABLE(T));
 
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(T));
+        // `Obj` is not trivially relocatable (user-defined move ctor and
+        // destructor, no opt-in), so neither is a `SmallVector` of it: in
+        // inline mode the elements live inside the object, and a `memcpy`
+        // would bypass their move constructors.
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_RELOCATABLE(T));
+
+        // A `SmallVector` of a trivially relocatable element type, however,
+        // remains trivially relocatable (the inline elements relocate by
+        // `memcpy`, and the `nullptr`-means-inline bookkeeping is recomputed
+        // from the new `this`).
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::SmallVector<int, inlineCapacity>));
     }
 
     SECTION("Inline Behavior (Size <= N)")
@@ -135,7 +147,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         resetCounters();
 
         {
-            sf::base::SmallVector<Obj, inlineCapacity> vec;
+            za::SmallVector<Obj, inlineCapacity> vec;
 
             CHECK(vec.empty());
             CHECK(vec.size() == 0);
@@ -164,7 +176,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         resetCounters();
 
         {
-            sf::base::SmallVector<Obj, inlineCapacity> vec;
+            za::SmallVector<Obj, inlineCapacity> vec;
 
             // Fill inline capacity
             for (int i = 0; i < 5; ++i)
@@ -183,7 +195,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
             CHECK(vec.capacity() > inlineCapacity);
 
             // Verify data preservation
-            for (sf::base::SizeT i = 0u; i < 6; ++i)
+            for (za::SizeT i = 0u; i < 6; ++i)
                 CHECK(vec[i].value == i);
 
             // Check movement cost
@@ -198,7 +210,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Reserve")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> vec;
+        za::SmallVector<Obj, inlineCapacity> vec;
 
         // Reserve within inline capacity should do nothing
         vec.reserve(3);
@@ -211,7 +223,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("ShrinkToFit (Heap -> Inline)")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> vec;
+        za::SmallVector<Obj, inlineCapacity> vec;
         vec.reserve(20); // Force heap
         vec.emplaceBack(1);
         vec.emplaceBack(2);
@@ -237,11 +249,11 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
     {
         SECTION("Inline <-> Inline")
         {
-            sf::base::SmallVector<Obj, inlineCapacity> v1;
+            za::SmallVector<Obj, inlineCapacity> v1;
             v1.emplaceBack(1);
             v1.emplaceBack(2);
 
-            sf::base::SmallVector<Obj, inlineCapacity> v2;
+            za::SmallVector<Obj, inlineCapacity> v2;
             v2.emplaceBack(10);
 
             resetCounters();
@@ -260,11 +272,11 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
         SECTION("Heap <-> Heap")
         {
-            sf::base::SmallVector<Obj, inlineCapacity> v1;
+            za::SmallVector<Obj, inlineCapacity> v1;
             v1.reserve(20);
             v1.emplaceBack(1);
 
-            sf::base::SmallVector<Obj, inlineCapacity> v2;
+            za::SmallVector<Obj, inlineCapacity> v2;
             v2.reserve(20);
             v2.emplaceBack(10);
 
@@ -280,11 +292,11 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
         SECTION("Heap <-> Inline")
         {
-            sf::base::SmallVector<Obj, inlineCapacity> vHeap;
+            za::SmallVector<Obj, inlineCapacity> vHeap;
             vHeap.reserve(20);
             vHeap.emplaceBack(100);
 
-            sf::base::SmallVector<Obj, inlineCapacity> vInline;
+            za::SmallVector<Obj, inlineCapacity> vInline;
             vInline.emplaceBack(1);
             vInline.emplaceBack(2);
 
@@ -312,12 +324,12 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
     {
         SECTION("Move Constructor (From Heap)")
         {
-            sf::base::SmallVector<Obj, inlineCapacity> src;
+            za::SmallVector<Obj, inlineCapacity> src;
             src.reserve(20);
             src.emplaceBack(1);
 
             resetCounters();
-            sf::base::SmallVector<Obj, inlineCapacity> dst(SFML_BASE_MOVE(src));
+            za::SmallVector<Obj, inlineCapacity> dst(ZA_MOVE(src));
 
             // Should steal pointers
             CHECK(dst.size() == 1);
@@ -328,11 +340,11 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
         SECTION("Move Constructor (From Inline)")
         {
-            sf::base::SmallVector<Obj, inlineCapacity> src;
+            za::SmallVector<Obj, inlineCapacity> src;
             src.emplaceBack(1);
 
             resetCounters();
-            sf::base::SmallVector<Obj, inlineCapacity> dst(SFML_BASE_MOVE(src));
+            za::SmallVector<Obj, inlineCapacity> dst(ZA_MOVE(src));
 
             CHECK(dst.size() == 1);
             CHECK(dst.capacity() == inlineCapacity);
@@ -342,7 +354,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Emplace/Insert Operations")
     {
-        sf::base::SmallVector<int, 5> vec;
+        za::SmallVector<int, 5> vec;
         vec.emplaceBack(1);
         vec.emplaceBack(3);
 
@@ -357,12 +369,12 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Initializer List")
     {
-        sf::base::SmallVector<int, 5> vec = {1, 2, 3};
+        za::SmallVector<int, 5> vec = {1, 2, 3};
         CHECK(vec.size() == 3);
         CHECK(vec.capacity() == 5);
         CHECK(vec[2] == 3);
 
-        sf::base::SmallVector<int, 2> vec2 = {1, 2, 3};
+        za::SmallVector<int, 2> vec2 = {1, 2, 3};
         CHECK(vec2.size() == 3);
         CHECK(vec2.capacity() >= 3); // Forced heap allocation
     }
@@ -372,7 +384,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         resetCounters();
 
         {
-            sf::base::SmallVector<Obj, inlineCapacity> vec(3);
+            za::SmallVector<Obj, inlineCapacity> vec(3);
 
             CHECK(vec.size() == 3);
             CHECK(vec.capacity() == inlineCapacity);
@@ -390,8 +402,8 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         resetCounters();
 
         {
-            sf::base::SmallVector<Obj, inlineCapacity> v1(3);
-            sf::base::SmallVector<Obj, inlineCapacity> v2(2);
+            za::SmallVector<Obj, inlineCapacity> v1(3);
+            za::SmallVector<Obj, inlineCapacity> v2(2);
 
             CHECK(defaultCtorCount == 5);
             CHECK(dtorCount == 0);
@@ -412,14 +424,14 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
     {
         // Simulate what happens when an outer Vector<SmallVector> grows and
         // trivially relocates (memcpy) a SmallVector that is using inline storage.
-        using SV = sf::base::SmallVector<int, 4>;
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(SV));
+        using SV = za::SmallVector<int, 4>;
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(SV));
 
         alignas(SV) unsigned char srcBuf[sizeof(SV)];
         alignas(SV) unsigned char dstBuf[sizeof(SV)];
 
         // Construct a SmallVector in srcBuf using inline storage
-        SV* src = SFML_BASE_PLACEMENT_NEW(&srcBuf) SV();
+        SV* src = ZA_PLACEMENT_NEW(&srcBuf) SV();
         src->emplaceBack(10);
         src->emplaceBack(20);
         src->emplaceBack(30);
@@ -429,7 +441,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         CHECK(!src->isHeap());
 
         // Trivially relocate: memcpy to dstBuf, skip destructor on src
-        SFML_BASE_MEMCPY(dstBuf, srcBuf, sizeof(SV));
+        ZA_MEMCPY(dstBuf, srcBuf, sizeof(SV));
         // Do NOT call src->~SV() -- that's the point of trivial relocation
 
         // The relocated SmallVector should work correctly from dstBuf
@@ -452,13 +464,13 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Trivial relocation (memcpy) - heap mode")
     {
-        using SV = sf::base::SmallVector<int, 2>;
+        using SV = za::SmallVector<int, 2>;
 
         alignas(SV) unsigned char srcBuf[sizeof(SV)];
         alignas(SV) unsigned char dstBuf[sizeof(SV)];
 
         // Construct a SmallVector that spills to heap
-        SV* src = SFML_BASE_PLACEMENT_NEW(&srcBuf) SV();
+        SV* src = ZA_PLACEMENT_NEW(&srcBuf) SV();
         src->emplaceBack(1);
         src->emplaceBack(2);
         src->emplaceBack(3); // triggers heap allocation
@@ -467,7 +479,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         CHECK(src->isHeap());
 
         // Trivially relocate
-        SFML_BASE_MEMCPY(dstBuf, srcBuf, sizeof(SV));
+        ZA_MEMCPY(dstBuf, srcBuf, sizeof(SV));
 
         SV* dst = reinterpret_cast<SV*>(dstBuf);
 
@@ -484,23 +496,23 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
     {
         // End-to-end test: a Vector of SmallVectors will use trivial
         // relocation when it grows, exercising the real code path.
-        using SV = sf::base::SmallVector<int, 4>;
+        using SV = za::SmallVector<int, 4>;
 
-        sf::base::Vector<SV> outer;
+        za::Vector<SV> outer;
 
         // Add enough SmallVectors to trigger multiple reallocations
-        for (sf::base::SizeT i = 0u; i < 20u; ++i)
+        for (za::SizeT i = 0u; i < 20u; ++i)
         {
             SV sv;
             sv.emplaceBack(static_cast<int>(i * 10u));
             sv.emplaceBack(static_cast<int>(i * 10u + 1u));
             sv.emplaceBack(static_cast<int>(i * 10u + 2u));
 
-            outer.emplaceBack(SFML_BASE_MOVE(sv));
+            outer.emplaceBack(ZA_MOVE(sv));
         }
 
         // Verify all data survived the relocations
-        for (sf::base::SizeT i = 0u; i < 20u; ++i)
+        for (za::SizeT i = 0u; i < 20u; ++i)
         {
             CHECK(outer[i].size() == 3);
             CHECK(outer[i][0] == static_cast<int>(i * 10u));
@@ -511,7 +523,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Self-aliasing: pushBack from own element (inline, no reallocation)")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> v;
+        za::SmallVector<Obj, inlineCapacity> v;
         v.emplaceBack(10);
         v.emplaceBack(20);
         v.emplaceBack(30);
@@ -528,8 +540,8 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Self-aliasing: pushBack from own element (triggers heap allocation)")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> v;
-        for (sf::base::SizeT i = 0; i < inlineCapacity; ++i)
+        za::SmallVector<Obj, inlineCapacity> v;
+        for (za::SizeT i = 0; i < inlineCapacity; ++i)
             v.emplaceBack(static_cast<int>(i * 10));
         REQUIRE(v.size() == v.capacity()); // full inline buffer
 
@@ -542,7 +554,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Self-aliasing: insert at begin from last element")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> v;
+        za::SmallVector<Obj, inlineCapacity> v;
         v.emplaceBack(10);
         v.emplaceBack(20);
         v.emplaceBack(30);
@@ -559,7 +571,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Self-aliasing: insert at middle from element that gets shifted")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> v;
+        za::SmallVector<Obj, inlineCapacity> v;
         v.emplaceBack(10);
         v.emplaceBack(20);
         v.emplaceBack(30);
@@ -576,7 +588,7 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Self-aliasing: emplace at begin from back()")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> v;
+        za::SmallVector<Obj, inlineCapacity> v;
         v.emplaceBack(10);
         v.emplaceBack(20);
         v.emplaceBack(30);
@@ -594,8 +606,8 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
 
     SECTION("Self-aliasing: emplaceBack from own element (triggers heap allocation)")
     {
-        sf::base::SmallVector<Obj, inlineCapacity> v;
-        for (sf::base::SizeT i = 0; i < inlineCapacity; ++i)
+        za::SmallVector<Obj, inlineCapacity> v;
+        for (za::SizeT i = 0; i < inlineCapacity; ++i)
             v.emplaceBack(static_cast<int>((i + 1) * 10));
         REQUIRE(v.size() == v.capacity());
 

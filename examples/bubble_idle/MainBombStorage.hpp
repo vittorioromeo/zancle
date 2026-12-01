@@ -1,11 +1,12 @@
 #pragma once
 
-#include "SFML/Base/AnkerlUnorderedDense.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Container/AnkerlUnorderedDense.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
 struct MainBombStorage
 {
-    ankerl::unordered_dense::map<sf::base::SizeT, sf::base::SizeT> bombIdxToCatIdx;
+    ankerl::unordered_dense::map<za::SizeT, za::SizeT> bombIdxToCatIdx;
 };

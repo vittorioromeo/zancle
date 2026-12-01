@@ -1,5 +1,5 @@
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 ////////////////////////////////////////////////////////////
@@ -9,8 +9,8 @@
 #include "Tst/Detail/Subcase.hpp"
 #include "Tst/TstFwd.hpp"
 
-#include "SFML/Base/Builtin/Strcmp.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Strcmp.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -42,7 +42,7 @@ bool sameCStr(const char* a, const char* b) noexcept
     if (a == nullptr || b == nullptr)
         return false;
 
-    return SFML_BASE_STRCMP(a, b) == 0;
+    return ZA_STRCMP(a, b) == 0;
 }
 
 } // namespace
@@ -83,13 +83,13 @@ void TraversalState::resetForRun() noexcept
 ////////////////////////////////////////////////////////////
 bool TraversalState::advance() noexcept
 {
-    const sf::base::SizeT maxDepth = decisionPath.size() < discoveredDecisionPath.size() ? decisionPath.size()
-                                                                                         : discoveredDecisionPath.size();
+    const za::SizeT maxDepth = decisionPath.size() < discoveredDecisionPath.size() ? decisionPath.size()
+                                                                                   : discoveredDecisionPath.size();
 
-    for (sf::base::SizeT depth = maxDepth; depth > 0u; --depth)
+    for (za::SizeT depth = maxDepth; depth > 0u; --depth)
     {
-        const sf::base::SizeT index = depth - 1u;
-        const auto&           dp    = discoveredDecisionPath.data()[index];
+        const za::SizeT index = depth - 1u;
+        const auto&     dp    = discoveredDecisionPath.data()[index];
 
         if (decisionPath.data()[index] + 1u < dp.branchCount)
         {
@@ -113,14 +113,14 @@ namespace
 ////////////////////////////////////////////////////////////
 DecisionPoint& ensureDecisionPoint(TraversalState& s)
 {
-    const sf::base::SizeT depth = s.decisionDepth;
+    const za::SizeT depth = s.decisionDepth;
 
     if (s.discoveredDecisionPath.size() == depth)
     {
         s.discoveredDecisionPath.emplaceBack();
 
         if (s.decisionPath.size() == depth)
-            s.decisionPath.pushBack(static_cast<sf::base::SizeT>(0u));
+            s.decisionPath.pushBack(static_cast<za::SizeT>(0u));
     }
 
     return s.discoveredDecisionPath.data()[depth];
@@ -134,9 +134,9 @@ bool TraversalState::tryEnterSubcase(const SubcaseSignature& sig)
 {
     DecisionPoint& point = ensureDecisionPoint(*this);
 
-    auto&                 subcases     = point.subcases;
-    sf::base::SizeT       siblingIndex = 0u;
-    const sf::base::SizeT subcasesSize = subcases.size();
+    auto&           subcases     = point.subcases;
+    za::SizeT       siblingIndex = 0u;
+    const za::SizeT subcasesSize = subcases.size();
 
     for (; siblingIndex < subcasesSize; ++siblingIndex)
     {

@@ -1,21 +1,21 @@
-#include "SFML/Base/IntTypes.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 
 
 ////////////////////////////////////////////////////////////
-static_assert(sizeof(sf::base::I8) == 1);
-static_assert(sizeof(sf::base::U8) == 1);
+static_assert(sizeof(za::I8) == 1);
+static_assert(sizeof(za::U8) == 1);
 
 
 ////////////////////////////////////////////////////////////
-static_assert(sizeof(sf::base::I16) == 2);
-static_assert(sizeof(sf::base::U16) == 2);
+static_assert(sizeof(za::I16) == 2);
+static_assert(sizeof(za::U16) == 2);
 
 
 ////////////////////////////////////////////////////////////
-static_assert(sizeof(sf::base::I32) == 4);
-static_assert(sizeof(sf::base::U32) == 4);
+static_assert(sizeof(za::I32) == 4);
+static_assert(sizeof(za::U32) == 4);
 
 
 ////////////////////////////////////////////////////////////
-static_assert(sizeof(sf::base::I64) == 8);
-static_assert(sizeof(sf::base::U64) == 8);
+static_assert(sizeof(za::I64) == 8);
+static_assert(sizeof(za::U64) == 8);

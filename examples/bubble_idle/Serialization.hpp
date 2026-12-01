@@ -2,7 +2,7 @@
 
 
 ////////////////////////////////////////////////////////////
-namespace sf::base
+namespace za
 {
 class StringView;
 }
@@ -19,4 +19,4 @@ bool loadProfileFromFile(Profile& profile, const char* filename = "userdata/prof
 bool saveGameConstantsToFile(const GameConstants& gameConstants, const char* filename = "resources/game_constants.json");
 bool loadGameConstantsFromFile(GameConstants& gameConstants, const char* filename = "resources/game_constants.json");
 bool savePlaythroughToFile(const Playthrough& playthrough, const char* filename);
-[[nodiscard]] sf::base::StringView loadPlaythroughFromFile(Playthrough& playthrough, const char* filename);
+[[nodiscard]] za::StringView loadPlaythroughFromFile(Playthrough& playthrough, const char* filename);

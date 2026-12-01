@@ -1,47 +1,54 @@
-#include "ExampleUtils/RNGFast.hpp"
 #include "ExampleUtils/Sampler.hpp"
 
-#include "SFML/ImGui/ImGuiContext.hpp"
-#include "SFML/ImGui/IncludeImGui.hpp"
+#include "Zancle/Graphics/CircleShape.hpp"
+#include "Zancle/Graphics/Color.hpp"
+#include "Zancle/Graphics/DrawableBatch.hpp"
+#include "Zancle/Graphics/Font.hpp"
+#include "Zancle/Graphics/GraphicsContext.hpp"
+#include "Zancle/Graphics/Image.hpp"
+#include "Zancle/Graphics/RenderStates.hpp"
+#include "Zancle/Graphics/RenderTarget.hpp"
+#include "Zancle/Graphics/RenderTexture.hpp"
+#include "Zancle/Graphics/RenderWindow.hpp"
+#include "Zancle/Graphics/Sprite.hpp"
+#include "Zancle/Graphics/Text.hpp"
+#include "Zancle/Graphics/Texture.hpp"
+#include "Zancle/Graphics/TextureAtlas.hpp"
 
-#include "SFML/Graphics/CircleShape.hpp"
-#include "SFML/Graphics/Color.hpp"
-#include "SFML/Graphics/DrawableBatch.hpp"
-#include "SFML/Graphics/Font.hpp"
-#include "SFML/Graphics/GraphicsContext.hpp"
-#include "SFML/Graphics/Image.hpp"
-#include "SFML/Graphics/RenderStates.hpp"
-#include "SFML/Graphics/RenderTarget.hpp"
-#include "SFML/Graphics/RenderTexture.hpp"
-#include "SFML/Graphics/RenderWindow.hpp"
-#include "SFML/Graphics/Sprite.hpp"
-#include "SFML/Graphics/Text.hpp"
-#include "SFML/Graphics/Texture.hpp"
-#include "SFML/Graphics/TextureAtlas.hpp"
+#include "Zancle/ImGui/ImGuiContext.hpp"
+#include "Zancle/ImGui/IncludeImGui.hpp"
 
-#include "SFML/Window/Event.hpp" // IWYU pragma: keep
-#include "SFML/Window/EventUtils.hpp"
+#include "Zancle/Window/Event.hpp" // IWYU pragma: keep
+#include "Zancle/Window/EventUtils.hpp"
 
-#include "SFML/System/Angle.hpp"
-#include "SFML/System/Clock.hpp"
-#include "SFML/System/Path.hpp"
-#include "SFML/System/Priv/Vec2Base.hpp"
-#include "SFML/System/Rect2.hpp"
+#include "Zancle/IO/Path.hpp"
 
-#include "SFML/Base/Clamp.hpp"
-#include "SFML/Base/Constants.hpp"
-#include "SFML/Base/GetArraySize.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/InterferenceSize.hpp"
-#include "SFML/Base/MinMax.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/PtrDiffT.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/ThreadPool.hpp"
-#include "SFML/Base/ToString.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Concurrency/ParallelFor.hpp"
+#include "Zancle/Concurrency/ThreadPool.hpp"
 
-#include <latch>
+#include "Zancle/String/ToString.hpp"
+
+#include "Zancle/Chrono/Clock.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/Random/FastNonCryptoRng.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Math/Clamp.hpp"
+#include "Zancle/Math/Constants.hpp"
+#include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Base/GetArraySize.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/InterferenceSize.hpp"
+#include "Zancle/Base/PtrDiffT.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include <cstdio>
 
@@ -55,30 +62,29 @@ int main()
     //
     //
     // Set up random generator
-    RNGFast rng(/* seed */ 1234);
+    za::FastNonCryptoRng rng(/* seed */ 1234);
 
     const auto getRndFloat = [&](const float min, const float max) { return rng.getF(min, max); };
 
     const auto getRndUInt = [&](const unsigned int min, const unsigned int max)
     { return rng.getI<unsigned int>(min, max); };
 
-    const auto getRndU8 = [&](const sf::base::U8 min, const sf::base::U8 max)
-    { return rng.getI<sf::base::U8>(min, max); };
+    const auto getRndU8 = [&](const za::U8 min, const za::U8 max) { return rng.getI<za::U8>(min, max); };
 
     //
     //
     // Set up graphics context
-    auto graphicsContext = sf::GraphicsContext::create().value();
+    auto graphicsContext = za::GraphicsContext::create().value();
 
     //
     //
     // Set up window
-    constexpr sf::Vec2f windowSize{1680.f, 1050.f};
+    constexpr za::Vec2f windowSize{1680.f, 1050.f};
 
-    auto window = sf::RenderWindow::create(
+    auto window = za::RenderWindow::create(
                       {
                           .size      = windowSize.toVec2u(),
-                          .title     = "Vittorio's SFML fork: batching example",
+                          .title     = "Zancle: batching example",
                           .resizable = false,
                           .vsync     = false,
                       })
@@ -87,31 +93,31 @@ int main()
     //
     //
     // Set up imgui
-    sf::ImGuiContext imGuiContext;
+    za::ImGuiContext imGuiContext;
 
     //
     //
     // Set up texture atlas
-    sf::TextureAtlas textureAtlas{sf::Texture::create({1024u, 1024u}, {.smooth = true}).value()};
+    za::TextureAtlas textureAtlas{za::Texture::create({1024u, 1024u}, {.smooth = true}).value()};
 
-    const auto addImgResourceToAtlas = [&](const sf::Path& path)
-    { return textureAtlas.add(sf::Image::loadFromFile("resources" / path).value()).value(); };
+    const auto addImgResourceToAtlas = [&](const za::Path& path)
+    { return textureAtlas.add(za::Image::loadFromFile("resources" / path).value()).value(); };
 
     //
     //
     // Add white dot to atlas
-    const auto whiteDotAtlasRect = textureAtlas.add(sf::GraphicsContext::getBuiltInWhiteDotTexture()).value();
+    const auto whiteDotAtlasRect = textureAtlas.add(za::GraphicsContext::getBuiltInWhiteDotTexture()).value();
 
     //
     //
     // Load fonts
-    const auto fontTuffy        = sf::Font::openFromFile("resources/tuffy.ttf", &textureAtlas).value();
-    const auto fontMouldyCheese = sf::Font::openFromFile("resources/mouldycheese.ttf", &textureAtlas).value();
+    const auto fontTuffy        = za::Font::openFromFile("resources/tuffy.ttf", &textureAtlas).value();
+    const auto fontMouldyCheese = za::Font::openFromFile("resources/mouldycheese.ttf", &textureAtlas).value();
 
     //
     //
     // Load images and add to texture atlas
-    const sf::Rect2f spriteTextureRects[]{
+    const za::Rect2f spriteTextureRects[]{
         addImgResourceToAtlas("elephant.png"),
         addImgResourceToAtlas("giraffe.png"),
         addImgResourceToAtlas("monkey.png"),
@@ -125,20 +131,20 @@ int main()
     // Simulation stuff
     struct Entity
     {
-        sf::Text        text;
-        sf::CircleShape circleShape;
-        sf::Sprite      sprite;
-        sf::Vec2f       velocity;
+        za::Text        text;
+        za::CircleShape circleShape;
+        za::Sprite      sprite;
+        za::Vec2f       velocity;
         float           torque;
     };
 
-    sf::base::Vector<Entity> entities;
+    za::Vector<Entity> entities;
 
-    const auto populateEntities = [&](const sf::base::SizeT n)
+    const auto populateEntities = [&](const za::SizeT n)
     {
         if (n < entities.size())
         {
-            entities.erase(entities.begin() + static_cast<sf::base::PtrDiffT>(n), entities.end());
+            entities.erase(entities.begin() + static_cast<za::PtrDiffT>(n), entities.end());
             return;
         }
 
@@ -147,21 +153,21 @@ int main()
         char                  labelBuffer[64]{};
         constexpr const char* names[]{"Elephant", "Giraffe", "Monkey", "Pig", "Rabbit", "Snake"};
 
-        for (sf::base::SizeT i = entities.size(); i < n; ++i)
+        for (za::SizeT i = entities.size(); i < n; ++i)
         {
-            const sf::base::SizeT type        = i % 6u;
-            const sf::Rect2f&     textureRect = spriteTextureRects[type];
+            const za::SizeT   type        = i % 6u;
+            const za::Rect2f& textureRect = spriteTextureRects[type];
 
             std::snprintf(labelBuffer, 64, "%s #%zu", names[type], (i / (type + 1u)) + 1u);
 
             auto& [text, circleShape, sprite, velocity, torque] = entities.emplaceBack(
-                sf::Text{i % 2u == 0u ? fontTuffy : fontMouldyCheese,
+                za::Text{i % 2u == 0u ? fontTuffy : fontMouldyCheese,
                          {.string           = labelBuffer,
                           .characterSize    = 30u,
-                          .fillColor        = sf::Color::Black,
-                          .outlineColor     = sf::Color::White,
+                          .fillColor        = za::Color::Black,
+                          .outlineColor     = za::Color::White,
                           .outlineThickness = 5.f}},
-                sf::CircleShape{
+                za::CircleShape{
                     {.textureRect        = {.position = whiteDotAtlasRect.position, .size{0.f, 0.f}},
                      .outlineTextureRect = {.position = whiteDotAtlasRect.position, .size{0.f, 0.f}},
                      .fillColor    = {getRndU8(0u, 255u), getRndU8(0u, 255u), getRndU8(0u, 255u), getRndU8(125u, 255u)},
@@ -169,12 +175,12 @@ int main()
                      .outlineThickness = 3.f,
                      .radius           = getRndFloat(3.f, 8.f),
                      .pointCount       = getRndUInt(3u, 8u)}},
-                sf::Sprite{.textureRect = textureRect},
-                sf::Vec2f{getRndFloat(-2.5f, 2.5f), getRndFloat(-2.5f, 2.5f)},
+                za::Sprite{.textureRect = textureRect},
+                za::Vec2f{getRndFloat(-2.5f, 2.5f), getRndFloat(-2.5f, 2.5f)},
                 getRndFloat(-0.05f, 0.05f));
 
             sprite.origin   = textureRect.size / 2.f;
-            sprite.rotation = sf::radians(getRndFloat(0.f, sf::base::tau));
+            sprite.rotation = za::radians(getRndFloat(0.f, za::tau));
 
             const float scaleFactor = getRndFloat(0.08f, 0.17f);
             sprite.scale            = {scaleFactor, scaleFactor};
@@ -190,8 +196,8 @@ int main()
     //
     //
     // Get hardware constants
-    const auto     nMaxWorkers   = sf::base::ThreadPool::getHardwareWorkerCount();
-    constexpr auto cacheLineSize = static_cast<sf::base::SizeT>(sf::base::hardwareDestructiveInterferenceSize);
+    const auto     nMaxWorkers   = za::ThreadPool::getOptimalThreadCount();
+    constexpr auto cacheLineSize = static_cast<za::SizeT>(za::hardwareDestructiveInterferenceSize);
 
     //
     //
@@ -204,76 +210,77 @@ int main()
     };
 
     const auto defaultBatchType =
-#ifdef SFML_OPENGL_ES
+#ifdef ZA_OPENGL_ES
         BatchType::CPUStorage
 #else
         BatchType::GPUStorage
 #endif
         ;
 
-    auto            batchType                = BatchType::Disabled;
-    auto            autobatchType            = defaultBatchType;
-    sf::base::U64   autoBatchVertexThreshold = 32'768u;
-    bool            drawSprites              = true;
-    bool            drawText                 = true;
-    bool            drawShapes               = true;
-    bool            multithreadedUpdate      = false;
-    bool            multithreadedDraw        = false;
-    bool            useWithRenderStatesAPI   = true;
-    auto            nWorkers                 = static_cast<sf::base::U64>(nMaxWorkers);
-    int             numEntities              = 500;
-    sf::base::SizeT drawnVertices            = 0u;
-    unsigned int    nDrawCalls               = 0u;
+    auto         batchType                = BatchType::Disabled;
+    auto         autobatchType            = defaultBatchType;
+    za::U64      autoBatchVertexThreshold = 32'768u;
+    bool         drawSprites              = true;
+    bool         drawText                 = true;
+    bool         drawShapes               = true;
+    bool         multithreadedUpdate      = false;
+    bool         multithreadedDraw        = false;
+    bool         useWithRenderStatesAPI   = true;
+    auto         nWorkers                 = static_cast<za::U64>(nMaxWorkers);
+    int          numEntities              = 500;
+    za::SizeT    drawnVertices            = 0u;
+    unsigned int nDrawCalls               = 0u;
 
     //
     //
     // Set up drawable batches
-    struct alignas(cacheLineSize) AlignedCPUDrawableBatch : sf::CPUDrawableBatch
+    struct alignas(cacheLineSize) AlignedCPUDrawableBatch : za::CPUDrawableBatch
     {
-        using sf::CPUDrawableBatch::CPUDrawableBatch;
+        using za::CPUDrawableBatch::CPUDrawableBatch;
     };
 
-    struct alignas(cacheLineSize) AlignedGPUDrawableBatch : sf::PersistentGPUDrawableBatch
+    struct alignas(cacheLineSize) AlignedGPUDrawableBatch : za::PersistentGPUDrawableBatch
     {
-        using sf::PersistentGPUDrawableBatch::PersistentGPUDrawableBatch;
+        using za::PersistentGPUDrawableBatch::PersistentGPUDrawableBatch;
     };
 
-    sf::base::Vector<AlignedCPUDrawableBatch> cpuDrawableBatches(nMaxWorkers);
+    za::Vector<AlignedCPUDrawableBatch> cpuDrawableBatches(nMaxWorkers);
 
-#ifndef SFML_OPENGL_ES
-    sf::base::Vector<AlignedGPUDrawableBatch> gpuDrawableBatches(nMaxWorkers);
+#ifndef ZA_OPENGL_ES
+    za::Vector<AlignedGPUDrawableBatch> gpuDrawableBatches(nMaxWorkers);
 #endif
 
     //
     //
     // Set up thread pool
-    sf::base::ThreadPool pool(nMaxWorkers);
+    // The calling thread takes part in `parallelFor`, so `nMaxWorkers` batches can run at once
+    za::ThreadPool       pool(za::ThreadPool::getOptimalWorkerCount());
+    za::ParallelForSlots parallelForSlots;
 
     const auto doInBatches = [&](auto&& f)
     {
-        const sf::base::SizeT entitiesPerBatch = entities.size() / nWorkers;
+        const auto      nBatches         = static_cast<za::SizeT>(nWorkers);
+        const za::SizeT entitiesPerBatch = entities.size() / nBatches;
 
-        std::latch latch{static_cast<sf::base::PtrDiffT>(nWorkers)};
-
-        for (sf::base::SizeT i = 0u; i < nWorkers; ++i)
+        za::parallelFor(pool,
+                        parallelForSlots,
+                        nBatches,
+                        [&](za::SizeT i, const za::SizeT end)
         {
-            pool.post([&, i]
+            for (; i < end; ++i)
             {
-                const sf::base::SizeT batchStartIdx = i * entitiesPerBatch;
-                const sf::base::SizeT batchEndIdx = (i == nWorkers - 1u) ? entities.size() : (i + 1u) * entitiesPerBatch;
+                const za::SizeT batchStartIdx = i * entitiesPerBatch;
+                const za::SizeT batchEndIdx   = (i == nBatches - 1u) ? entities.size() : (i + 1u) * entitiesPerBatch;
 
                 f(i, batchStartIdx, batchEndIdx);
-
-                latch.count_down();
-            });
-        }
-
-        latch.wait();
+            }
+        },
+                        /* chunkSize */ 1u);
     };
 
     // Set up clock and time sampling
-    sf::Clock clock;
-    sf::Clock fpsClock;
+    za::Clock clock;
+    za::Clock fpsClock;
 
     Sampler<float> samplesEventMs(/* capacity */ 64u);
     Sampler<float> samplesUpdateMs(/* capacity */ 64u);
@@ -285,7 +292,7 @@ int main()
     //
     //
     // Set up initial simulation state
-    populateEntities(static_cast<sf::base::SizeT>(numEntities));
+    populateEntities(static_cast<za::SizeT>(numEntities));
 
     //
     //
@@ -300,11 +307,11 @@ int main()
         // ---
         clock.restart();
         {
-            while (sf::base::Optional event = window.pollEvent())
+            while (za::Optional event = window.pollEvent())
             {
                 imGuiContext.processEvent(window, *event);
 
-                if (sf::EventUtils::isClosedOrEscapeKeyPressed(*event))
+                if (za::EventUtils::isClosedOrEscapeKeyPressed(*event))
                     return 0;
             }
         }
@@ -322,7 +329,7 @@ int main()
                 auto& [text, circleShape, sprite, velocity, torque] = entity;
 
                 sprite.position += velocity;
-                sprite.rotation += sf::radians(torque);
+                sprite.rotation += za::radians(torque);
 
                 if ((sprite.position.x > windowSize.x && velocity.x > 0.f) || (sprite.position.x < 0.f && velocity.x < 0.f))
                     velocity.x = -velocity.x;
@@ -330,7 +337,7 @@ int main()
                 if ((sprite.position.y > windowSize.y && velocity.y > 0.f) || (sprite.position.y < 0.f && velocity.y < 0.f))
                     velocity.y = -velocity.y;
 
-                text.position = sprite.position - sf::Vec2f{0.f, 250.f * sprite.scale.x};
+                text.position = sprite.position - za::Vec2f{0.f, 250.f * sprite.scale.x};
 
                 circleShape.position = sprite.position;
                 circleShape.rotation = sprite.rotation;
@@ -343,10 +350,9 @@ int main()
             }
             else
             {
-                doInBatches(
-                    [&](const sf::base::SizeT /* iBatch */, const sf::base::SizeT batchStartIdx, const sf::base::SizeT batchEndIdx)
+                doInBatches([&](const za::SizeT /* iBatch */, const za::SizeT batchStartIdx, const za::SizeT batchEndIdx)
                 {
-                    for (sf::base::SizeT i = batchStartIdx; i < batchEndIdx; ++i)
+                    for (za::SizeT i = batchStartIdx; i < batchEndIdx; ++i)
                         updateEntity(entities[i]);
                 });
             }
@@ -362,7 +368,7 @@ int main()
         {
             imGuiContext.update(window, fpsClock.getElapsedTime());
 
-            ImGui::Begin("Vittorio's SFML fork: batching example", nullptr, ImGuiWindowFlags_NoResize);
+            ImGui::Begin("Zancle: batching example", nullptr, ImGuiWindowFlags_NoResize);
             ImGui::SetWindowSize({420.f, 490.f});
 
             const auto clearSamples = [&]
@@ -377,32 +383,29 @@ int main()
 
             constexpr const char* batchTypeItems[]{"Disabled",
                                                    "CPU Storage",
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
                                                    "GPU Storage"
 #endif
             };
 
-            if (ImGui::Combo("Batch type",
-                             reinterpret_cast<int*>(&batchType),
-                             batchTypeItems,
-                             sf::base::getArraySize(batchTypeItems)))
+            if (ImGui::Combo("Batch type", reinterpret_cast<int*>(&batchType), batchTypeItems, za::getArraySize(batchTypeItems)))
                 clearSamples();
 
             ImGui::BeginDisabled(batchType != BatchType::Disabled);
             if (ImGui::Combo("Autobatch type",
                              reinterpret_cast<int*>(&autobatchType),
                              batchTypeItems,
-                             sf::base::getArraySize(batchTypeItems)))
+                             za::getArraySize(batchTypeItems)))
             {
                 clearSamples();
-                window.setAutoBatchMode(static_cast<sf::RenderTarget::AutoBatchMode>(autobatchType));
+                window.setAutoBatchMode(static_cast<za::RenderTarget::AutoBatchMode>(autobatchType));
             }
 
-            const sf::base::U64 step = 1u;
+            const za::U64 step = 1u;
             ImGui::SetNextItemWidth(172.f);
             if (ImGui::InputScalar("Autobatch Vertex Threshold", ImGuiDataType_U64, &autoBatchVertexThreshold, &step))
                 window.setAutoBatchVertexThreshold(
-                    static_cast<sf::base::SizeT>(sf::base::max(autoBatchVertexThreshold, sf::base::U64{1024u})));
+                    static_cast<za::SizeT>(za::max(autoBatchVertexThreshold, za::U64{1024u})));
             ImGui::EndDisabled();
 
             if (ImGui::Checkbox("Sprites", &drawSprites))
@@ -428,7 +431,7 @@ int main()
 
             ImGui::SetNextItemWidth(172.f);
             ImGui::InputScalar("Workers", ImGuiDataType_U64, &nWorkers, &step);
-            nWorkers = sf::base::clamp(nWorkers, sf::base::U64{2u}, static_cast<sf::base::U64>(nMaxWorkers));
+            nWorkers = za::clamp(nWorkers, za::U64{2u}, static_cast<za::U64>(nMaxWorkers));
 
             ImGui::NewLine();
 
@@ -438,7 +441,7 @@ int main()
 
             if (ImGui::Button("Repopulate") && numEntities > 0)
             {
-                populateEntities(static_cast<sf::base::SizeT>(numEntities));
+                populateEntities(static_cast<za::SizeT>(numEntities));
                 clearSamples();
             }
 
@@ -450,7 +453,7 @@ int main()
                                  samples.data(),
                                  static_cast<int>(samples.capacity()),
                                  static_cast<int>(samples.insertionIndex()),
-                                 (sf::base::toString(samples.getAverageAs<double>()) + unit).cStr(),
+                                 (za::toString(samples.getAverageAs<double>()) + unit).cStr(),
                                  0.f,
                                  upperBound,
                                  ImVec2{256.f, 32.f});
@@ -476,9 +479,9 @@ int main()
         {
             window.clear();
 
-            const auto baseStates = sf::RenderStates{.texture = &textureAtlas.getTexture()};
+            const auto baseStates = za::RenderStates{.texture = &textureAtlas.getTexture()};
 
-            const auto drawEntity = [&](const Entity& entity, sf::base::SizeT& drawnVertexCounter, auto&& drawFn)
+            const auto drawEntity = [&](const Entity& entity, za::SizeT& drawnVertexCounter, auto&& drawFn)
             {
                 if (drawSprites)
                 {
@@ -525,14 +528,14 @@ int main()
                         batch.clear();
 
                     // Initialize per-worker drawn vertex counts
-                    sf::base::Vector<sf::base::SizeT> totalChunkDrawnVertices(nMaxWorkers);
+                    za::Vector<za::SizeT> totalChunkDrawnVertices(nMaxWorkers);
 
                     const auto populateBatches =
-                        [&](const sf::base::SizeT iBatch, const sf::base::SizeT batchStartIdx, const sf::base::SizeT batchEndIdx)
+                        [&](const za::SizeT iBatch, const za::SizeT batchStartIdx, const za::SizeT batchEndIdx)
                     {
-                        sf::base::SizeT chunkDrawnVertices = 0u; // avoid false sharing
+                        za::SizeT chunkDrawnVertices = 0u; // avoid false sharing
 
-                        for (sf::base::SizeT i = batchStartIdx; i < batchEndIdx; ++i)
+                        for (za::SizeT i = batchStartIdx; i < batchEndIdx; ++i)
                             drawEntity(entities[i], chunkDrawnVertices, [&](const auto& drawable) {
                                 batchesArray[iBatch].add(drawable);
                             });
@@ -548,22 +551,22 @@ int main()
                     // Tally vertices and submit batches to GPU
                     drawnVertices = 0u;
 
-                    for (sf::base::SizeT i = 0u; i < (multithreadedDraw ? nWorkers : 1u); ++i)
+                    for (za::SizeT i = 0u; i < (multithreadedDraw ? nWorkers : 1u); ++i)
                     {
                         drawnVertices += totalChunkDrawnVertices[i];
                         window.draw(batchesArray[i], baseStates);
                     }
                 };
 
-#ifndef SFML_OPENGL_ES
+#ifndef ZA_OPENGL_ES
                 // If GPU storage, preallocate memory to avoid race conditions
                 if (batchType == BatchType::GPUStorage)
                 {
-                    const sf::base::SizeT     maxEntitiesPerBatch       = (entities.size() + nWorkers - 1) / nWorkers;
-                    constexpr sf::base::SizeT maxQuadsPerEntityEstimate = 96u;
-                    const sf::base::SizeT     reservationSize = maxEntitiesPerBatch * maxQuadsPerEntityEstimate;
+                    const za::SizeT     maxEntitiesPerBatch       = (entities.size() + nWorkers - 1) / nWorkers;
+                    constexpr za::SizeT maxQuadsPerEntityEstimate = 96u;
+                    const za::SizeT     reservationSize           = maxEntitiesPerBatch * maxQuadsPerEntityEstimate;
 
-                    for (sf::base::SizeT i = 0u; i < (multithreadedDraw ? nWorkers : 1u); ++i)
+                    for (za::SizeT i = 0u; i < (multithreadedDraw ? nWorkers : 1u); ++i)
                         gpuDrawableBatches[i].reserveQuads(reservationSize);
                 }
 

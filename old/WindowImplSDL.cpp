@@ -1,24 +1,24 @@
 // TODO P0: cleanup, add error handling, add missing events, etc...
 
-#include <SFML/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
+#include <Zancle/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Window/Mouse.hpp"
-#include "SFML/Window/WindowImpl.hpp"
-#include "SFML/Window/WindowImplSDL.hpp"
-#include "SFML/Window/WindowSettings.hpp"
+#include "Zancle/Window/Mouse.hpp"
+#include "Zancle/Window/WindowImpl.hpp"
+#include "Zancle/Window/WindowImplSDL.hpp"
+#include "Zancle/Window/WindowSettings.hpp"
 
-#include "SFML/System/Err.hpp"
-#include "SFML/System/String.hpp"
-#include "SFML/System/Utf.hpp"
-#include "SFML/System/Vector2.hpp"
+#include "Zancle/Err/Err.hpp"
+#include "Zancle/System/String.hpp"
+#include "Zancle/String/Utf.hpp"
+#include "Zancle/System/Vector2.hpp"
 
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Builtins/Strlen.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Diagnostic/Assert.hpp"
+#include "ZancleBase/Builtins/Strlen.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_keycode.h>
@@ -32,161 +32,161 @@
 namespace
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::const]] constexpr sf::Keyboard::Scan mapSDLScancodeToSFML(const SDL_Scancode sdlCode) noexcept
+[[nodiscard, gnu::const]] constexpr za::Keyboard::Scan mapSDLScancodeToSFML(const SDL_Scancode sdlCode) noexcept
 {
     // clang-format off
     switch (sdlCode)
     {
         // Letters (SDL: A=4, B=5, ... Z=29)
-        case SDL_SCANCODE_A: return sf::Keyboard::Scan::A;
-        case SDL_SCANCODE_B: return sf::Keyboard::Scan::B;
-        case SDL_SCANCODE_C: return sf::Keyboard::Scan::C;
-        case SDL_SCANCODE_D: return sf::Keyboard::Scan::D;
-        case SDL_SCANCODE_E: return sf::Keyboard::Scan::E;
-        case SDL_SCANCODE_F: return sf::Keyboard::Scan::F;
-        case SDL_SCANCODE_G: return sf::Keyboard::Scan::G;
-        case SDL_SCANCODE_H: return sf::Keyboard::Scan::H;
-        case SDL_SCANCODE_I: return sf::Keyboard::Scan::I;
-        case SDL_SCANCODE_J: return sf::Keyboard::Scan::J;
-        case SDL_SCANCODE_K: return sf::Keyboard::Scan::K;
-        case SDL_SCANCODE_L: return sf::Keyboard::Scan::L;
-        case SDL_SCANCODE_M: return sf::Keyboard::Scan::M;
-        case SDL_SCANCODE_N: return sf::Keyboard::Scan::N;
-        case SDL_SCANCODE_O: return sf::Keyboard::Scan::O;
-        case SDL_SCANCODE_P: return sf::Keyboard::Scan::P;
-        case SDL_SCANCODE_Q: return sf::Keyboard::Scan::Q;
-        case SDL_SCANCODE_R: return sf::Keyboard::Scan::R;
-        case SDL_SCANCODE_S: return sf::Keyboard::Scan::S;
-        case SDL_SCANCODE_T: return sf::Keyboard::Scan::T;
-        case SDL_SCANCODE_U: return sf::Keyboard::Scan::U;
-        case SDL_SCANCODE_V: return sf::Keyboard::Scan::V;
-        case SDL_SCANCODE_W: return sf::Keyboard::Scan::W;
-        case SDL_SCANCODE_X: return sf::Keyboard::Scan::X;
-        case SDL_SCANCODE_Y: return sf::Keyboard::Scan::Y;
-        case SDL_SCANCODE_Z: return sf::Keyboard::Scan::Z;
+        case SDL_SCANCODE_A: return za::Keyboard::Scan::A;
+        case SDL_SCANCODE_B: return za::Keyboard::Scan::B;
+        case SDL_SCANCODE_C: return za::Keyboard::Scan::C;
+        case SDL_SCANCODE_D: return za::Keyboard::Scan::D;
+        case SDL_SCANCODE_E: return za::Keyboard::Scan::E;
+        case SDL_SCANCODE_F: return za::Keyboard::Scan::F;
+        case SDL_SCANCODE_G: return za::Keyboard::Scan::G;
+        case SDL_SCANCODE_H: return za::Keyboard::Scan::H;
+        case SDL_SCANCODE_I: return za::Keyboard::Scan::I;
+        case SDL_SCANCODE_J: return za::Keyboard::Scan::J;
+        case SDL_SCANCODE_K: return za::Keyboard::Scan::K;
+        case SDL_SCANCODE_L: return za::Keyboard::Scan::L;
+        case SDL_SCANCODE_M: return za::Keyboard::Scan::M;
+        case SDL_SCANCODE_N: return za::Keyboard::Scan::N;
+        case SDL_SCANCODE_O: return za::Keyboard::Scan::O;
+        case SDL_SCANCODE_P: return za::Keyboard::Scan::P;
+        case SDL_SCANCODE_Q: return za::Keyboard::Scan::Q;
+        case SDL_SCANCODE_R: return za::Keyboard::Scan::R;
+        case SDL_SCANCODE_S: return za::Keyboard::Scan::S;
+        case SDL_SCANCODE_T: return za::Keyboard::Scan::T;
+        case SDL_SCANCODE_U: return za::Keyboard::Scan::U;
+        case SDL_SCANCODE_V: return za::Keyboard::Scan::V;
+        case SDL_SCANCODE_W: return za::Keyboard::Scan::W;
+        case SDL_SCANCODE_X: return za::Keyboard::Scan::X;
+        case SDL_SCANCODE_Y: return za::Keyboard::Scan::Y;
+        case SDL_SCANCODE_Z: return za::Keyboard::Scan::Z;
 
         // Numbers
-        case SDL_SCANCODE_1: return sf::Keyboard::Scan::Num1;
-        case SDL_SCANCODE_2: return sf::Keyboard::Scan::Num2;
-        case SDL_SCANCODE_3: return sf::Keyboard::Scan::Num3;
-        case SDL_SCANCODE_4: return sf::Keyboard::Scan::Num4;
-        case SDL_SCANCODE_5: return sf::Keyboard::Scan::Num5;
-        case SDL_SCANCODE_6: return sf::Keyboard::Scan::Num6;
-        case SDL_SCANCODE_7: return sf::Keyboard::Scan::Num7;
-        case SDL_SCANCODE_8: return sf::Keyboard::Scan::Num8;
-        case SDL_SCANCODE_9: return sf::Keyboard::Scan::Num9;
-        case SDL_SCANCODE_0: return sf::Keyboard::Scan::Num0;
+        case SDL_SCANCODE_1: return za::Keyboard::Scan::Num1;
+        case SDL_SCANCODE_2: return za::Keyboard::Scan::Num2;
+        case SDL_SCANCODE_3: return za::Keyboard::Scan::Num3;
+        case SDL_SCANCODE_4: return za::Keyboard::Scan::Num4;
+        case SDL_SCANCODE_5: return za::Keyboard::Scan::Num5;
+        case SDL_SCANCODE_6: return za::Keyboard::Scan::Num6;
+        case SDL_SCANCODE_7: return za::Keyboard::Scan::Num7;
+        case SDL_SCANCODE_8: return za::Keyboard::Scan::Num8;
+        case SDL_SCANCODE_9: return za::Keyboard::Scan::Num9;
+        case SDL_SCANCODE_0: return za::Keyboard::Scan::Num0;
 
         // Control and special keys
-        case SDL_SCANCODE_RETURN:       return sf::Keyboard::Scan::Enter;
-        case SDL_SCANCODE_ESCAPE:       return sf::Keyboard::Scan::Escape;
-        case SDL_SCANCODE_BACKSPACE:    return sf::Keyboard::Scan::Backspace;
-        case SDL_SCANCODE_TAB:          return sf::Keyboard::Scan::Tab;
-        case SDL_SCANCODE_SPACE:        return sf::Keyboard::Scan::Space;
-        case SDL_SCANCODE_MINUS:        return sf::Keyboard::Scan::Hyphen;
-        case SDL_SCANCODE_EQUALS:       return sf::Keyboard::Scan::Equal;
-        case SDL_SCANCODE_LEFTBRACKET:  return sf::Keyboard::Scan::LBracket;
-        case SDL_SCANCODE_RIGHTBRACKET: return sf::Keyboard::Scan::RBracket;
-        case SDL_SCANCODE_BACKSLASH:    return sf::Keyboard::Scan::Backslash;
-        case SDL_SCANCODE_SEMICOLON:    return sf::Keyboard::Scan::Semicolon;
-        case SDL_SCANCODE_APOSTROPHE:   return sf::Keyboard::Scan::Apostrophe;
-        case SDL_SCANCODE_GRAVE:        return sf::Keyboard::Scan::Grave;
-        case SDL_SCANCODE_COMMA:        return sf::Keyboard::Scan::Comma;
-        case SDL_SCANCODE_PERIOD:       return sf::Keyboard::Scan::Period;
-        case SDL_SCANCODE_SLASH:        return sf::Keyboard::Scan::Slash;
+        case SDL_SCANCODE_RETURN:       return za::Keyboard::Scan::Enter;
+        case SDL_SCANCODE_ESCAPE:       return za::Keyboard::Scan::Escape;
+        case SDL_SCANCODE_BACKSPACE:    return za::Keyboard::Scan::Backspace;
+        case SDL_SCANCODE_TAB:          return za::Keyboard::Scan::Tab;
+        case SDL_SCANCODE_SPACE:        return za::Keyboard::Scan::Space;
+        case SDL_SCANCODE_MINUS:        return za::Keyboard::Scan::Hyphen;
+        case SDL_SCANCODE_EQUALS:       return za::Keyboard::Scan::Equal;
+        case SDL_SCANCODE_LEFTBRACKET:  return za::Keyboard::Scan::LBracket;
+        case SDL_SCANCODE_RIGHTBRACKET: return za::Keyboard::Scan::RBracket;
+        case SDL_SCANCODE_BACKSLASH:    return za::Keyboard::Scan::Backslash;
+        case SDL_SCANCODE_SEMICOLON:    return za::Keyboard::Scan::Semicolon;
+        case SDL_SCANCODE_APOSTROPHE:   return za::Keyboard::Scan::Apostrophe;
+        case SDL_SCANCODE_GRAVE:        return za::Keyboard::Scan::Grave;
+        case SDL_SCANCODE_COMMA:        return za::Keyboard::Scan::Comma;
+        case SDL_SCANCODE_PERIOD:       return za::Keyboard::Scan::Period;
+        case SDL_SCANCODE_SLASH:        return za::Keyboard::Scan::Slash;
 
         // Function keys
-        case SDL_SCANCODE_F1:  return sf::Keyboard::Scan::F1;
-        case SDL_SCANCODE_F2:  return sf::Keyboard::Scan::F2;
-        case SDL_SCANCODE_F3:  return sf::Keyboard::Scan::F3;
-        case SDL_SCANCODE_F4:  return sf::Keyboard::Scan::F4;
-        case SDL_SCANCODE_F5:  return sf::Keyboard::Scan::F5;
-        case SDL_SCANCODE_F6:  return sf::Keyboard::Scan::F6;
-        case SDL_SCANCODE_F7:  return sf::Keyboard::Scan::F7;
-        case SDL_SCANCODE_F8:  return sf::Keyboard::Scan::F8;
-        case SDL_SCANCODE_F9:  return sf::Keyboard::Scan::F9;
-        case SDL_SCANCODE_F10: return sf::Keyboard::Scan::F10;
-        case SDL_SCANCODE_F11: return sf::Keyboard::Scan::F11;
-        case SDL_SCANCODE_F12: return sf::Keyboard::Scan::F12;
-        case SDL_SCANCODE_F13: return sf::Keyboard::Scan::F13;
-        case SDL_SCANCODE_F14: return sf::Keyboard::Scan::F14;
-        case SDL_SCANCODE_F15: return sf::Keyboard::Scan::F15;
-        case SDL_SCANCODE_F16: return sf::Keyboard::Scan::F16;
-        case SDL_SCANCODE_F17: return sf::Keyboard::Scan::F17;
-        case SDL_SCANCODE_F18: return sf::Keyboard::Scan::F18;
-        case SDL_SCANCODE_F19: return sf::Keyboard::Scan::F19;
-        case SDL_SCANCODE_F20: return sf::Keyboard::Scan::F20;
-        case SDL_SCANCODE_F21: return sf::Keyboard::Scan::F21;
-        case SDL_SCANCODE_F22: return sf::Keyboard::Scan::F22;
-        case SDL_SCANCODE_F23: return sf::Keyboard::Scan::F23;
-        case SDL_SCANCODE_F24: return sf::Keyboard::Scan::F24;
+        case SDL_SCANCODE_F1:  return za::Keyboard::Scan::F1;
+        case SDL_SCANCODE_F2:  return za::Keyboard::Scan::F2;
+        case SDL_SCANCODE_F3:  return za::Keyboard::Scan::F3;
+        case SDL_SCANCODE_F4:  return za::Keyboard::Scan::F4;
+        case SDL_SCANCODE_F5:  return za::Keyboard::Scan::F5;
+        case SDL_SCANCODE_F6:  return za::Keyboard::Scan::F6;
+        case SDL_SCANCODE_F7:  return za::Keyboard::Scan::F7;
+        case SDL_SCANCODE_F8:  return za::Keyboard::Scan::F8;
+        case SDL_SCANCODE_F9:  return za::Keyboard::Scan::F9;
+        case SDL_SCANCODE_F10: return za::Keyboard::Scan::F10;
+        case SDL_SCANCODE_F11: return za::Keyboard::Scan::F11;
+        case SDL_SCANCODE_F12: return za::Keyboard::Scan::F12;
+        case SDL_SCANCODE_F13: return za::Keyboard::Scan::F13;
+        case SDL_SCANCODE_F14: return za::Keyboard::Scan::F14;
+        case SDL_SCANCODE_F15: return za::Keyboard::Scan::F15;
+        case SDL_SCANCODE_F16: return za::Keyboard::Scan::F16;
+        case SDL_SCANCODE_F17: return za::Keyboard::Scan::F17;
+        case SDL_SCANCODE_F18: return za::Keyboard::Scan::F18;
+        case SDL_SCANCODE_F19: return za::Keyboard::Scan::F19;
+        case SDL_SCANCODE_F20: return za::Keyboard::Scan::F20;
+        case SDL_SCANCODE_F21: return za::Keyboard::Scan::F21;
+        case SDL_SCANCODE_F22: return za::Keyboard::Scan::F22;
+        case SDL_SCANCODE_F23: return za::Keyboard::Scan::F23;
+        case SDL_SCANCODE_F24: return za::Keyboard::Scan::F24;
 
         // Lock and navigation keys
-        case SDL_SCANCODE_CAPSLOCK:     return sf::Keyboard::Scan::CapsLock;
-        case SDL_SCANCODE_PRINTSCREEN:  return sf::Keyboard::Scan::PrintScreen;
-        case SDL_SCANCODE_SCROLLLOCK:   return sf::Keyboard::Scan::ScrollLock;
-        case SDL_SCANCODE_PAUSE:        return sf::Keyboard::Scan::Pause;
-        case SDL_SCANCODE_INSERT:       return sf::Keyboard::Scan::Insert;
-        case SDL_SCANCODE_HOME:         return sf::Keyboard::Scan::Home;
-        case SDL_SCANCODE_PAGEUP:       return sf::Keyboard::Scan::PageUp;
-        case SDL_SCANCODE_DELETE:       return sf::Keyboard::Scan::Delete;
-        case SDL_SCANCODE_END:          return sf::Keyboard::Scan::End;
-        case SDL_SCANCODE_PAGEDOWN:     return sf::Keyboard::Scan::PageDown;
-        case SDL_SCANCODE_RIGHT:        return sf::Keyboard::Scan::Right;
-        case SDL_SCANCODE_LEFT:         return sf::Keyboard::Scan::Left;
-        case SDL_SCANCODE_DOWN:         return sf::Keyboard::Scan::Down;
-        case SDL_SCANCODE_UP:           return sf::Keyboard::Scan::Up;
-        case SDL_SCANCODE_NUMLOCKCLEAR: return sf::Keyboard::Scan::NumLock;
+        case SDL_SCANCODE_CAPSLOCK:     return za::Keyboard::Scan::CapsLock;
+        case SDL_SCANCODE_PRINTSCREEN:  return za::Keyboard::Scan::PrintScreen;
+        case SDL_SCANCODE_SCROLLLOCK:   return za::Keyboard::Scan::ScrollLock;
+        case SDL_SCANCODE_PAUSE:        return za::Keyboard::Scan::Pause;
+        case SDL_SCANCODE_INSERT:       return za::Keyboard::Scan::Insert;
+        case SDL_SCANCODE_HOME:         return za::Keyboard::Scan::Home;
+        case SDL_SCANCODE_PAGEUP:       return za::Keyboard::Scan::PageUp;
+        case SDL_SCANCODE_DELETE:       return za::Keyboard::Scan::Delete;
+        case SDL_SCANCODE_END:          return za::Keyboard::Scan::End;
+        case SDL_SCANCODE_PAGEDOWN:     return za::Keyboard::Scan::PageDown;
+        case SDL_SCANCODE_RIGHT:        return za::Keyboard::Scan::Right;
+        case SDL_SCANCODE_LEFT:         return za::Keyboard::Scan::Left;
+        case SDL_SCANCODE_DOWN:         return za::Keyboard::Scan::Down;
+        case SDL_SCANCODE_UP:           return za::Keyboard::Scan::Up;
+        case SDL_SCANCODE_NUMLOCKCLEAR: return za::Keyboard::Scan::NumLock;
 
         // Keypad
-        case SDL_SCANCODE_KP_DIVIDE:   return sf::Keyboard::Scan::NumpadDivide;
-        case SDL_SCANCODE_KP_MULTIPLY: return sf::Keyboard::Scan::NumpadMultiply;
-        case SDL_SCANCODE_KP_MINUS:    return sf::Keyboard::Scan::NumpadMinus;
-        case SDL_SCANCODE_KP_PLUS:     return sf::Keyboard::Scan::NumpadPlus;
-        case SDL_SCANCODE_KP_ENTER:    return sf::Keyboard::Scan::NumpadEnter;
-        case SDL_SCANCODE_KP_PERIOD:   return sf::Keyboard::Scan::NumpadDecimal;
-        case SDL_SCANCODE_KP_1:        return sf::Keyboard::Scan::Numpad1;
-        case SDL_SCANCODE_KP_2:        return sf::Keyboard::Scan::Numpad2;
-        case SDL_SCANCODE_KP_3:        return sf::Keyboard::Scan::Numpad3;
-        case SDL_SCANCODE_KP_4:        return sf::Keyboard::Scan::Numpad4;
-        case SDL_SCANCODE_KP_5:        return sf::Keyboard::Scan::Numpad5;
-        case SDL_SCANCODE_KP_6:        return sf::Keyboard::Scan::Numpad6;
-        case SDL_SCANCODE_KP_7:        return sf::Keyboard::Scan::Numpad7;
-        case SDL_SCANCODE_KP_8:        return sf::Keyboard::Scan::Numpad8;
-        case SDL_SCANCODE_KP_9:        return sf::Keyboard::Scan::Numpad9;
-        case SDL_SCANCODE_KP_0:        return sf::Keyboard::Scan::Numpad0;
+        case SDL_SCANCODE_KP_DIVIDE:   return za::Keyboard::Scan::NumpadDivide;
+        case SDL_SCANCODE_KP_MULTIPLY: return za::Keyboard::Scan::NumpadMultiply;
+        case SDL_SCANCODE_KP_MINUS:    return za::Keyboard::Scan::NumpadMinus;
+        case SDL_SCANCODE_KP_PLUS:     return za::Keyboard::Scan::NumpadPlus;
+        case SDL_SCANCODE_KP_ENTER:    return za::Keyboard::Scan::NumpadEnter;
+        case SDL_SCANCODE_KP_PERIOD:   return za::Keyboard::Scan::NumpadDecimal;
+        case SDL_SCANCODE_KP_1:        return za::Keyboard::Scan::Numpad1;
+        case SDL_SCANCODE_KP_2:        return za::Keyboard::Scan::Numpad2;
+        case SDL_SCANCODE_KP_3:        return za::Keyboard::Scan::Numpad3;
+        case SDL_SCANCODE_KP_4:        return za::Keyboard::Scan::Numpad4;
+        case SDL_SCANCODE_KP_5:        return za::Keyboard::Scan::Numpad5;
+        case SDL_SCANCODE_KP_6:        return za::Keyboard::Scan::Numpad6;
+        case SDL_SCANCODE_KP_7:        return za::Keyboard::Scan::Numpad7;
+        case SDL_SCANCODE_KP_8:        return za::Keyboard::Scan::Numpad8;
+        case SDL_SCANCODE_KP_9:        return za::Keyboard::Scan::Numpad9;
+        case SDL_SCANCODE_KP_0:        return za::Keyboard::Scan::Numpad0;
 
         // Additional keys
-        case SDL_SCANCODE_NONUSBACKSLASH: return sf::Keyboard::Scan::NonUsBackslash;
-        case SDL_SCANCODE_APPLICATION:    return sf::Keyboard::Scan::Application;
-        case SDL_SCANCODE_HELP:           return sf::Keyboard::Scan::Help;
-        case SDL_SCANCODE_MENU:           return sf::Keyboard::Scan::Menu;
-        case SDL_SCANCODE_SELECT:         return sf::Keyboard::Scan::Select;
-        case SDL_SCANCODE_AGAIN:          return sf::Keyboard::Scan::Redo;
-        case SDL_SCANCODE_UNDO:           return sf::Keyboard::Scan::Undo;
-        case SDL_SCANCODE_CUT:            return sf::Keyboard::Scan::Cut;
-        case SDL_SCANCODE_COPY:           return sf::Keyboard::Scan::Copy;
-        case SDL_SCANCODE_PASTE:          return sf::Keyboard::Scan::Paste;
-        case SDL_SCANCODE_MUTE:           return sf::Keyboard::Scan::VolumeMute;
-        case SDL_SCANCODE_VOLUMEUP:       return sf::Keyboard::Scan::VolumeUp;
-        case SDL_SCANCODE_VOLUMEDOWN:     return sf::Keyboard::Scan::VolumeDown;
+        case SDL_SCANCODE_NONUSBACKSLASH: return za::Keyboard::Scan::NonUsBackslash;
+        case SDL_SCANCODE_APPLICATION:    return za::Keyboard::Scan::Application;
+        case SDL_SCANCODE_HELP:           return za::Keyboard::Scan::Help;
+        case SDL_SCANCODE_MENU:           return za::Keyboard::Scan::Menu;
+        case SDL_SCANCODE_SELECT:         return za::Keyboard::Scan::Select;
+        case SDL_SCANCODE_AGAIN:          return za::Keyboard::Scan::Redo;
+        case SDL_SCANCODE_UNDO:           return za::Keyboard::Scan::Undo;
+        case SDL_SCANCODE_CUT:            return za::Keyboard::Scan::Cut;
+        case SDL_SCANCODE_COPY:           return za::Keyboard::Scan::Copy;
+        case SDL_SCANCODE_PASTE:          return za::Keyboard::Scan::Paste;
+        case SDL_SCANCODE_MUTE:           return za::Keyboard::Scan::VolumeMute;
+        case SDL_SCANCODE_VOLUMEUP:       return za::Keyboard::Scan::VolumeUp;
+        case SDL_SCANCODE_VOLUMEDOWN:     return za::Keyboard::Scan::VolumeDown;
 
         // Media keys
-        case SDL_SCANCODE_MEDIA_PLAY:           return sf::Keyboard::Scan::MediaPlayPause;
-        case SDL_SCANCODE_MEDIA_PAUSE:          return sf::Keyboard::Scan::MediaPlayPause;
-        case SDL_SCANCODE_MEDIA_STOP:           return sf::Keyboard::Scan::MediaStop;
-        case SDL_SCANCODE_MEDIA_NEXT_TRACK:     return sf::Keyboard::Scan::MediaNextTrack;
-        case SDL_SCANCODE_MEDIA_PREVIOUS_TRACK: return sf::Keyboard::Scan::MediaPreviousTrack;
+        case SDL_SCANCODE_MEDIA_PLAY:           return za::Keyboard::Scan::MediaPlayPause;
+        case SDL_SCANCODE_MEDIA_PAUSE:          return za::Keyboard::Scan::MediaPlayPause;
+        case SDL_SCANCODE_MEDIA_STOP:           return za::Keyboard::Scan::MediaStop;
+        case SDL_SCANCODE_MEDIA_NEXT_TRACK:     return za::Keyboard::Scan::MediaNextTrack;
+        case SDL_SCANCODE_MEDIA_PREVIOUS_TRACK: return za::Keyboard::Scan::MediaPreviousTrack;
 
-        case SDL_SCANCODE_LCTRL:  return sf::Keyboard::Scan::LControl;
-        case SDL_SCANCODE_LSHIFT: return sf::Keyboard::Scan::LShift;
-        case SDL_SCANCODE_LALT:   return sf::Keyboard::Scan::LAlt;
-        case SDL_SCANCODE_LGUI:   return sf::Keyboard::Scan::LSystem;
-        case SDL_SCANCODE_RCTRL:  return sf::Keyboard::Scan::RControl;
-        case SDL_SCANCODE_RSHIFT: return sf::Keyboard::Scan::RShift;
-        case SDL_SCANCODE_RALT:   return sf::Keyboard::Scan::RAlt;
-        case SDL_SCANCODE_RGUI:   return sf::Keyboard::Scan::RSystem;
-        case SDL_SCANCODE_MODE:   return sf::Keyboard::Scan::Menu;
+        case SDL_SCANCODE_LCTRL:  return za::Keyboard::Scan::LControl;
+        case SDL_SCANCODE_LSHIFT: return za::Keyboard::Scan::LShift;
+        case SDL_SCANCODE_LALT:   return za::Keyboard::Scan::LAlt;
+        case SDL_SCANCODE_LGUI:   return za::Keyboard::Scan::LSystem;
+        case SDL_SCANCODE_RCTRL:  return za::Keyboard::Scan::RControl;
+        case SDL_SCANCODE_RSHIFT: return za::Keyboard::Scan::RShift;
+        case SDL_SCANCODE_RALT:   return za::Keyboard::Scan::RAlt;
+        case SDL_SCANCODE_RGUI:   return za::Keyboard::Scan::RSystem;
+        case SDL_SCANCODE_MODE:   return za::Keyboard::Scan::Menu;
 
         // TODO
         case SDL_SCANCODE_SLEEP:
@@ -304,159 +304,159 @@ namespace
         case SDL_SCANCODE_KP_DECIMAL:
         case SDL_SCANCODE_KP_HEXADECIMAL:
         case SDL_SCANCODE_UNKNOWN:
-            return sf::Keyboard::Scan::Unknown;
+            return za::Keyboard::Scan::Unknown;
     }
     // clang-format on
 
-    return sf::Keyboard::Scan::Unknown;
+    return za::Keyboard::Scan::Unknown;
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::const]] constexpr sf::Keyboard::Key mapSDLKeycodeToSFML(const SDL_Keycode sdlKey) noexcept
+[[nodiscard, gnu::const]] constexpr za::Keyboard::Key mapSDLKeycodeToSFML(const SDL_Keycode sdlKey) noexcept
 {
     // clang-format off
     switch (sdlKey)
     {
         // Letters (SDL keycodes for letters are their lowercase ASCII values)
-        case SDLK_A: return sf::Keyboard::Key::A;
-        case SDLK_B: return sf::Keyboard::Key::B;
-        case SDLK_C: return sf::Keyboard::Key::C;
-        case SDLK_D: return sf::Keyboard::Key::D;
-        case SDLK_E: return sf::Keyboard::Key::E;
-        case SDLK_F: return sf::Keyboard::Key::F;
-        case SDLK_G: return sf::Keyboard::Key::G;
-        case SDLK_H: return sf::Keyboard::Key::H;
-        case SDLK_I: return sf::Keyboard::Key::I;
-        case SDLK_J: return sf::Keyboard::Key::J;
-        case SDLK_K: return sf::Keyboard::Key::K;
-        case SDLK_L: return sf::Keyboard::Key::L;
-        case SDLK_M: return sf::Keyboard::Key::M;
-        case SDLK_N: return sf::Keyboard::Key::N;
-        case SDLK_O: return sf::Keyboard::Key::O;
-        case SDLK_P: return sf::Keyboard::Key::P;
-        case SDLK_Q: return sf::Keyboard::Key::Q;
-        case SDLK_R: return sf::Keyboard::Key::R;
-        case SDLK_S: return sf::Keyboard::Key::S;
-        case SDLK_T: return sf::Keyboard::Key::T;
-        case SDLK_U: return sf::Keyboard::Key::U;
-        case SDLK_V: return sf::Keyboard::Key::V;
-        case SDLK_W: return sf::Keyboard::Key::W;
-        case SDLK_X: return sf::Keyboard::Key::X;
-        case SDLK_Y: return sf::Keyboard::Key::Y;
-        case SDLK_Z: return sf::Keyboard::Key::Z;
+        case SDLK_A: return za::Keyboard::Key::A;
+        case SDLK_B: return za::Keyboard::Key::B;
+        case SDLK_C: return za::Keyboard::Key::C;
+        case SDLK_D: return za::Keyboard::Key::D;
+        case SDLK_E: return za::Keyboard::Key::E;
+        case SDLK_F: return za::Keyboard::Key::F;
+        case SDLK_G: return za::Keyboard::Key::G;
+        case SDLK_H: return za::Keyboard::Key::H;
+        case SDLK_I: return za::Keyboard::Key::I;
+        case SDLK_J: return za::Keyboard::Key::J;
+        case SDLK_K: return za::Keyboard::Key::K;
+        case SDLK_L: return za::Keyboard::Key::L;
+        case SDLK_M: return za::Keyboard::Key::M;
+        case SDLK_N: return za::Keyboard::Key::N;
+        case SDLK_O: return za::Keyboard::Key::O;
+        case SDLK_P: return za::Keyboard::Key::P;
+        case SDLK_Q: return za::Keyboard::Key::Q;
+        case SDLK_R: return za::Keyboard::Key::R;
+        case SDLK_S: return za::Keyboard::Key::S;
+        case SDLK_T: return za::Keyboard::Key::T;
+        case SDLK_U: return za::Keyboard::Key::U;
+        case SDLK_V: return za::Keyboard::Key::V;
+        case SDLK_W: return za::Keyboard::Key::W;
+        case SDLK_X: return za::Keyboard::Key::X;
+        case SDLK_Y: return za::Keyboard::Key::Y;
+        case SDLK_Z: return za::Keyboard::Key::Z;
 
         // Numbers (top row)
-        case SDLK_0: return sf::Keyboard::Key::Num0;
-        case SDLK_1: return sf::Keyboard::Key::Num1;
-        case SDLK_2: return sf::Keyboard::Key::Num2;
-        case SDLK_3: return sf::Keyboard::Key::Num3;
-        case SDLK_4: return sf::Keyboard::Key::Num4;
-        case SDLK_5: return sf::Keyboard::Key::Num5;
-        case SDLK_6: return sf::Keyboard::Key::Num6;
-        case SDLK_7: return sf::Keyboard::Key::Num7;
-        case SDLK_8: return sf::Keyboard::Key::Num8;
-        case SDLK_9: return sf::Keyboard::Key::Num9;
+        case SDLK_0: return za::Keyboard::Key::Num0;
+        case SDLK_1: return za::Keyboard::Key::Num1;
+        case SDLK_2: return za::Keyboard::Key::Num2;
+        case SDLK_3: return za::Keyboard::Key::Num3;
+        case SDLK_4: return za::Keyboard::Key::Num4;
+        case SDLK_5: return za::Keyboard::Key::Num5;
+        case SDLK_6: return za::Keyboard::Key::Num6;
+        case SDLK_7: return za::Keyboard::Key::Num7;
+        case SDLK_8: return za::Keyboard::Key::Num8;
+        case SDLK_9: return za::Keyboard::Key::Num9;
 
         // Control and punctuation keys
-        case SDLK_ESCAPE:       return sf::Keyboard::Key::Escape;
-        case SDLK_LCTRL:        return sf::Keyboard::Key::LControl;
-        case SDLK_LSHIFT:       return sf::Keyboard::Key::LShift;
-        case SDLK_LALT:         return sf::Keyboard::Key::LAlt;
-        case SDLK_LGUI:         return sf::Keyboard::Key::LSystem;
-        case SDLK_RCTRL:        return sf::Keyboard::Key::RControl;
-        case SDLK_RSHIFT:       return sf::Keyboard::Key::RShift;
-        case SDLK_RALT:         return sf::Keyboard::Key::RAlt;
-        case SDLK_RGUI:         return sf::Keyboard::Key::RSystem;
-        case SDLK_MENU:         return sf::Keyboard::Key::Menu;
-        case SDLK_LEFTBRACKET:  return sf::Keyboard::Key::LBracket;
-        case SDLK_RIGHTBRACKET: return sf::Keyboard::Key::RBracket;
-        case SDLK_SEMICOLON:    return sf::Keyboard::Key::Semicolon;
-        case SDLK_COMMA:        return sf::Keyboard::Key::Comma;
-        case SDLK_PERIOD:       return sf::Keyboard::Key::Period;
-        case SDLK_APOSTROPHE:   return sf::Keyboard::Key::Apostrophe;
-        case SDLK_SLASH:        return sf::Keyboard::Key::Slash;
-        case SDLK_BACKSLASH:    return sf::Keyboard::Key::Backslash;
-        case SDLK_GRAVE:        return sf::Keyboard::Key::Grave;
-        case SDLK_EQUALS:       return sf::Keyboard::Key::Equal;
-        case SDLK_MINUS:        return sf::Keyboard::Key::Hyphen;
-        case SDLK_SPACE:        return sf::Keyboard::Key::Space;
-        case SDLK_RETURN:       return sf::Keyboard::Key::Enter;
-        case SDLK_BACKSPACE:    return sf::Keyboard::Key::Backspace;
-        case SDLK_TAB:          return sf::Keyboard::Key::Tab;
+        case SDLK_ESCAPE:       return za::Keyboard::Key::Escape;
+        case SDLK_LCTRL:        return za::Keyboard::Key::LControl;
+        case SDLK_LSHIFT:       return za::Keyboard::Key::LShift;
+        case SDLK_LALT:         return za::Keyboard::Key::LAlt;
+        case SDLK_LGUI:         return za::Keyboard::Key::LSystem;
+        case SDLK_RCTRL:        return za::Keyboard::Key::RControl;
+        case SDLK_RSHIFT:       return za::Keyboard::Key::RShift;
+        case SDLK_RALT:         return za::Keyboard::Key::RAlt;
+        case SDLK_RGUI:         return za::Keyboard::Key::RSystem;
+        case SDLK_MENU:         return za::Keyboard::Key::Menu;
+        case SDLK_LEFTBRACKET:  return za::Keyboard::Key::LBracket;
+        case SDLK_RIGHTBRACKET: return za::Keyboard::Key::RBracket;
+        case SDLK_SEMICOLON:    return za::Keyboard::Key::Semicolon;
+        case SDLK_COMMA:        return za::Keyboard::Key::Comma;
+        case SDLK_PERIOD:       return za::Keyboard::Key::Period;
+        case SDLK_APOSTROPHE:   return za::Keyboard::Key::Apostrophe;
+        case SDLK_SLASH:        return za::Keyboard::Key::Slash;
+        case SDLK_BACKSLASH:    return za::Keyboard::Key::Backslash;
+        case SDLK_GRAVE:        return za::Keyboard::Key::Grave;
+        case SDLK_EQUALS:       return za::Keyboard::Key::Equal;
+        case SDLK_MINUS:        return za::Keyboard::Key::Hyphen;
+        case SDLK_SPACE:        return za::Keyboard::Key::Space;
+        case SDLK_RETURN:       return za::Keyboard::Key::Enter;
+        case SDLK_BACKSPACE:    return za::Keyboard::Key::Backspace;
+        case SDLK_TAB:          return za::Keyboard::Key::Tab;
 
         // Navigation keys
-        case SDLK_PAGEUP:   return sf::Keyboard::Key::PageUp;
-        case SDLK_PAGEDOWN: return sf::Keyboard::Key::PageDown;
-        case SDLK_END:      return sf::Keyboard::Key::End;
-        case SDLK_HOME:     return sf::Keyboard::Key::Home;
-        case SDLK_INSERT:   return sf::Keyboard::Key::Insert;
-        case SDLK_DELETE:   return sf::Keyboard::Key::Delete;
-        case SDLK_LEFT:     return sf::Keyboard::Key::Left;
-        case SDLK_RIGHT:    return sf::Keyboard::Key::Right;
-        case SDLK_UP:       return sf::Keyboard::Key::Up;
-        case SDLK_DOWN:     return sf::Keyboard::Key::Down;
+        case SDLK_PAGEUP:   return za::Keyboard::Key::PageUp;
+        case SDLK_PAGEDOWN: return za::Keyboard::Key::PageDown;
+        case SDLK_END:      return za::Keyboard::Key::End;
+        case SDLK_HOME:     return za::Keyboard::Key::Home;
+        case SDLK_INSERT:   return za::Keyboard::Key::Insert;
+        case SDLK_DELETE:   return za::Keyboard::Key::Delete;
+        case SDLK_LEFT:     return za::Keyboard::Key::Left;
+        case SDLK_RIGHT:    return za::Keyboard::Key::Right;
+        case SDLK_UP:       return za::Keyboard::Key::Up;
+        case SDLK_DOWN:     return za::Keyboard::Key::Down;
 
         // Keypad (numpad) keys
-        case SDLK_KP_1: return sf::Keyboard::Key::Numpad1;
-        case SDLK_KP_2: return sf::Keyboard::Key::Numpad2;
-        case SDLK_KP_3: return sf::Keyboard::Key::Numpad3;
-        case SDLK_KP_4: return sf::Keyboard::Key::Numpad4;
-        case SDLK_KP_5: return sf::Keyboard::Key::Numpad5;
-        case SDLK_KP_6: return sf::Keyboard::Key::Numpad6;
-        case SDLK_KP_7: return sf::Keyboard::Key::Numpad7;
-        case SDLK_KP_8: return sf::Keyboard::Key::Numpad8;
-        case SDLK_KP_9: return sf::Keyboard::Key::Numpad9;
-        case SDLK_KP_0: return sf::Keyboard::Key::Numpad0;
+        case SDLK_KP_1: return za::Keyboard::Key::Numpad1;
+        case SDLK_KP_2: return za::Keyboard::Key::Numpad2;
+        case SDLK_KP_3: return za::Keyboard::Key::Numpad3;
+        case SDLK_KP_4: return za::Keyboard::Key::Numpad4;
+        case SDLK_KP_5: return za::Keyboard::Key::Numpad5;
+        case SDLK_KP_6: return za::Keyboard::Key::Numpad6;
+        case SDLK_KP_7: return za::Keyboard::Key::Numpad7;
+        case SDLK_KP_8: return za::Keyboard::Key::Numpad8;
+        case SDLK_KP_9: return za::Keyboard::Key::Numpad9;
+        case SDLK_KP_0: return za::Keyboard::Key::Numpad0;
 
         // Arithmetic keypad keys
-        case SDLK_KP_PLUS:     return sf::Keyboard::Key::Add;
-        case SDLK_KP_MINUS:    return sf::Keyboard::Key::Subtract;
-        case SDLK_KP_MULTIPLY: return sf::Keyboard::Key::Multiply;
-        case SDLK_KP_DIVIDE:   return sf::Keyboard::Key::Divide;
+        case SDLK_KP_PLUS:     return za::Keyboard::Key::Add;
+        case SDLK_KP_MINUS:    return za::Keyboard::Key::Subtract;
+        case SDLK_KP_MULTIPLY: return za::Keyboard::Key::Multiply;
+        case SDLK_KP_DIVIDE:   return za::Keyboard::Key::Divide;
 
         // Function keys
-        case SDLK_F1:  return sf::Keyboard::Key::F1;
-        case SDLK_F2:  return sf::Keyboard::Key::F2;
-        case SDLK_F3:  return sf::Keyboard::Key::F3;
-        case SDLK_F4:  return sf::Keyboard::Key::F4;
-        case SDLK_F5:  return sf::Keyboard::Key::F5;
-        case SDLK_F6:  return sf::Keyboard::Key::F6;
-        case SDLK_F7:  return sf::Keyboard::Key::F7;
-        case SDLK_F8:  return sf::Keyboard::Key::F8;
-        case SDLK_F9:  return sf::Keyboard::Key::F9;
-        case SDLK_F10: return sf::Keyboard::Key::F10;
-        case SDLK_F11: return sf::Keyboard::Key::F11;
-        case SDLK_F12: return sf::Keyboard::Key::F12;
-        case SDLK_F13: return sf::Keyboard::Key::F13;
-        case SDLK_F14: return sf::Keyboard::Key::F14;
-        case SDLK_F15: return sf::Keyboard::Key::F15;
+        case SDLK_F1:  return za::Keyboard::Key::F1;
+        case SDLK_F2:  return za::Keyboard::Key::F2;
+        case SDLK_F3:  return za::Keyboard::Key::F3;
+        case SDLK_F4:  return za::Keyboard::Key::F4;
+        case SDLK_F5:  return za::Keyboard::Key::F5;
+        case SDLK_F6:  return za::Keyboard::Key::F6;
+        case SDLK_F7:  return za::Keyboard::Key::F7;
+        case SDLK_F8:  return za::Keyboard::Key::F8;
+        case SDLK_F9:  return za::Keyboard::Key::F9;
+        case SDLK_F10: return za::Keyboard::Key::F10;
+        case SDLK_F11: return za::Keyboard::Key::F11;
+        case SDLK_F12: return za::Keyboard::Key::F12;
+        case SDLK_F13: return za::Keyboard::Key::F13;
+        case SDLK_F14: return za::Keyboard::Key::F14;
+        case SDLK_F15: return za::Keyboard::Key::F15;
 
         // Other keys
-        case SDLK_PAUSE: return sf::Keyboard::Key::Pause;
+        case SDLK_PAUSE: return za::Keyboard::Key::Pause;
     }
     // clang-format on
 
-    return sf::Keyboard::Key::Unknown;
+    return za::Keyboard::Key::Unknown;
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] SDL_PropertiesID makeSDLWindowPropertiesFromHandle(const sf::WindowHandle handle)
+[[nodiscard]] SDL_PropertiesID makeSDLWindowPropertiesFromHandle(const za::WindowHandle handle)
 {
     const SDL_PropertiesID props = SDL_CreateProperties();
 
-#if defined(SFML_SYSTEM_WINDOWS)
+#if defined(ZA_SYSTEM_WINDOWS)
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, handle);
-#elif defined(SFML_SYSTEM_LINUX_OR_BSD)
+#elif defined(ZA_SYSTEM_LINUX_OR_BSD)
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X11_WINDOW_NUMBER, handle);
-#elif defined(SFML_SYSTEM_MACOS)
+#elif defined(ZA_SYSTEM_MACOS)
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_COCOA_WINDOW_POINTER, handle);
-#elif defined(SFML_SYSTEM_IOS)
+#elif defined(ZA_SYSTEM_IOS)
     // TODO P0: doesn't seem to be implemented in SDL
-#elif defined(SFML_SYSTEM_ANDROID)
+#elif defined(ZA_SYSTEM_ANDROID)
     // TODO P0: doesn't seem to be implemented in SDL
-#elif defined(SFML_SYSTEM_EMSCRIPTEN)
+#elif defined(ZA_SYSTEM_EMSCRIPTEN)
     SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_CANVAS_ID, handle);
 #endif
 
@@ -465,7 +465,7 @@ namespace
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] constexpr SDL_WindowFlags makeSDLWindowFlagsFromWindowSettings(const sf::WindowSettings& windowSettings)
+[[nodiscard]] constexpr SDL_WindowFlags makeSDLWindowFlagsFromWindowSettings(const za::WindowSettings& windowSettings)
 {
     SDL_WindowFlags flags{};
 
@@ -483,24 +483,24 @@ namespace
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::const]] constexpr sf::Mouse::Button getButtonFromSDLButton(const sf::base::U8 sdlButton)
+[[nodiscard, gnu::const]] constexpr za::Mouse::Button getButtonFromSDLButton(const za::U8 sdlButton)
 {
     switch (sdlButton)
     {
         case SDL_BUTTON_LEFT:
-            return sf::Mouse::Button::Left;
+            return za::Mouse::Button::Left;
         case SDL_BUTTON_MIDDLE:
-            return sf::Mouse::Button::Middle;
+            return za::Mouse::Button::Middle;
         case SDL_BUTTON_RIGHT:
-            return sf::Mouse::Button::Right;
+            return za::Mouse::Button::Right;
         case SDL_BUTTON_X1:
-            return sf::Mouse::Button::Extra1;
+            return za::Mouse::Button::Extra1;
         case SDL_BUTTON_X2:
-            return sf::Mouse::Button::Extra2;
+            return za::Mouse::Button::Extra2;
     }
 
-    SFML_BASE_ASSERT(false);
-    return sf::Mouse::Button::Left;
+    ZA_ASSERT(false);
+    return za::Mouse::Button::Left;
 }
 
 
@@ -508,8 +508,8 @@ namespace
 struct TouchInfo
 {
     unsigned int     normalizedIndex;
-    sf::Vector2i     position;
-    sf::WindowHandle handle;
+    za::Vector2i     position;
+    za::WindowHandle handle;
 };
 
 
@@ -520,11 +520,11 @@ bool touchIndexPool[32]{}; // Keeps track of which finger indices are in use
 ////////////////////////////////////////////////////////////
 [[nodiscard]] int findFirstNormalizedTouchIndex()
 {
-    for (sf::base::SizeT i = 0u; i < 32u; ++i)
+    for (za::SizeT i = 0u; i < 32u; ++i)
         if (!touchIndexPool[i])
             return static_cast<int>(i);
 
-    sf::priv::err() << "No available touch index\n";
+    za::priv::err() << "No available touch index\n";
     return -1;
 }
 
@@ -535,7 +535,7 @@ std::unordered_map<SDL_FingerID, TouchInfo> touchMap;
 } // namespace
 
 
-namespace sf::priv
+namespace za::priv
 {
 ////////////////////////////////////////////////////////////
 WindowImplSDL::WindowImplSDL(const char* context, SDL_Window* const sdlWindow) : m_sdlWindow(sdlWindow)
@@ -585,17 +585,17 @@ WindowHandle WindowImplSDL::getNativeHandle() const
     const auto props = SDL_GetWindowProperties(m_sdlWindow);
 
     return static_cast<WindowHandle>(
-#if defined(SFML_SYSTEM_WINDOWS)
+#if defined(ZA_SYSTEM_WINDOWS)
         SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)
-#elif defined(SFML_SYSTEM_LINUX_OR_BSD)
+#elif defined(ZA_SYSTEM_LINUX_OR_BSD)
         SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0)
-#elif defined(SFML_SYSTEM_MACOS)
+#elif defined(ZA_SYSTEM_MACOS)
         SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr)
-#elif defined(SFML_SYSTEM_IOS)
+#elif defined(ZA_SYSTEM_IOS)
         SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr)
-#elif defined(SFML_SYSTEM_ANDROID)
+#elif defined(ZA_SYSTEM_ANDROID)
         SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr)
-#elif defined(SFML_SYSTEM_EMSCRIPTEN)
+#elif defined(ZA_SYSTEM_EMSCRIPTEN)
     // TODO P0: doesn't seem to be implemented in SDL
 #endif
     );
@@ -675,7 +675,7 @@ void WindowImplSDL::processEvents()
             {
                 char32_t     unicode   = 0;
                 const char*  keyBuffer = e.text.text;
-                const size_t length    = SFML_BASE_STRLEN(keyBuffer);
+                const size_t length    = ZA_STRLEN(keyBuffer);
                 const auto*  iter      = keyBuffer;
                 while (iter < keyBuffer + length)
                 {
@@ -729,7 +729,7 @@ void WindowImplSDL::processEvents()
                 const Vector2i touchPos = {static_cast<int>(fingerEvent.x * static_cast<float>(getSize().x)),
                                            static_cast<int>(fingerEvent.y * static_cast<float>(getSize().y))};
 
-                SFML_BASE_ASSERT(!touchMap.contains(fingerEvent.fingerID));
+                ZA_ASSERT(!touchMap.contains(fingerEvent.fingerID));
 
                 const int normalizedIndex = findFirstNormalizedTouchIndex();
                 if (normalizedIndex == -1)
@@ -739,7 +739,7 @@ void WindowImplSDL::processEvents()
                 touchIndexPool[fingerIdx] = true;
                 touchMap.emplace(fingerEvent.fingerID, TouchInfo{fingerIdx, touchPos, getNativeHandle()});
 
-                pushEvent(sf::Event::TouchBegan{fingerIdx, touchPos});
+                pushEvent(za::Event::TouchBegan{fingerIdx, touchPos});
                 break;
             }
 
@@ -749,14 +749,14 @@ void WindowImplSDL::processEvents()
                 const Vector2i touchPos = {static_cast<int>(fingerEvent.x * static_cast<float>(getSize().x)),
                                            static_cast<int>(fingerEvent.y * static_cast<float>(getSize().y))};
 
-                SFML_BASE_ASSERT(touchMap.contains(fingerEvent.fingerID));
+                ZA_ASSERT(touchMap.contains(fingerEvent.fingerID));
 
                 const auto [fingerIdx, pos, handle] = touchMap[fingerEvent.fingerID];
 
                 touchIndexPool[fingerIdx] = false;
                 touchMap.erase(fingerEvent.fingerID);
 
-                pushEvent(sf::Event::TouchEnded{fingerIdx, touchPos});
+                pushEvent(za::Event::TouchEnded{fingerIdx, touchPos});
                 break;
             }
 
@@ -766,10 +766,10 @@ void WindowImplSDL::processEvents()
                 const Vector2i touchPos = {static_cast<int>(fingerEvent.x * static_cast<float>(getSize().x)),
                                            static_cast<int>(fingerEvent.y * static_cast<float>(getSize().y))};
 
-                SFML_BASE_ASSERT(touchMap.contains(fingerEvent.fingerID));
+                ZA_ASSERT(touchMap.contains(fingerEvent.fingerID));
                 const auto [fingerIdx, pos, handle] = touchMap[fingerEvent.fingerID];
 
-                pushEvent(sf::Event::TouchMoved{fingerIdx, touchPos});
+                pushEvent(za::Event::TouchMoved{fingerIdx, touchPos});
                 break;
             }
 
@@ -932,7 +932,7 @@ void WindowImplSDL::setTitle(const String& title)
 
 
 ////////////////////////////////////////////////////////////
-void WindowImplSDL::setIcon(Vector2u size, const base::U8* pixels)
+void WindowImplSDL::setIcon(Vector2u size, const za::U8* pixels)
 {
     SDL_Surface* iconSurface = SDL_CreateSurfaceFrom(static_cast<int>(size.x),
                                                      static_cast<int>(size.y),
@@ -1038,4 +1038,4 @@ float WindowImplSDL::getDPIAwareScalingFactor() const
     return displayScale;
 }
 
-} // namespace sf::priv
+} // namespace za::priv

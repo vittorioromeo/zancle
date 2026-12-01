@@ -18,33 +18,53 @@
 
 #include "ExampleUtils/Progress.hpp"
 
-#include "SFML/System/Fmt/FmtPath.hpp"
-#include "SFML/System/IO.hpp"
-#include "SFML/System/Path.hpp"
-#include "SFML/System/PathStreamOp.hpp" // IWYU pragma: keep
-#include "SFML/System/Priv/Vec2Base.hpp"
-#include "SFML/System/Time.hpp"
+#include "Zancle/Err/FmtPath.hpp"
 
-#include "SFML/Base/Array.hpp"
-#include "SFML/Base/Fmt/Fmt.hpp"
-#include "SFML/Base/Fmt/FmtNumeric.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/OverloadSet.hpp"
-#include "SFML/Base/ScopeGuard.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/Trait/IsEnum.hpp"
-#include "SFML/Base/Trait/IsFloatingPoint.hpp"
-#include "SFML/Base/Trait/IsIntegral.hpp"
-#include "SFML/Base/Trait/IsSame.hpp"
-#include "SFML/Base/Trait/RemoveCVRef.hpp"
-#include "SFML/Base/Trait/UnderlyingType.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp"
+
+#include "Zancle/IO/IO.hpp"
+#include "Zancle/IO/Path.hpp"
+#include "Zancle/IO/PathStreamOp.hpp" // IWYU pragma: keep
+
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Container/Array.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/OverloadSet.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/ScopeGuard.hpp"
+#include "Zancle/Base/SizeT.hpp"
+
+#include "Zancle/Trait/IsEnum.hpp"
+#include "Zancle/Trait/IsFloatingPoint.hpp"
+#include "Zancle/Trait/IsIntegral.hpp"
+#include "Zancle/Trait/IsSame.hpp"
+#include "Zancle/Trait/RemoveCVRef.hpp"
+#include "Zancle/Trait/UnderlyingType.hpp"
 
 // NOLINTBEGIN(readability-identifier-naming, misc-use-internal-linkage)
+
+
+////////////////////////////////////////////////////////////
+// Monotonic save-format version, independent of the game's marketing
+// `Version`. Bump this by one whenever a backward-incompatible change is
+// made to the playthrough serialization (a renamed/removed field, changed
+// units or semantics, etc). On load, any save carrying a lower value --
+// or none at all, which reads back as `0` -- is rejected and a fresh
+// playthrough is started, rather than risking a crash or silent corruption
+// from misinterpreted data.
+////////////////////////////////////////////////////////////
+constexpr unsigned int currentSaveFormatVersion = 1u;
 
 
 ////////////////////////////////////////////////////////////
@@ -168,7 +188,7 @@ inline cJSON* toJsonValue(bool v)
 }
 
 template <typename T>
-    requires((SFML_BASE_IS_INTEGRAL(T) || SFML_BASE_IS_FLOATING_POINT(T)) && !SFML_BASE_IS_SAME(T, bool))
+    requires((ZA_IS_INTEGRAL(T) || ZA_IS_FLOATING_POINT(T)) && !ZA_IS_SAME(T, bool))
 cJSON* toJsonValue(const T& v)
 {
     return cJSON_CreateNumber(static_cast<double>(v));
@@ -183,7 +203,7 @@ inline void fromJsonValue(const cJSON* j, bool& out)
 }
 
 template <typename T>
-    requires((SFML_BASE_IS_INTEGRAL(T) || SFML_BASE_IS_FLOATING_POINT(T)) && !SFML_BASE_IS_SAME(T, bool))
+    requires((ZA_IS_INTEGRAL(T) || ZA_IS_FLOATING_POINT(T)) && !ZA_IS_SAME(T, bool))
 void fromJsonValue(const cJSON* j, T& out)
 {
     if (cJSON_IsNumber(j))
@@ -195,26 +215,26 @@ void fromJsonValue(const cJSON* j, T& out)
 // Enum dispatch via compiler builtins (no `<type_traits>` include).
 ////////////////////////////////////////////////////////////
 template <typename T>
-    requires(SFML_BASE_IS_ENUM(T))
+    requires(ZA_IS_ENUM(T))
 cJSON* toJsonValue(const T& v)
 {
-    return cJSON_CreateNumber(static_cast<double>(static_cast<SFML_BASE_UNDERLYING_TYPE(T)>(v)));
+    return cJSON_CreateNumber(static_cast<double>(static_cast<ZA_UNDERLYING_TYPE(T)>(v)));
 }
 
 template <typename T>
-    requires(SFML_BASE_IS_ENUM(T))
+    requires(ZA_IS_ENUM(T))
 void fromJsonValue(const cJSON* j, T& out)
 {
     if (cJSON_IsNumber(j))
-        out = static_cast<T>(static_cast<SFML_BASE_UNDERLYING_TYPE(T)>(cJSON_GetNumberValue(j)));
+        out = static_cast<T>(static_cast<ZA_UNDERLYING_TYPE(T)>(cJSON_GetNumberValue(j)));
 }
 
 
 ////////////////////////////////////////////////////////////
-// `sf::Vec2<T>` round-trips as a JSON array `[x, y]`.
+// `za::Vec2<T>` round-trips as a JSON array `[x, y]`.
 ////////////////////////////////////////////////////////////
 template <typename T>
-cJSON* toJsonValue(const sf::Vec2<T>& p)
+cJSON* toJsonValue(const za::Vec2<T>& p)
 {
     cJSON* arr = cJSON_CreateArray();
     cJSON_AddItemToArray(arr, toJsonValue(p.x));
@@ -223,7 +243,7 @@ cJSON* toJsonValue(const sf::Vec2<T>& p)
 }
 
 template <typename T>
-void fromJsonValue(const cJSON* j, sf::Vec2<T>& p)
+void fromJsonValue(const cJSON* j, za::Vec2<T>& p)
 {
     if (!cJSON_IsArray(j) || cJSON_GetArraySize(j) < 2)
         return;
@@ -233,25 +253,25 @@ void fromJsonValue(const cJSON* j, sf::Vec2<T>& p)
 
 
 ////////////////////////////////////////////////////////////
-// `sf::Time` stored as integer microseconds.
+// `za::Time` stored as integer microseconds.
 ////////////////////////////////////////////////////////////
-inline cJSON* toJsonValue(const sf::Time& t)
+inline cJSON* toJsonValue(const za::Time& t)
 {
     return cJSON_CreateNumber(static_cast<double>(t.asMicroseconds()));
 }
 
-inline void fromJsonValue(const cJSON* j, sf::Time& t)
+inline void fromJsonValue(const cJSON* j, za::Time& t)
 {
     if (cJSON_IsNumber(j))
-        t = sf::microseconds(static_cast<sf::base::I64>(cJSON_GetNumberValue(j)));
+        t = za::microseconds(static_cast<za::I64>(cJSON_GetNumberValue(j)));
 }
 
 
 ////////////////////////////////////////////////////////////
-// `sf::base::Optional<T>` round-trips as `null` or its contents.
+// `za::Optional<T>` round-trips as `null` or its contents.
 ////////////////////////////////////////////////////////////
 template <typename T>
-cJSON* toJsonValue(const sf::base::Optional<T>& o)
+cJSON* toJsonValue(const za::Optional<T>& o)
 {
     if (!o.hasValue())
         return cJSON_CreateNull();
@@ -259,7 +279,7 @@ cJSON* toJsonValue(const sf::base::Optional<T>& o)
 }
 
 template <typename T>
-void fromJsonValue(const cJSON* j, sf::base::Optional<T>& o)
+void fromJsonValue(const cJSON* j, za::Optional<T>& o)
 {
     if (cJSON_IsNull(j))
     {
@@ -273,10 +293,10 @@ void fromJsonValue(const cJSON* j, sf::base::Optional<T>& o)
 
 
 ////////////////////////////////////////////////////////////
-// `sf::base::Vector<T>` as a JSON array.
+// `za::Vector<T>` as a JSON array.
 ////////////////////////////////////////////////////////////
 template <typename T>
-cJSON* toJsonValue(const sf::base::Vector<T>& v)
+cJSON* toJsonValue(const za::Vector<T>& v)
 {
     cJSON* arr = cJSON_CreateArray();
     for (const auto& item : v)
@@ -285,45 +305,45 @@ cJSON* toJsonValue(const sf::base::Vector<T>& v)
 }
 
 template <typename T>
-void fromJsonValue(const cJSON* j, sf::base::Vector<T>& v)
+void fromJsonValue(const cJSON* j, za::Vector<T>& v)
 {
     v.clear();
     if (!cJSON_IsArray(j))
         return;
 
-    v.reserve(static_cast<sf::base::SizeT>(cJSON_GetArraySize(j)));
+    v.reserve(static_cast<za::SizeT>(cJSON_GetArraySize(j)));
 
     const cJSON* child{};
     cJSON_ArrayForEach(child, j)
     {
         T item{};
         fromJsonValue(child, item);
-        v.emplaceBack(SFML_BASE_MOVE(item));
+        v.emplaceBack(ZA_MOVE(item));
     }
 }
 
 
 ////////////////////////////////////////////////////////////
-// `sf::base::Array<T, N>` as a JSON array.
+// `za::Array<T, N>` as a JSON array.
 ////////////////////////////////////////////////////////////
-template <typename T, sf::base::SizeT N>
-cJSON* toJsonValue(const sf::base::Array<T, N>& a)
+template <typename T, za::SizeT N>
+cJSON* toJsonValue(const za::Array<T, N>& a)
 {
     cJSON* arr = cJSON_CreateArray();
-    for (sf::base::SizeT i = 0u; i < N; ++i)
+    for (za::SizeT i = 0u; i < N; ++i)
         cJSON_AddItemToArray(arr, toJsonValue(a.elements[i]));
     return arr;
 }
 
-template <typename T, sf::base::SizeT N>
-void fromJsonValue(const cJSON* j, sf::base::Array<T, N>& a)
+template <typename T, za::SizeT N>
+void fromJsonValue(const cJSON* j, za::Array<T, N>& a)
 {
     if (!cJSON_IsArray(j))
         return;
 
-    const auto n     = static_cast<sf::base::SizeT>(cJSON_GetArraySize(j));
+    const auto n     = static_cast<za::SizeT>(cJSON_GetArraySize(j));
     const auto count = N < n ? N : n;
-    for (sf::base::SizeT i = 0u; i < count; ++i)
+    for (za::SizeT i = 0u; i < count; ++i)
         fromJsonValue(cJSON_GetArrayItem(j, static_cast<int>(i)), a.elements[i]);
 }
 
@@ -331,24 +351,24 @@ void fromJsonValue(const cJSON* j, sf::base::Array<T, N>& a)
 ////////////////////////////////////////////////////////////
 // Native C-arrays `T[N]` as JSON arrays (recurses for `T[N][M]`).
 ////////////////////////////////////////////////////////////
-template <typename T, sf::base::SizeT N>
+template <typename T, za::SizeT N>
 cJSON* toJsonValue(const T (&arr)[N])
 {
     cJSON* a = cJSON_CreateArray();
-    for (sf::base::SizeT i = 0u; i < N; ++i)
+    for (za::SizeT i = 0u; i < N; ++i)
         cJSON_AddItemToArray(a, toJsonValue(arr[i]));
     return a;
 }
 
-template <typename T, sf::base::SizeT N>
+template <typename T, za::SizeT N>
 void fromJsonValue(const cJSON* j, T (&arr)[N])
 {
     if (!cJSON_IsArray(j))
         return;
 
-    const auto n     = static_cast<sf::base::SizeT>(cJSON_GetArraySize(j));
+    const auto n     = static_cast<za::SizeT>(cJSON_GetArraySize(j));
     const auto count = N < n ? N : n;
-    for (sf::base::SizeT i = 0u; i < count; ++i)
+    for (za::SizeT i = 0u; i < count; ++i)
         fromJsonValue(cJSON_GetArrayItem(j, static_cast<int>(i)), arr[i]);
 }
 
@@ -400,7 +420,7 @@ DEFINE_SINGLE_FIELD_SERIALIZER(PurchasableScalingValue, nPurchases);
 inline cJSON* toJsonValue(const GameEvent& p)
 {
     cJSON* obj = cJSON_CreateObject();
-    p.linearVisit(sf::base::OverloadSet{
+    p.linearVisit(za::OverloadSet{
         [&](const auto& e)
     {
         cJSON_AddStringToObject(obj, "kind", eventKindTag(e));
@@ -424,7 +444,7 @@ inline void fromJsonValue(const cJSON* j, GameEvent& p)
     if (kind == nullptr)
         return;
 
-    const sf::base::StringView kindView{kind};
+    const za::StringView kindView{kind};
     if (kindView == "bubblefall")
     {
         EBubblefall e{};
@@ -465,7 +485,7 @@ void readField(const cJSON* obj, const char* name, T& field)
 
 ////////////////////////////////////////////////////////////
 template <typename T, typename U>
-concept isSameDecayed = sf::base::isSame<SFML_BASE_REMOVE_CVREF(T), SFML_BASE_REMOVE_CVREF(U)>;
+concept isSameDecayed = za::isSame<ZA_REMOVE_CVREF(T), ZA_REMOVE_CVREF(U)>;
 
 
 ////////////////////////////////////////////////////////////
@@ -500,7 +520,9 @@ DEFINE_TWO_WAY_SERIALIZER(Bubble)
 
     FIELD(radius);
     FIELD(rotation);
+    FIELD(torque);
     FIELD(hueMod);
+    FIELD(absorptionProgress);
 
     FIELD(repelledCountdown);
     FIELD(attractedCountdown);
@@ -1054,11 +1076,13 @@ DEFINE_TWO_WAY_SERIALIZER(Playthrough)
     {
         auto version = currentVersion;
         writeField(j, "version", version);
+        writeField(j, "saveFormatVersion", currentSaveFormatVersion);
     }
     else
     {
         Version version{};
         readField(j, "version", version);
+        // `saveFormatVersion` is validated up front in `loadPlaythroughFromFile`.
     }
 
     FIELD(seed);
@@ -1179,28 +1203,28 @@ namespace
 {
 ////////////////////////////////////////////////////////////
 template <typename T>
-[[nodiscard]] sf::base::String serializeToJsonString(const T& value, bool pretty)
+[[nodiscard]] za::String serializeToJsonString(const T& value, bool pretty)
 {
     cJSON* const root = toJsonValue(value);
-    SFML_BASE_SCOPE_GUARD({ cJSON_Delete(root); });
+    ZA_SCOPE_GUARD({ cJSON_Delete(root); });
 
     char* const buf = pretty ? cJSON_Print(root) : cJSON_PrintUnformatted(root);
     if (buf == nullptr)
         return {};
-    SFML_BASE_SCOPE_GUARD({ cJSON_free(buf); });
+    ZA_SCOPE_GUARD({ cJSON_free(buf); });
 
-    return sf::base::String{buf};
+    return za::String{buf};
 }
 
 
 ////////////////////////////////////////////////////////////
-bool forceCopyFile(const sf::Path& from, const sf::Path& to)
+bool forceCopyFile(const za::Path& from, const za::Path& to)
 {
     (void)to.removeFromDisk();
 
     if (!from.copyFileTo(to))
     {
-        sf::base::printLn("Failed to copy file from '{}' to '{}'", from, to);
+        za::printLn("Failed to copy file from '{}' to '{}'", from, to);
         return false;
     }
 
@@ -1209,7 +1233,7 @@ bool forceCopyFile(const sf::Path& from, const sf::Path& to)
 
 
 ////////////////////////////////////////////////////////////
-void doRotatingBackup(const sf::base::String& filename)
+void doRotatingBackup(const za::String& filename)
 {
     (void)forceCopyFile(filename + ".bak2", filename + ".bak3");
     (void)forceCopyFile(filename + ".bak1", filename + ".bak2");
@@ -1222,17 +1246,17 @@ void doRotatingBackup(const sf::base::String& filename)
 ////////////////////////////////////////////////////////////
 bool saveProfileToFile(const Profile& profile, const char* filename)
 {
-    if (!sf::Path{"userdata"}.createDirectoryTree())
+    if (!za::Path{"userdata"}.createDirectoryTree())
     {
-        sf::base::printLn("Failed to save profile to file '{}' (createDirectoryTree failed)", filename);
+        za::printLn("Failed to save profile to file '{}' (createDirectoryTree failed)", filename);
         return false;
     }
 
     doRotatingBackup(filename);
 
-    if (!sf::writeToFile(sf::base::StringView{filename}, serializeToJsonString(profile, /* pretty */ false)))
+    if (!za::writeToFile(za::StringView{filename}, serializeToJsonString(profile, /* pretty */ false)))
     {
-        sf::base::printLn("Failed to save profile to file '{}' (writeToFile failed)", filename);
+        za::printLn("Failed to save profile to file '{}' (writeToFile failed)", filename);
         return false;
     }
 
@@ -1245,13 +1269,13 @@ bool loadProfileFromFile(Profile& profile, const char* filename)
 {
     const auto fail = [&](const char* reason)
     {
-        sf::base::printLn("Failed to load profile from file '{}' ({})", filename, reason);
+        za::printLn("Failed to load profile from file '{}' ({})", filename, reason);
         return false;
     };
 
-    sf::base::String contents;
+    za::String contents;
 
-    if (!sf::readFromFile(sf::base::StringView{filename}, contents))
+    if (!za::readFromFile(za::StringView{filename}, contents))
         return fail("readFromFile failed");
 
     cJSON* const parsed = cJSON_Parse(contents.cStr());
@@ -1259,13 +1283,12 @@ bool loadProfileFromFile(Profile& profile, const char* filename)
     if (parsed == nullptr)
         return fail("cJSON_Parse failed");
 
-    SFML_BASE_SCOPE_GUARD({ cJSON_Delete(parsed); });
+    ZA_SCOPE_GUARD({ cJSON_Delete(parsed); });
 
     // Old saves used a JSON array at the root; new saves are objects.
     if (!cJSON_IsObject(parsed))
     {
-        sf::base::printLn("Profile '{}' is in the legacy array format and cannot be loaded. Resetting to defaults.",
-                          filename);
+        za::printLn("Profile '{}' is in the legacy array format and cannot be loaded. Resetting to defaults.", filename);
 
         profile = Profile{};
         return true;
@@ -1278,19 +1301,19 @@ bool loadProfileFromFile(Profile& profile, const char* filename)
 ////////////////////////////////////////////////////////////
 bool saveGameConstantsToFile(const GameConstants& gameConstants, const char* filename)
 {
-    const sf::Path path{filename};
+    const za::Path path{filename};
 
     if (path.hasParent() && !path.getParent().createDirectoryTree())
     {
-        sf::base::printLn("Failed to save game constants to file '{}' (createDirectoryTree failed)", filename);
+        za::printLn("Failed to save game constants to file '{}' (createDirectoryTree failed)", filename);
         return false;
     }
 
     doRotatingBackup(filename);
 
-    if (!sf::writeToFile(sf::base::StringView{filename}, serializeToJsonString(gameConstants, /* pretty */ true)))
+    if (!za::writeToFile(za::StringView{filename}, serializeToJsonString(gameConstants, /* pretty */ true)))
     {
-        sf::base::printLn("Failed to save game constants to file '{}' (writeToFile failed)", filename);
+        za::printLn("Failed to save game constants to file '{}' (writeToFile failed)", filename);
         return false;
     }
 
@@ -1303,13 +1326,13 @@ bool loadGameConstantsFromFile(GameConstants& gameConstants, const char* filenam
 {
     const auto fail = [&](const char* reason)
     {
-        sf::base::printLn("Failed to load game constants from file '{}' ({})", filename, reason);
+        za::printLn("Failed to load game constants from file '{}' ({})", filename, reason);
         return false;
     };
 
-    sf::base::String contents;
+    za::String contents;
 
-    if (!sf::readFromFile(sf::base::StringView{filename}, contents))
+    if (!za::readFromFile(za::StringView{filename}, contents))
         return fail("readFromFile failed");
 
     cJSON* const parsed = cJSON_Parse(contents.cStr());
@@ -1317,7 +1340,7 @@ bool loadGameConstantsFromFile(GameConstants& gameConstants, const char* filenam
     if (parsed == nullptr)
         return fail("cJSON_Parse failed");
 
-    SFML_BASE_SCOPE_GUARD({ cJSON_Delete(parsed); });
+    ZA_SCOPE_GUARD({ cJSON_Delete(parsed); });
 
     fromJsonValue(parsed, gameConstants);
     return true;
@@ -1327,17 +1350,17 @@ bool loadGameConstantsFromFile(GameConstants& gameConstants, const char* filenam
 ////////////////////////////////////////////////////////////
 bool savePlaythroughToFile(const Playthrough& playthrough, const char* filename)
 {
-    if (!sf::Path{"userdata"}.createDirectoryTree())
+    if (!za::Path{"userdata"}.createDirectoryTree())
     {
-        sf::base::printLn("Failed to save playthrough to file '{}' (createDirectoryTree failed)", filename);
+        za::printLn("Failed to save playthrough to file '{}' (createDirectoryTree failed)", filename);
         return false;
     }
 
     doRotatingBackup(filename);
 
-    if (!sf::writeToFile(sf::base::StringView{filename}, serializeToJsonString(playthrough, /* pretty */ false)))
+    if (!za::writeToFile(za::StringView{filename}, serializeToJsonString(playthrough, /* pretty */ false)))
     {
-        sf::base::printLn("Failed to save playthrough to file '{}' (writeToFile failed)", filename);
+        za::printLn("Failed to save playthrough to file '{}' (writeToFile failed)", filename);
         return false;
     }
 
@@ -1346,18 +1369,18 @@ bool savePlaythroughToFile(const Playthrough& playthrough, const char* filename)
 
 
 ////////////////////////////////////////////////////////////
-sf::base::StringView backwardsCompatibilityLoadChecks(const Version& parsedVersion, Playthrough& playthrough)
+za::StringView backwardsCompatibilityLoadChecks(const Version& parsedVersion, Playthrough& playthrough)
 {
     if (parsedVersion == currentVersion)
         return "";
 
-    sf::base::printLn("Loaded playthrough version {}.{}.{} does not match current version {}.{}.{}",
-                      parsedVersion.major,
-                      parsedVersion.minor,
-                      parsedVersion.patch,
-                      currentVersion.major,
-                      currentVersion.minor,
-                      currentVersion.patch);
+    za::printLn("Loaded playthrough version {}.{}.{} does not match current version {}.{}.{}",
+                parsedVersion.major,
+                parsedVersion.minor,
+                parsedVersion.patch,
+                currentVersion.major,
+                currentVersion.minor,
+                currentVersion.patch);
 
     // Prestige point scaling buff compensation
     if (parsedVersion.major == 1 && parsedVersion.minor <= 4)
@@ -1366,7 +1389,7 @@ sf::base::StringView backwardsCompatibilityLoadChecks(const Version& parsedVersi
 
         if (loadedPrestigeLevel > 0u)
         {
-            sf::base::printLn("Adding missing prestige points...");
+            za::printLn("Adding missing prestige points...");
 
             const auto oldAccumulatedPPs = Playthrough::calculatePrestigePointReward(0u,
                                                                                      loadedPrestigeLevel,
@@ -1375,12 +1398,12 @@ sf::base::StringView backwardsCompatibilityLoadChecks(const Version& parsedVersi
                                                                                      loadedPrestigeLevel,
                                                                                      /* levelBias */ 1u);
 
-            sf::base::printLn("Old accumulated pps: {}{}New accumulated pps: {}{}Adding {} prestige points",
-                              oldAccumulatedPPs,
-                              '\n',
-                              newAccumulatedPPs,
-                              '\n',
-                              newAccumulatedPPs - oldAccumulatedPPs);
+            za::printLn("Old accumulated pps: {}{}New accumulated pps: {}{}Adding {} prestige points",
+                        oldAccumulatedPPs,
+                        '\n',
+                        newAccumulatedPPs,
+                        '\n',
+                        newAccumulatedPPs - oldAccumulatedPPs);
 
             playthrough.prestigePoints += newAccumulatedPPs - oldAccumulatedPPs;
 
@@ -1393,17 +1416,17 @@ sf::base::StringView backwardsCompatibilityLoadChecks(const Version& parsedVersi
 
 
 ////////////////////////////////////////////////////////////
-sf::base::StringView loadPlaythroughFromFile(Playthrough& playthrough, const char* filename)
+za::StringView loadPlaythroughFromFile(Playthrough& playthrough, const char* filename)
 {
     const auto fail = [&](const char* reason)
     {
-        sf::base::printLn("Failed to load playthrough from file '{}' ({})", filename, reason);
+        za::printLn("Failed to load playthrough from file '{}' ({})", filename, reason);
         return "";
     };
 
-    sf::base::String contents;
+    za::String contents;
 
-    if (!sf::readFromFile(sf::base::StringView{filename}, contents))
+    if (!za::readFromFile(za::StringView{filename}, contents))
         return fail("readFromFile failed");
 
     cJSON* const parsed = cJSON_Parse(contents.cStr());
@@ -1411,15 +1434,35 @@ sf::base::StringView loadPlaythroughFromFile(Playthrough& playthrough, const cha
     if (parsed == nullptr)
         return fail("cJSON_Parse failed");
 
-    SFML_BASE_SCOPE_GUARD({ cJSON_Delete(parsed); });
+    ZA_SCOPE_GUARD({ cJSON_Delete(parsed); });
 
     // Old saves used a JSON array at the root; new saves are objects.
     if (!cJSON_IsObject(parsed))
     {
-        sf::base::printLn("Playthrough '{}' is in the legacy array format and cannot be loaded.", filename);
+        za::printLn("Playthrough '{}' is in the legacy array format and cannot be loaded.", filename);
         playthrough = Playthrough{};
         return "Your save is from an older version with an incompatible\n"
                "format and could not be loaded. A fresh playthrough has been started.";
+    }
+
+    // Reject saves from an older, incompatible serialization format. A missing
+    // field reads back as `0`, so every pre-versioning save is rejected too.
+    // This must happen before `fromJsonValue` so stale data is never trusted.
+    unsigned int saveFormatVersion = 0u;
+    readField(parsed, "saveFormatVersion", saveFormatVersion);
+
+    if (saveFormatVersion < currentSaveFormatVersion)
+    {
+        za::printLn("Playthrough '{}' has save-format version {} (current is {}) and cannot be loaded.",
+                    filename,
+                    saveFormatVersion,
+                    currentSaveFormatVersion);
+
+        playthrough = Playthrough{};
+
+        return "Your save could not be loaded because it is from an\n"
+               "unsupported version or is corrupted. A fresh playthrough\n"
+               "has been started.";
     }
 
     fromJsonValue(parsed, playthrough);

@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+exec_prefix=${prefix}
+libdir=${exec_prefix}/@ZA_RELATIVE_INSTALL_LIBDIR@
+includedir=${prefix}/include
+
+Name: Zancle-all
+Description: Zancle, an opinionated fork of SFML, all modules.
+URL: https://github.com/vittorioromeo/Zancle
+Version: @PROJECT_VERSION@
+Requires: zancle-system, zancle-window, zancle-graphics, zancle-audio, zancle-network

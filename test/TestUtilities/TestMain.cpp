@@ -1,5 +1,5 @@
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 ////////////////////////////////////////////////////////////
@@ -7,7 +7,7 @@
 ////////////////////////////////////////////////////////////
 #include "Tst/Tst.hpp"
 
-#include "SFML/Config.hpp" // IWYU pragma: keep
+#include "Zancle/Config.hpp" // IWYU pragma: keep
 
 
 ////////////////////////////////////////////////////////////

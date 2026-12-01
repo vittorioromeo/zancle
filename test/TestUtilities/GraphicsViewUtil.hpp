@@ -1,14 +1,14 @@
-// Header for SFML view-specific unit test stringification.
+// Header for Zancle view-specific unit test stringification.
 
 #pragma once
 
 #include "GraphicsUtil.hpp"
 
-#include "SFML/Graphics/View.hpp"
+#include "Zancle/Graphics/View.hpp"
 
 
-namespace sf
+namespace za
 {
 // Found by ADL when a `View::ScissorRect` operand needs rendering.
-sf::base::SizeT stringifyValue(char* buf, sf::base::SizeT cap, const View::ScissorRect& scissorRect) noexcept;
-} // namespace sf
+za::SizeT stringifyValue(char* buf, za::SizeT cap, const View::ScissorRect& scissorRect) noexcept;
+} // namespace za

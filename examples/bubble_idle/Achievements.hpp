@@ -1,7 +1,7 @@
 #pragma once
 
-#include "SFML/Base/GetArraySize.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/GetArraySize.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -498,9 +498,9 @@ inline constexpr AchievementData achievementData[] = {
 };
 
 ////////////////////////////////////////////////////////////
-enum : sf::base::SizeT
+enum : za::SizeT
 {
-    nAchievements = sf::base::getArraySize(achievementData)
+    nAchievements = za::getArraySize(achievementData)
 };
 
 // TODO P2: come up with more secret achivements

@@ -2,13 +2,13 @@
 
 #include "GrowthFactors.hpp"
 
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
 struct [[nodiscard]] PSVData
 {
-    const sf::base::SizeT nMaxPurchases;
-    const GrowthFactors   cost;
-    const GrowthFactors   value;
+    const za::SizeT     nMaxPurchases;
+    const GrowthFactors cost;
+    const GrowthFactors value;
 };

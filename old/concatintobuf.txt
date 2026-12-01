@@ -3,10 +3,10 @@
 
     const auto concatIntoBuf = [&](const char* const str)
     {
-        const base::SizeT len = SFML_BASE_STRLEN(str);
+        const base::SizeT len = ZA_STRLEN(str);
         if (nextBufPos + len + 1u < sizeof(buf))
         {
-            SFML_BASE_STRNCPY(buf + nextBufPos, str, len + 1u);
+            ZA_STRNCPY(buf + nextBufPos, str, len + 1u);
             nextBufPos += len;
         }
     };

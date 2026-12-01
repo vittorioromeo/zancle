@@ -1,5 +1,5 @@
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 #include "Tst/Detail/Decompose.hpp"
@@ -7,12 +7,14 @@
 #include "Tst/Detail/StringifyValue.hpp"
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Fmt/Fmt.hpp"
-#include "SFML/Base/Fmt/FmtNumeric.hpp" // IWYU pragma: keep
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp" // IWYU pragma: keep
+
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -43,7 +45,7 @@ const char* kindLabel(AssertKind k) noexcept
         case AssertKind::RequireFalse:
             return "REQUIRE_FALSE";
         default:
-            SFML_BASE_ASSERT(k == AssertKind::Warn);
+            ZA_ASSERT(k == AssertKind::Warn);
             return "WARN";
     }
 }
@@ -66,13 +68,13 @@ const char* decomposeNonNull(const char* s) noexcept
 ////////////////////////////////////////////////////////////
 void emitActiveSubcases(const ContextState& ctx)
 {
-    for (sf::base::SizeT i = 0u; i < ctx.traversal.activeSubcases.size(); ++i)
+    for (za::SizeT i = 0u; i < ctx.traversal.activeSubcases.size(); ++i)
     {
         const auto& subcase = ctx.traversal.activeSubcases.data()[i];
-        (void)sf::base::printErrLn("  subcase: {} ({}:{})",
-                                   decomposeNonNull(subcase.name),
-                                   decomposeNonNull(subcase.file),
-                                   subcase.line);
+        (void)za::printErrLn("  subcase: {} ({}:{})",
+                             decomposeNonNull(subcase.name),
+                             decomposeNonNull(subcase.file),
+                             subcase.line);
     }
 }
 
@@ -83,7 +85,7 @@ void emitDecomposition(ContextState& ctx)
     if (!ctx.hasDecomp)
         return;
 
-    (void)sf::base::printErrLn("  expansion: {}", sf::base::StringView{ctx.decompBuf, ctx.decompLen});
+    (void)za::printErrLn("  expansion: {}", za::StringView{ctx.decompBuf, ctx.decompLen});
     ctx.hasDecomp = false;
 }
 
@@ -93,18 +95,18 @@ void emitFailureBanner(AssertKind kind, const char* file, int line, const char* 
 {
     auto& ctx = contextState();
 
-    (void)sf::base::printErrLn("{}:{}: FAILED: {}({})", file, line, kindLabel(kind), exprStr);
-    (void)sf::base::printErrLn("  test case: {} ({}:{})",
-                               decomposeNonNull(ctx.currentTestName),
-                               decomposeNonNull(ctx.currentTestFile),
-                               ctx.currentTestLine);
+    (void)za::printErrLn("{}:{}: FAILED: {}({})", file, line, kindLabel(kind), exprStr);
+    (void)za::printErrLn("  test case: {} ({}:{})",
+                         decomposeNonNull(ctx.currentTestName),
+                         decomposeNonNull(ctx.currentTestFile),
+                         ctx.currentTestLine);
     emitActiveSubcases(ctx);
 
     emitDecomposition(ctx);
 
     // Replay scoped INFO messages (newest at the back, but emit oldest-first).
-    for (sf::base::SizeT i = 0u; i < ctx.infoStack.size(); ++i)
-        (void)sf::base::printErrLn("  info: {}", ctx.infoStack.data()[i].toStringView());
+    for (za::SizeT i = 0u; i < ctx.infoStack.size(); ++i)
+        (void)za::printErrLn("  info: {}", ctx.infoStack.data()[i].toStringView());
 }
 
 
@@ -113,17 +115,17 @@ void emitWarningBanner(const char* file, int line, const char* exprStr)
 {
     auto& ctx = contextState();
 
-    (void)sf::base::printErrLn("{}:{}: WARNING: WARN({})", file, line, exprStr);
-    (void)sf::base::printErrLn("  test case: {} ({}:{})",
-                               decomposeNonNull(ctx.currentTestName),
-                               decomposeNonNull(ctx.currentTestFile),
-                               ctx.currentTestLine);
+    (void)za::printErrLn("{}:{}: WARNING: WARN({})", file, line, exprStr);
+    (void)za::printErrLn("  test case: {} ({}:{})",
+                         decomposeNonNull(ctx.currentTestName),
+                         decomposeNonNull(ctx.currentTestFile),
+                         ctx.currentTestLine);
     emitActiveSubcases(ctx);
 
     emitDecomposition(ctx);
 
-    for (sf::base::SizeT i = 0u; i < ctx.infoStack.size(); ++i)
-        (void)sf::base::printErrLn("  info: {}", ctx.infoStack.data()[i].toStringView());
+    for (za::SizeT i = 0u; i < ctx.infoStack.size(); ++i)
+        (void)za::printErrLn("  info: {}", ctx.infoStack.data()[i].toStringView());
 }
 
 } // namespace
@@ -150,6 +152,13 @@ bool handleAssertion(Result res, AssertKind kind, const char* file, int line, co
         return true;
 
     ++ctx.failedAssertions;
+
+    if (!ctx.currentTestFailed)
+    {
+        ctx.firstFailureFile = file;
+        ctx.firstFailureLine = line;
+    }
+
     ctx.currentTestFailed = true;
 
     emitFailureBanner(kind, file, line, exprStr);
@@ -164,10 +173,10 @@ bool handleAssertion(Result res, AssertKind kind, const char* file, int line, co
 ////////////////////////////////////////////////////////////
 void recordDecomposition(const char* opStr, const void* lhs, StringifyFn lhsFn, const void* rhs, StringifyFn rhsFn) noexcept
 {
-    auto&                 ctx  = contextState();
-    char* const           base = ctx.decompBuf;
-    const sf::base::SizeT cap  = sizeof(ctx.decompBuf);
-    sf::base::SizeT       len  = 0u;
+    auto&           ctx  = contextState();
+    char* const     base = ctx.decompBuf;
+    const za::SizeT cap  = sizeof(ctx.decompBuf);
+    za::SizeT       len  = 0u;
 
     len += lhsFn(base + len, cap - len, lhs);
 

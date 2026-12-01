@@ -1,11 +1,11 @@
 #pragma once
 
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
-enum class [[nodiscard]] ParticleType : sf::base::U8
+enum class [[nodiscard]] ParticleType : za::U8
 {
     Bubble    = 0u,
     Star      = 1u,
@@ -28,11 +28,11 @@ enum class [[nodiscard]] ParticleType : sf::base::U8
 ////////////////////////////////////////////////////////////
 [[nodiscard, gnu::always_inline, gnu::const]] inline constexpr auto asIdx(const ParticleType type) noexcept
 {
-    return static_cast<sf::base::SizeT>(type);
+    return static_cast<za::SizeT>(type);
 }
 
 ////////////////////////////////////////////////////////////
-enum : sf::base::SizeT
+enum : za::SizeT
 {
     nParticleTypes = asIdx(ParticleType::Count)
 };

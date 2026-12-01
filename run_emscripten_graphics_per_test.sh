@@ -2,7 +2,7 @@
 #
 # Run each Graphics test case in its own browser tab so that cumulative
 # SDL/Emscripten state never builds up across cases. Mirrors run_test.sh
-# but loops over individual `-tc=` filters.
+# but loops over individual `--test-case=` filters (substring match).
 #
 # Usage:
 #   ./run_emscripten_graphics_per_test.sh                      # run every TEST_CASE
@@ -18,7 +18,7 @@ script_dir="$(cd "$(dirname "$0")" && pwd)"
 export LSAN_OPTIONS="${LSAN_OPTIONS:+$LSAN_OPTIONS:}suppressions=$script_dir/lsan_suppressions.txt"
 export ASAN_SYMBOLIZER_PATH="/opt/emscripten-llvm/bin/llvm-symbolizer"
 
-target="test-sfml-graphics"
+target="test-zancle-graphics"
 
 ninja "$target" || exit 1
 
@@ -53,7 +53,7 @@ fi
 
 # Per-run isolated Chrome profile -- prevents the loop from clobbering the
 # user's normal browser session and lets --kill_exit terminate cleanly.
-profile_root="$(mktemp -d -t vrsfml-emrun-XXXXXX)"
+profile_root="$(mktemp -d -t zancle-emrun-XXXXXX)"
 trap 'rm -rf "$profile_root"' EXIT
 
 emrun_kill_flag="--kill_exit"
@@ -82,13 +82,14 @@ for name in "${test_names[@]}"; do
     profile_dir="$profile_root/$idx"
     mkdir -p "$profile_dir"
 
-    # Pass the test-case filter as a single `-tc=<name>` token (per shell.html
-    # `Module.arguments` plumbing). Quote the name so spaces survive.
+    # Pass the test-case filter as a single `--test-case=<name>` token (per
+    # shell.html `Module.arguments` plumbing). Substring match, so the full
+    # exact name will pick out one case. Quote it so spaces survive.
     if emrun \
         --browser=chrome \
         --browser-args="--user-data-dir=$profile_dir --no-first-run --no-default-browser-check" \
         $emrun_kill_flag \
-        "$found" -- "-tc=$name"
+        "$found" -- "--test-case=$name"
     then
         passed+=("$name")
     else

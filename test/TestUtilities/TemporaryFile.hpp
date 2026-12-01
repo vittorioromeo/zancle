@@ -1,34 +1,36 @@
 #pragma once
 
-#include "SFML/Config.hpp"
+#include "Zancle/Config.hpp"
 
-#include "SFML/System/IO.hpp"
-#include "SFML/System/Path.hpp"
+#include "Zancle/Fmt/FmtToString.hpp"
 
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Fmt/FmtToString.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/UIntPtrT.hpp"
+#include "Zancle/IO/IO.hpp"
+#include "Zancle/IO/Path.hpp"
 
-#if defined(SFML_SYSTEM_WINDOWS)
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/UIntPtrT.hpp"
+
+#if defined(ZA_SYSTEM_WINDOWS)
     #include <process.h>
 #elif __has_include(<unistd.h>)
     #include <unistd.h>
 #endif
 
 
-namespace sf::testing
+namespace za::testing
 {
 ////////////////////////////////////////////////////////////
 [[nodiscard]] inline unsigned int getProcessUniqueId() noexcept
 {
-#if defined(SFML_SYSTEM_WINDOWS)
+#if defined(ZA_SYSTEM_WINDOWS)
     return static_cast<unsigned int>(::_getpid());
 #elif __has_include(<unistd.h>)
     return static_cast<unsigned int>(::getpid());
 #else
     static const int fallbackProcessToken = 0;
-    return static_cast<unsigned int>(reinterpret_cast<base::UIntPtrT>(&fallbackProcessToken));
+    return static_cast<unsigned int>(reinterpret_cast<za::UIntPtrT>(&fallbackProcessToken));
 #endif
 }
 
@@ -44,9 +46,9 @@ inline Path getTemporaryFilePath()
     static int counter = 0;
 
     const auto tmp = Path::getTempDirectory();
-    SFML_BASE_ASSERT(tmp && "Failed to obtain temp directory");
+    ZA_ASSERT(tmp && "Failed to obtain temp directory");
 
-    return *tmp / Path(base::fmtToString("sfmltemp_{}_{}.tmp", getProcessUniqueId(), counter++));
+    return *tmp / Path(za::fmtToString("zancletemp_{}_{}.tmp", getProcessUniqueId(), counter++));
 }
 
 
@@ -66,13 +68,13 @@ public:
     }
 
     /// Create a temporary file containing \a contents.
-    explicit TemporaryFile(base::StringView contents) : m_path(getTemporaryFilePath())
+    explicit TemporaryFile(za::StringView contents) : m_path(getTemporaryFilePath())
     {
-        auto optFile = OutFile::open(m_path);
-        SFML_BASE_ASSERT(optFile.hasValue() && "Failed to open temporary file for writing");
+        auto optFile = OutFile::open(m_path, FileOpenMode::bin);
+        ZA_ASSERT(optFile.hasValue() && "Failed to open temporary file for writing");
 
         [[maybe_unused]] const bool wrote = optFile->write(contents.data(), contents.size());
-        SFML_BASE_ASSERT(wrote && "Failed to write temporary file contents");
+        ZA_ASSERT(wrote && "Failed to write temporary file contents");
 
         // Destructor of `optFile` closes the file when this body returns.
     }
@@ -82,7 +84,7 @@ public:
         if (m_path.exists())
         {
             [[maybe_unused]] const bool removed = m_path.removeFromDisk();
-            SFML_BASE_ASSERT(removed && "m_path failed to be removed from filesystem");
+            ZA_ASSERT(removed && "m_path failed to be removed from filesystem");
         }
     }
 
@@ -98,4 +100,4 @@ private:
     Path m_path;
 };
 
-} // namespace sf::testing
+} // namespace za::testing

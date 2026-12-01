@@ -1,10 +1,10 @@
-// Header for SFML unit tests.
+// Header for Zancle unit tests.
 //
 // For a new system module test case, include this header.
 // This ensures that string conversions are visible and can be used by Catch2 for debug output.
 
 #pragma once
 
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
 
-[[nodiscard]] sf::base::Vector<char> loadIntoMemory(const char* path);
+[[nodiscard]] za::Vector<char> loadIntoMemory(const char* path);

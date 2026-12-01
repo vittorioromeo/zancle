@@ -1,36 +1,40 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Window/Joystick.hpp"
+#include "Zancle/Window/Joystick.hpp"
 
 #include "ExampleUtils/Scaling.hpp"
 
-#include "SFML/Graphics/CircleShapeData.hpp"
-#include "SFML/Graphics/Color.hpp"
-#include "SFML/Graphics/Font.hpp"
-#include "SFML/Graphics/GraphicsContext.hpp"
-#include "SFML/Graphics/RectangleShapeData.hpp"
-#include "SFML/Graphics/RenderStates.hpp"
-#include "SFML/Graphics/RenderTarget.hpp"
-#include "SFML/Graphics/RenderWindow.hpp"
-#include "SFML/Graphics/Text.hpp"
-#include "SFML/Graphics/Transformable.hpp"
-#include "SFML/Graphics/View.hpp" // IWYU pragma: keep
+#include "Zancle/Graphics/CircleShapeData.hpp"
+#include "Zancle/Graphics/Color.hpp"
+#include "Zancle/Graphics/Font.hpp"
+#include "Zancle/Graphics/GraphicsContext.hpp"
+#include "Zancle/Graphics/RectangleShapeData.hpp"
+#include "Zancle/Graphics/RenderStates.hpp"
+#include "Zancle/Graphics/RenderTarget.hpp"
+#include "Zancle/Graphics/RenderWindow.hpp"
+#include "Zancle/Graphics/Text.hpp"
+#include "Zancle/Graphics/Transformable.hpp"
+#include "Zancle/Graphics/View.hpp" // IWYU pragma: keep
 
-#include "SFML/Window/Event.hpp"
-#include "SFML/Window/EventUtils.hpp"
-#include "SFML/Window/Keyboard.hpp"
+#include "Zancle/Window/Event.hpp"
+#include "Zancle/Window/EventUtils.hpp"
+#include "Zancle/Window/Keyboard.hpp"
 
-#include "SFML/System/Path.hpp"
-#include "SFML/System/Priv/Vec2Base.hpp"
-#include "SFML/System/Rect2.hpp"
+#include "Zancle/IO/Path.hpp"
 
-#include "SFML/Base/Array.hpp"
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/ToString.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/ToString.hpp"
+
+#include "Zancle/Container/Array.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Base/Macros.hpp"
 
 
 namespace
@@ -38,23 +42,22 @@ namespace
 ////////////////////////////////////////////////////////////
 // Axis labels as C strings
 ////////////////////////////////////////////////////////////
-constexpr sf::base::Array<const char*, sf::Joystick::AxisCount> axisLabels =
-    {"X", "Y", "Z", "R", "U", "V", "PovX", "PovY"};
+constexpr za::Array<const char*, za::Joystick::AxisCount> axisLabels = {"X", "Y", "Z", "R", "U", "V", "PovX", "PovY"};
 
 
 ////////////////////////////////////////////////////////////
 // Logical display area for one joystick view (gamepad / generic)
 ////////////////////////////////////////////////////////////
-constexpr sf::Vec2f displaySize{800.f, 400.f};
+constexpr za::Vec2f displaySize{800.f, 400.f};
 
 
 ////////////////////////////////////////////////////////////
 // Display for a single axis: vertical bar with a red indicator
 ////////////////////////////////////////////////////////////
-class AxisDisplay : public sf::Transformable
+class AxisDisplay : public za::Transformable
 {
 public:
-    AxisDisplay(const sf::Font& font, sf::Joystick::Axis axis) :
+    AxisDisplay(const za::Font& font, za::Joystick::Axis axis) :
         m_label(font,
                 {
                     .position      = {0.f, barSize.y / 2.f},
@@ -63,7 +66,7 @@ public:
                 }),
         m_axis(axis)
     {
-        const sf::Rect2f labelBounds = m_label.getLocalBounds();
+        const za::Rect2f labelBounds = m_label.getLocalBounds();
         m_label.origin               = labelBounds.position + labelBounds.size / 2.f;
     }
 
@@ -72,20 +75,20 @@ public:
         m_value = value;
     }
 
-    [[nodiscard]] sf::Joystick::Axis getAxis() const
+    [[nodiscard]] za::Joystick::Axis getAxis() const
     {
         return m_axis;
     }
 
-    void draw(sf::RenderTarget& target, sf::RenderStates states) const
+    void draw(za::RenderTarget& target, za::RenderStates states) const
     {
         states.transform *= getTransform();
 
         target.draw(
-            sf::RectangleShapeData{
+            za::RectangleShapeData{
                 .origin           = {barSize.x / 2.f, 0.f},
-                .fillColor        = sf::Color::Transparent,
-                .outlineColor     = sf::Color::White,
+                .fillColor        = za::Color::Transparent,
+                .outlineColor     = za::Color::White,
                 .outlineThickness = 1.f,
                 .size             = barSize,
             },
@@ -93,9 +96,9 @@ public:
 
         // Map the [-100, 100] axis range to a [0, barSize.y] vertical fill
         target.draw(
-            sf::RectangleShapeData{
+            za::RectangleShapeData{
                 .origin    = {barSize.x / 2.f, 0.f},
-                .fillColor = sf::Color::Red,
+                .fillColor = za::Color::Red,
                 .size      = {barSize.x, (100.f + m_value) * barSize.y / 200.f},
             },
             states);
@@ -104,10 +107,10 @@ public:
     }
 
 private:
-    static constexpr sf::Vec2f barSize{20.f, 50.f};
+    static constexpr za::Vec2f barSize{20.f, 50.f};
 
-    sf::Text           m_label;
-    sf::Joystick::Axis m_axis;
+    za::Text           m_label;
+    za::Joystick::Axis m_axis;
     float              m_value{};
 };
 
@@ -116,24 +119,24 @@ private:
 // Display for an _actual_ joystick (i.e. two combined axes,
 // optionally bound to a press button like L3/R3)
 ////////////////////////////////////////////////////////////
-class JoystickDisplay : public sf::Transformable
+class JoystickDisplay : public za::Transformable
 {
 public:
-    JoystickDisplay(const sf::Font&                  font,
-                    sf::Joystick::Axis               xAxis,
-                    sf::Joystick::Axis               yAxis,
-                    sf::base::Optional<unsigned int> button = sf::base::nullOpt) :
+    JoystickDisplay(const za::Font&            font,
+                    za::Joystick::Axis         xAxis,
+                    za::Joystick::Axis         yAxis,
+                    za::Optional<unsigned int> button = za::nullOpt) :
         m_xAxis(xAxis),
         m_yAxis(yAxis),
         m_button(button),
         m_label(font,
                 {
-                    .string        = sf::base::String(axisLabels[static_cast<unsigned int>(xAxis)]) + "/" +
+                    .string        = za::String(axisLabels[static_cast<unsigned int>(xAxis)]) + "/" +
                                      axisLabels[static_cast<unsigned int>(yAxis)],
                     .characterSize = 20u,
                 })
     {
-        const sf::Rect2f labelBounds = m_label.getLocalBounds();
+        const za::Rect2f labelBounds = m_label.getLocalBounds();
         m_label.origin               = labelBounds.position + labelBounds.size / 2.f;
     }
 
@@ -147,12 +150,12 @@ public:
         m_yValue = y;
     }
 
-    [[nodiscard]] sf::Joystick::Axis getXAxis() const
+    [[nodiscard]] za::Joystick::Axis getXAxis() const
     {
         return m_xAxis;
     }
 
-    [[nodiscard]] sf::Joystick::Axis getYAxis() const
+    [[nodiscard]] za::Joystick::Axis getYAxis() const
     {
         return m_yAxis;
     }
@@ -162,30 +165,30 @@ public:
         m_pressed = pressed;
     }
 
-    [[nodiscard]] sf::base::Optional<unsigned int> getButton() const
+    [[nodiscard]] za::Optional<unsigned int> getButton() const
     {
         return m_button;
     }
 
-    void draw(sf::RenderTarget& target, sf::RenderStates states) const
+    void draw(za::RenderTarget& target, za::RenderStates states) const
     {
         states.transform *= getTransform();
 
         target.draw(
-            sf::CircleShapeData{
+            za::CircleShapeData{
                 .origin           = {radius, radius},
-                .fillColor        = m_pressed ? sf::Color::Red : sf::Color::Transparent,
-                .outlineColor     = sf::Color::White,
+                .fillColor        = m_pressed ? za::Color::Red : za::Color::Transparent,
+                .outlineColor     = za::Color::White,
                 .outlineThickness = 1.f,
                 .radius           = radius,
             },
             states);
 
         target.draw(
-            sf::CircleShapeData{
+            za::CircleShapeData{
                 .position  = {m_xValue * radius / 100.f, m_yValue * radius / 100.f},
                 .origin    = {indicatorRadius, indicatorRadius},
-                .fillColor = sf::Color::Red,
+                .fillColor = za::Color::Red,
                 .radius    = indicatorRadius,
             },
             states);
@@ -197,31 +200,31 @@ private:
     static constexpr float radius          = 50.f;
     static constexpr float indicatorRadius = 5.f;
 
-    sf::Joystick::Axis               m_xAxis;
-    sf::Joystick::Axis               m_yAxis;
-    sf::base::Optional<unsigned int> m_button;
-    sf::Text                         m_label;
-    float                            m_xValue{};
-    float                            m_yValue{};
-    bool                             m_pressed{};
+    za::Joystick::Axis         m_xAxis;
+    za::Joystick::Axis         m_yAxis;
+    za::Optional<unsigned int> m_button;
+    za::Text                   m_label;
+    float                      m_xValue{};
+    float                      m_yValue{};
+    bool                       m_pressed{};
 };
 
 
 ////////////////////////////////////////////////////////////
 // Display for a single button: small circle that fills red when pressed
 ////////////////////////////////////////////////////////////
-class ButtonDisplay : public sf::Transformable
+class ButtonDisplay : public za::Transformable
 {
 public:
-    ButtonDisplay(const sf::Font& font, unsigned int button) :
+    ButtonDisplay(const za::Font& font, unsigned int button) :
         m_label(font,
                 {
-                    .string        = sf::base::toString(button),
+                    .string        = za::toString(button),
                     .characterSize = static_cast<unsigned int>(2.f * radius),
                 }),
         m_button(button)
     {
-        const sf::Rect2f labelBounds = m_label.getLocalBounds();
+        const za::Rect2f labelBounds = m_label.getLocalBounds();
         m_label.origin               = labelBounds.position + labelBounds.size / 2.f;
     }
 
@@ -235,15 +238,15 @@ public:
         return m_button;
     }
 
-    void draw(sf::RenderTarget& target, sf::RenderStates states) const
+    void draw(za::RenderTarget& target, za::RenderStates states) const
     {
         states.transform *= getTransform();
 
         target.draw(
-            sf::CircleShapeData{
+            za::CircleShapeData{
                 .origin           = {radius, radius},
-                .fillColor        = m_pressed ? sf::Color::Red : sf::Color::Transparent,
-                .outlineColor     = sf::Color::White,
+                .fillColor        = m_pressed ? za::Color::Red : za::Color::Transparent,
+                .outlineColor     = za::Color::White,
                 .outlineThickness = 1.f,
                 .radius           = radius,
             },
@@ -255,7 +258,7 @@ public:
 private:
     static constexpr float radius = 10.f;
 
-    sf::Text     m_label;
+    za::Text     m_label;
     unsigned int m_button;
     bool         m_pressed{};
 };
@@ -264,50 +267,48 @@ private:
 ////////////////////////////////////////////////////////////
 // Display approximating the layout of a typical gamepad
 ////////////////////////////////////////////////////////////
-class GamepadDisplay : public sf::Transformable
+class GamepadDisplay : public za::Transformable
 {
 public:
-    GamepadDisplay(const sf::Font& font, unsigned int id, const sf::base::String& name) :
+    GamepadDisplay(const za::Font& font, unsigned int id, const za::String& name) :
         m_label(font,
                 {
-                    .string        = sf::base::toString(id) + ": " + name,
+                    .string        = za::toString(id) + ": " + name,
                     .characterSize = 20u,
                 })
     {
         // Sticks
-        m_joysticks
-            .emplaceBack(font, sf::Joystick::Axis::X, sf::Joystick::Axis::Y, sf::base::makeOptional<unsigned int>(10u))
+        m_joysticks.emplaceBack(font, za::Joystick::Axis::X, za::Joystick::Axis::Y, za::makeOptional<unsigned int>(10u))
             .position = {displaySize.x / 2.f - 100.f, displaySize.y - 50.f};
 
-        m_joysticks
-            .emplaceBack(font, sf::Joystick::Axis::Z, sf::Joystick::Axis::R, sf::base::makeOptional<unsigned int>(11u))
+        m_joysticks.emplaceBack(font, za::Joystick::Axis::Z, za::Joystick::Axis::R, za::makeOptional<unsigned int>(11u))
             .position = {displaySize.x / 2.f + 100.f, displaySize.y - 50.f};
 
         // Face buttons (north/south/east/west diamond)
-        constexpr sf::Vec2f mainButtonPos{displaySize.x / 2.f + 250.f, displaySize.y / 2.f - 50.f};
+        constexpr za::Vec2f mainButtonPos{displaySize.x / 2.f + 250.f, displaySize.y / 2.f - 50.f};
         constexpr float     offset = 20.f;
 
-        m_buttons.emplaceBack(font, 3u).position = mainButtonPos + sf::Vec2f{0.f, -offset}; // North
-        m_buttons.emplaceBack(font, 1u).position = mainButtonPos + sf::Vec2f{0.f, offset};  // South
-        m_buttons.emplaceBack(font, 2u).position = mainButtonPos + sf::Vec2f{offset, 0.f};  // East
-        m_buttons.emplaceBack(font, 0u).position = mainButtonPos + sf::Vec2f{-offset, 0.f}; // West
+        m_buttons.emplaceBack(font, 3u).position = mainButtonPos + za::Vec2f{0.f, -offset}; // North
+        m_buttons.emplaceBack(font, 1u).position = mainButtonPos + za::Vec2f{0.f, offset};  // South
+        m_buttons.emplaceBack(font, 2u).position = mainButtonPos + za::Vec2f{offset, 0.f};  // East
+        m_buttons.emplaceBack(font, 0u).position = mainButtonPos + za::Vec2f{-offset, 0.f}; // West
 
         // Triggers
-        m_triggers.emplaceBack(font, sf::Joystick::Axis::V); // Right trigger
+        m_triggers.emplaceBack(font, za::Joystick::Axis::V); // Right trigger
         m_triggers.back().position = {displaySize.x / 2.f + 100.f, displaySize.y / 5.f};
-        m_triggers.emplaceBack(font, sf::Joystick::Axis::U); // Left trigger
+        m_triggers.emplaceBack(font, za::Joystick::Axis::U); // Left trigger
         m_triggers.back().position = {displaySize.x / 2.f - 100.f, displaySize.y / 5.f};
 
         // Trigger buttons (above the trigger bars)
-        m_buttons.emplaceBack(font, 7u).position = m_triggers[0].position + sf::Vec2f{0.f, -30.f};
-        m_buttons.emplaceBack(font, 6u).position = m_triggers[1].position + sf::Vec2f{0.f, -30.f};
+        m_buttons.emplaceBack(font, 7u).position = m_triggers[0].position + za::Vec2f{0.f, -30.f};
+        m_buttons.emplaceBack(font, 6u).position = m_triggers[1].position + za::Vec2f{0.f, -30.f};
 
         // Shoulder buttons
         m_buttons.emplaceBack(font, 5u).position = {displaySize.x / 2.f + 100.f, displaySize.y / 5.f + 80.f};
         m_buttons.emplaceBack(font, 4u).position = {displaySize.x / 2.f - 100.f, displaySize.y / 5.f + 80.f};
 
         // D-pad mapped to PovX/PovY
-        m_joysticks.emplaceBack(font, sf::Joystick::Axis::PovX, sf::Joystick::Axis::PovY)
+        m_joysticks.emplaceBack(font, za::Joystick::Axis::PovX, za::Joystick::Axis::PovY)
             .position = {displaySize.x / 2.f - 250.f, displaySize.y / 2.f - 50.f};
 
         // Back / Start / Guide
@@ -316,17 +317,17 @@ public:
         m_buttons.emplaceBack(font, 12u).position = {displaySize.x / 2.f, displaySize.y / 2.f + 30.f};
     }
 
-    void handleEvent(const sf::Event& event)
+    void handleEvent(const za::Event& event)
     {
-        if (const auto* pressed = event.getIf<sf::Event::JoystickButtonPressed>())
+        if (const auto* pressed = event.getIf<za::Event::JoystickButtonPressed>())
             setButtonPressed(pressed->button, true);
-        else if (const auto* released = event.getIf<sf::Event::JoystickButtonReleased>())
+        else if (const auto* released = event.getIf<za::Event::JoystickButtonReleased>())
             setButtonPressed(released->button, false);
-        else if (const auto* moved = event.getIf<sf::Event::JoystickMoved>())
+        else if (const auto* moved = event.getIf<za::Event::JoystickMoved>())
             setAxis(moved->axis, moved->position);
     }
 
-    void draw(sf::RenderTarget& target, sf::RenderStates states) const
+    void draw(za::RenderTarget& target, za::RenderStates states) const
     {
         states.transform *= getTransform();
 
@@ -360,7 +361,7 @@ private:
             }
     }
 
-    void setAxis(sf::Joystick::Axis axis, float value)
+    void setAxis(za::Joystick::Axis axis, float value)
     {
         for (auto& j : m_joysticks)
         {
@@ -385,10 +386,10 @@ private:
             }
     }
 
-    sf::base::Vector<JoystickDisplay> m_joysticks;
-    sf::base::Vector<AxisDisplay>     m_triggers;
-    sf::base::Vector<ButtonDisplay>   m_buttons;
-    sf::Text                          m_label;
+    za::Vector<JoystickDisplay> m_joysticks;
+    za::Vector<AxisDisplay>     m_triggers;
+    za::Vector<ButtonDisplay>   m_buttons;
+    za::Text                    m_label;
 };
 
 
@@ -396,27 +397,27 @@ private:
 // Generic display: a row of axes and two rows of buttons,
 // for joysticks that do not match the gamepad layout
 ////////////////////////////////////////////////////////////
-class GenericDisplay : public sf::Transformable
+class GenericDisplay : public za::Transformable
 {
 public:
-    GenericDisplay(const sf::Font& font, unsigned int id, const sf::base::String& name) :
+    GenericDisplay(const za::Font& font, unsigned int id, const za::String& name) :
         m_label(font,
                 {
-                    .string        = sf::base::toString(id) + ": " + name,
+                    .string        = za::toString(id) + ": " + name,
                     .characterSize = 20u,
                 })
     {
         // A row of axes
-        constexpr float axisSpacing = displaySize.x / static_cast<float>(sf::Joystick::AxisCount + 1u);
-        for (unsigned int i = 0u; i < sf::Joystick::AxisCount; ++i)
+        constexpr float axisSpacing = displaySize.x / static_cast<float>(za::Joystick::AxisCount + 1u);
+        for (unsigned int i = 0u; i < za::Joystick::AxisCount; ++i)
         {
-            m_axisDisplays.emplaceBack(font, static_cast<sf::Joystick::Axis>(i));
+            m_axisDisplays.emplaceBack(font, static_cast<za::Joystick::Axis>(i));
             m_axisDisplays.back().position = {axisSpacing + static_cast<float>(i) * axisSpacing, displaySize.y * 0.25f};
         }
 
         // Two rows of buttons
-        constexpr float buttonSpacing = displaySize.x / (static_cast<float>(sf::Joystick::ButtonCount) / 2.f + 1.f);
-        for (unsigned int i = 0u; i < sf::Joystick::ButtonCount; ++i)
+        constexpr float buttonSpacing = displaySize.x / (static_cast<float>(za::Joystick::ButtonCount) / 2.f + 1.f);
+        for (unsigned int i = 0u; i < za::Joystick::ButtonCount; ++i)
         {
             m_buttonDisplays.emplaceBack(font, i);
             m_buttonDisplays.back().position = {buttonSpacing + static_cast<float>(i) / 2.f * buttonSpacing,
@@ -424,9 +425,9 @@ public:
         }
     }
 
-    void handleEvent(const sf::Event& event)
+    void handleEvent(const za::Event& event)
     {
-        if (const auto* pressed = event.getIf<sf::Event::JoystickButtonPressed>())
+        if (const auto* pressed = event.getIf<za::Event::JoystickButtonPressed>())
         {
             for (auto& b : m_buttonDisplays)
                 if (b.getButton() == pressed->button)
@@ -435,7 +436,7 @@ public:
                     return;
                 }
         }
-        else if (const auto* released = event.getIf<sf::Event::JoystickButtonReleased>())
+        else if (const auto* released = event.getIf<za::Event::JoystickButtonReleased>())
         {
             for (auto& b : m_buttonDisplays)
                 if (b.getButton() == released->button)
@@ -444,7 +445,7 @@ public:
                     return;
                 }
         }
-        else if (const auto* moved = event.getIf<sf::Event::JoystickMoved>())
+        else if (const auto* moved = event.getIf<za::Event::JoystickMoved>())
         {
             for (auto& a : m_axisDisplays)
                 if (a.getAxis() == moved->axis)
@@ -455,7 +456,7 @@ public:
         }
     }
 
-    void draw(sf::RenderTarget& target, sf::RenderStates states) const
+    void draw(za::RenderTarget& target, za::RenderStates states) const
     {
         states.transform *= getTransform();
 
@@ -469,19 +470,19 @@ public:
     }
 
 private:
-    sf::Text                        m_label;
-    sf::base::Vector<AxisDisplay>   m_axisDisplays;
-    sf::base::Vector<ButtonDisplay> m_buttonDisplays;
+    za::Text                  m_label;
+    za::Vector<AxisDisplay>   m_axisDisplays;
+    za::Vector<ButtonDisplay> m_buttonDisplays;
 };
 
 
 ////////////////////////////////////////////////////////////
 // Get the joystick name, or an empty string if not connected
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::base::String getJoystickName(unsigned int id)
+[[nodiscard]] za::String getJoystickName(unsigned int id)
 {
-    if (const auto query = sf::Joystick::query(id))
-        return sf::base::String{query->getName().asBytes()};
+    if (const auto query = za::Joystick::query(id))
+        return za::String{query->getName().asBytes()};
 
     return {};
 }
@@ -496,10 +497,10 @@ private:
 int main()
 {
     // Create the graphics context
-    auto graphicsContext = sf::GraphicsContext::create().value();
+    auto graphicsContext = za::GraphicsContext::create().value();
 
     // Create the window of the application (+200 vertical for header / instructions)
-    constexpr sf::Vec2f windowSize{displaySize.x, displaySize.y + 200.f};
+    constexpr za::Vec2f windowSize{displaySize.x, displaySize.y + 200.f};
 
     auto window = makeDPIScaledRenderWindow(
                       {
@@ -513,68 +514,68 @@ int main()
     auto windowView = window.computeView();
 
     // Open the text font
-    const auto font = sf::Font::openFromFile("resources/tuffy.ttf").value();
+    const auto font = za::Font::openFromFile("resources/tuffy.ttf").value();
 
     // Index indicators along the top: red if disconnected, green if connected
-    constexpr float spacer = displaySize.x / static_cast<float>(sf::Joystick::MaxCount + 1u);
+    constexpr float spacer = displaySize.x / static_cast<float>(za::Joystick::MaxCount + 1u);
 
-    sf::base::Vector<sf::Text> indexIndicators;
-    indexIndicators.reserve(sf::Joystick::MaxCount);
+    za::Vector<za::Text> indexIndicators;
+    indexIndicators.reserve(za::Joystick::MaxCount);
 
-    for (unsigned int i = 0u; i < sf::Joystick::MaxCount; ++i)
+    for (unsigned int i = 0u; i < za::Joystick::MaxCount; ++i)
     {
-        sf::Text indicator(font,
+        za::Text indicator(font,
                            {
                                .position      = {spacer + static_cast<float>(i) * spacer, 60.f},
-                               .string        = sf::base::toString(i),
+                               .string        = za::toString(i),
                                .characterSize = 20u,
                            });
 
-        const sf::Rect2f bounds = indicator.getLocalBounds();
+        const za::Rect2f bounds = indicator.getLocalBounds();
         indicator.origin        = bounds.position + bounds.size / 2.f;
 
-        indexIndicators.pushBack(SFML_BASE_MOVE(indicator));
+        indexIndicators.pushBack(ZA_MOVE(indicator));
     }
 
     unsigned int joystickIndex = 0u;
 
-    const sf::Vec2f selectedSize = indexIndicators[joystickIndex].getGlobalBounds().size * 2.f;
+    const za::Vec2f selectedSize = indexIndicators[joystickIndex].getGlobalBounds().size * 2.f;
 
     const auto updateIndicators = [&]
     {
         for (unsigned int i = 0u; i < indexIndicators.size(); ++i)
-            indexIndicators[i].setFillColor(sf::Joystick::query(i).hasValue() ? sf::Color::Green : sf::Color::Red);
+            indexIndicators[i].setFillColor(za::Joystick::query(i).hasValue() ? za::Color::Green : za::Color::Red);
     };
     updateIndicators();
 
     // Instruction text
-    sf::Text instructions(font,
+    za::Text instructions(font,
                           {
                               .position = {displaySize.x / 2.f, 10.f},
                               .string = "Press 0-7 to select joystick, tab to switch between gamepad/generic displays",
                               .characterSize = 20u,
                           });
     {
-        const sf::Rect2f bounds = instructions.getLocalBounds();
+        const za::Rect2f bounds = instructions.getLocalBounds();
         instructions.origin     = bounds.position + bounds.size / 2.f;
     }
 
     // Text shown when the selected joystick is not connected
-    sf::Text notConnected(font,
+    za::Text notConnected(font,
                           {
                               .position      = {displaySize.x / 2.f, displaySize.y / 2.f + 150.f},
                               .string        = "Joystick not connected",
                               .characterSize = 30u,
                           });
     {
-        const sf::Rect2f bounds = notConnected.getLocalBounds();
+        const za::Rect2f bounds = notConnected.getLocalBounds();
         notConnected.origin     = bounds.position + bounds.size / 2.f;
     }
 
     // The actual displays - toggle between generic and gamepad with Tab
-    bool                               showingGamepad = true;
-    sf::base::Optional<GamepadDisplay> gamepadDisplay;
-    sf::base::Optional<GenericDisplay> genericDisplay;
+    bool                         showingGamepad = true;
+    za::Optional<GamepadDisplay> gamepadDisplay;
+    za::Optional<GenericDisplay> genericDisplay;
 
     constexpr float displayOffset = 150.f;
 
@@ -593,29 +594,29 @@ int main()
     while (true)
     {
         // Handle events
-        while (const sf::base::Optional event = window.pollEvent())
+        while (const za::Optional event = window.pollEvent())
         {
-            if (sf::EventUtils::isClosedOrEscapeKeyPressed(*event))
+            if (za::EventUtils::isClosedOrEscapeKeyPressed(*event))
                 return 0;
 
             if (handleNonScalingResize(*event, windowSize, windowView))
                 continue;
 
-            if (event->is<sf::Event::JoystickConnected>() || event->is<sf::Event::JoystickDisconnected>())
+            if (event->is<za::Event::JoystickConnected>() || event->is<za::Event::JoystickDisconnected>())
             {
                 rebuildDisplays();
                 updateIndicators();
             }
-            else if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
+            else if (const auto* keyPressed = event->getIf<za::Event::KeyPressed>())
             {
-                if (keyPressed->code >= sf::Keyboard::Key::Num0 && keyPressed->code <= sf::Keyboard::Key::Num7)
+                if (keyPressed->code >= za::Keyboard::Key::Num0 && keyPressed->code <= za::Keyboard::Key::Num7)
                 {
                     joystickIndex = static_cast<unsigned int>(keyPressed->code) -
-                                    static_cast<unsigned int>(sf::Keyboard::Key::Num0);
+                                    static_cast<unsigned int>(za::Keyboard::Key::Num0);
                     rebuildDisplays();
                     updateIndicators();
                 }
-                else if (keyPressed->code == sf::Keyboard::Key::Tab)
+                else if (keyPressed->code == za::Keyboard::Key::Tab)
                 {
                     showingGamepad = !showingGamepad;
                 }
@@ -626,11 +627,11 @@ int main()
                 const auto matchesSelected = [&](unsigned int id) { return id == joystickIndex; };
 
                 bool forward = false;
-                if (const auto* pressed = event->getIf<sf::Event::JoystickButtonPressed>())
+                if (const auto* pressed = event->getIf<za::Event::JoystickButtonPressed>())
                     forward = matchesSelected(pressed->joystickId);
-                else if (const auto* released = event->getIf<sf::Event::JoystickButtonReleased>())
+                else if (const auto* released = event->getIf<za::Event::JoystickButtonReleased>())
                     forward = matchesSelected(released->joystickId);
-                else if (const auto* moved = event->getIf<sf::Event::JoystickMoved>())
+                else if (const auto* moved = event->getIf<za::Event::JoystickMoved>())
                     forward = matchesSelected(moved->joystickId);
 
                 if (forward)
@@ -648,11 +649,11 @@ int main()
 
         drawCtx.draw(instructions);
 
-        drawCtx.draw(sf::RectangleShapeData{
+        drawCtx.draw(za::RectangleShapeData{
             .position         = indexIndicators[joystickIndex].position,
             .origin           = selectedSize / 2.f,
-            .fillColor        = sf::Color::Transparent,
-            .outlineColor     = sf::Color::White,
+            .fillColor        = za::Color::Transparent,
+            .outlineColor     = za::Color::White,
             .outlineThickness = 3.f,
             .size             = selectedSize,
         });
@@ -660,7 +661,7 @@ int main()
         for (const auto& indicator : indexIndicators)
             drawCtx.draw(indicator);
 
-        if (!sf::Joystick::query(joystickIndex).hasValue())
+        if (!za::Joystick::query(joystickIndex).hasValue())
             drawCtx.draw(notConnected);
         else if (showingGamepad)
             drawCtx.draw(*gamepadDisplay);

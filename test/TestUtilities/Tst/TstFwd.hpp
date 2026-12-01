@@ -1,14 +1,14 @@
 #pragma once
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
-namespace sf::base
+namespace za
 {
 class FmtSink;
 class String;
 class StringView;
-} // namespace sf::base
+} // namespace za
 
 
 namespace tst

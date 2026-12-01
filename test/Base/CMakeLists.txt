@@ -1,2 +1,2 @@
 file(GLOB BASE_SRC CONFIGURE_DEPENDS "*.cpp" "*.hpp" "*.inl")
-sfml_add_test(test-sfml-base "${BASE_SRC}" "")
+zancle_add_test(test-zancle-base SOURCES ${BASE_SRC})

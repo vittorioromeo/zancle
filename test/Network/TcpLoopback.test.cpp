@@ -1,65 +1,63 @@
 #include "StringifyIpAddressUtil.hpp"
 #include "StringifyOptionalUtil.hpp"
-#include "StringifySfBaseStringUtil.hpp"
+#include "StringifyZbStringUtil.hpp"
 #include "Tst/Tst.hpp"
 
-#include "SFML/Network/IpAddress.hpp"
-#include "SFML/Network/Socket.hpp"
-#include "SFML/Network/SocketSelector.hpp"
-#include "SFML/Network/TcpListener.hpp"
-#include "SFML/Network/TcpSocket.hpp"
+#include "Zancle/Network/IpAddress.hpp"
+#include "Zancle/Network/Socket.hpp"
+#include "Zancle/Network/SocketSelector.hpp"
+#include "Zancle/Network/TcpListener.hpp"
+#include "Zancle/Network/TcpSocket.hpp"
 
-#include "SFML/System/Clock.hpp"
-#include "SFML/System/Time.hpp"
-#include "SFML/System/Utf8String.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
+#include "Zancle/String/Utf8String.hpp"
 
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 namespace
 {
 ////////////////////////////////////////////////////////////
-constexpr sf::base::StringView commonName = "SFML TLS Example"; // Part of certificate
+constexpr za::StringView commonName = "Zancle TLS Example"; // Part of certificate
 
 
 ////////////////////////////////////////////////////////////
 // Generated with: openssl ecparam -out key.pem -name secp384r1 -genkey
-constexpr sf::base::StringView privateKey = R"(-----BEGIN EC PARAMETERS-----
+constexpr za::StringView privateKey = R"(-----BEGIN EC PARAMETERS-----
 BgUrgQQAIg==
 -----END EC PARAMETERS-----
 -----BEGIN EC PRIVATE KEY-----
-MIGkAgEBBDD4ybj384qP07KjAqKoU4XwVyRH/Sy2kMYrtCr0SU/R0sCSxSPNwAXW
-8Z5Z5CV/uDugBwYFK4EEACKhZANiAATpYJyfUQMS5YUOS8yaf2svRqebVAyqZcNh
-lUKEP2OPwacLVul1OlW9QYJh4VFvtGvKyNEd1YCpBFUyASfeev8ZNBaLpMb20e3S
-ztTSrGCF1rJynnEoGJrIh3trvRAKD0E=
+MIGkAgEBBDBk0sxXYgP7M/WWZt2k3AQOVSkQ2GKi6EMRsUSQlq1EUF7P2IT2Fc41
+FBNPwOIHiOmgBwYFK4EEACKhZANiAATEdENJ5ESMznhouovGEkkJewpuP+tl0TY7
+sygE7cUa9t8/ZYiJcu0wcokzwTKPbh1daMGq9W9rRmDhcNaI5uX4kSa8PHN36MRA
+G6dkijFhCxjblBRE0kewNxgie6tUecg=
 -----END EC PRIVATE KEY-----)";
 
 
 ////////////////////////////////////////////////////////////
-// Generated with: openssl req -new -key key.pem -x509 -nodes -days 36500 -sha384 -out cert.pem
-// Country Name (2 letter code) [AU]:.
-// State or Province Name (full name) [Some-State]:.
-// Locality Name (eg, city) []:.
-// Organization Name (eg, company) [Internet Widgits Pty Ltd]:.
-// Organizational Unit Name (eg, section) []:.
-// Common Name (e.g. server FQDN or YOUR name) []:SFML TLS Example
-// Email Address []:.
-constexpr sf::base::StringView certificate = R"(-----BEGIN CERTIFICATE-----
-MIIByTCCAVCgAwIBAgIUKT3iSj7kJlvzxEGvfK1/yAYzRPcwCgYIKoZIzj0EAwMw
-GzEZMBcGA1UEAwwQU0ZNTCBUTFMgRXhhbXBsZTAgFw0yNTA4MjMxMjI4MDJaGA8y
-MTI1MDczMDEyMjgwMlowGzEZMBcGA1UEAwwQU0ZNTCBUTFMgRXhhbXBsZTB2MBAG
-ByqGSM49AgEGBSuBBAAiA2IABOlgnJ9RAxLlhQ5LzJp/ay9Gp5tUDKplw2GVQoQ/
-Y4/BpwtW6XU6Vb1BgmHhUW+0a8rI0R3VgKkEVTIBJ956/xk0FoukxvbR7dLO1NKs
-YIXWsnKecSgYmsiHe2u9EAoPQaNTMFEwHQYDVR0OBBYEFImks65Kr96a8vcyjMgT
-WJHWyPpQMB8GA1UdIwQYMBaAFImks65Kr96a8vcyjMgTWJHWyPpQMA8GA1UdEwEB
-/wQFMAMBAf8wCgYIKoZIzj0EAwMDZwAwZAIwEwYg6elb6OPPkWaYdMAk4u05pngs
-jN4bnBb1ChFgSeEnQmfOA1yOeAd0zUMiK5pGAjAdauGlH5+eE6939umuH6p3VMNc
-RZlDlROT9eBnJ76WeMDiPMz+7E/oUdvGCAhuZb0=
+// Generated with:
+//   openssl req -new -key key.pem -x509 -nodes -days 36500 -sha384 \
+//               -subj '/CN=Zancle TLS Example' -out cert.pem
+constexpr za::StringView certificate = R"(-----BEGIN CERTIFICATE-----
+MIIBzTCCAVSgAwIBAgIUB+ctqlbZ2JNceThZn8qGl/s7riowCgYIKoZIzj0EAwMw
+HTEbMBkGA1UEAwwSWmFuY2xlIFRMUyBFeGFtcGxlMCAXDTI2MDYwNjE2MjkwOVoY
+DzIxMjYwNTEzMTYyOTA5WjAdMRswGQYDVQQDDBJaYW5jbGUgVExTIEV4YW1wbGUw
+djAQBgcqhkjOPQIBBgUrgQQAIgNiAATEdENJ5ESMznhouovGEkkJewpuP+tl0TY7
+sygE7cUa9t8/ZYiJcu0wcokzwTKPbh1daMGq9W9rRmDhcNaI5uX4kSa8PHN36MRA
+G6dkijFhCxjblBRE0kewNxgie6tUecijUzBRMB0GA1UdDgQWBBSsz0pqwlk7Yt8a
++Q1XD2tgjh6zUTAfBgNVHSMEGDAWgBSsz0pqwlk7Yt8a+Q1XD2tgjh6zUTAPBgNV
+HRMBAf8EBTADAQH/MAoGCCqGSM49BAMDA2cAMGQCMBwvi2koqbLo604lrPEaxeDN
+40i0E09FrLwHkj9Ve1yFol7Pdsf15WtrA+Gh1XE9uAIwAQKpxAv8C6u1A0zAJinX
+J+GKVnopO18y+yqKdqFZadjJxKdwKGUUJarjgBJNrn/j
 -----END CERTIFICATE-----)";
 
 
@@ -76,24 +74,24 @@ RZlDlROT9eBnJ76WeMDiPMz+7E/oUdvGCAhuZb0=
 } // namespace
 
 
-#ifdef SFML_RUN_LOOPBACK_TESTS
+#ifdef ZA_RUN_LOOPBACK_TESTS
 
-TEST_CASE("[Network] sf::Tcp Loopback")
+TEST_CASE("[Network] za::Tcp Loopback")
 {
     using Byte = unsigned char;
 
-    constexpr sf::base::SizeT nTestDataBytes = 1024 * 1024;
-    sf::base::Vector<Byte>    testData(nTestDataBytes);
+    constexpr za::SizeT nTestDataBytes = 1024 * 1024;
+    za::Vector<Byte>    testData(nTestDataBytes);
 
-    for (sf::base::SizeT i = 0u; i < nTestDataBytes; ++i)
+    for (za::SizeT i = 0u; i < nTestDataBytes; ++i)
         testData[i] = static_cast<Byte>(i % 256u);
 
     const auto* sendEnd = testData.data() + testData.size();
 
-    sf::base::Vector<Byte> buffer(testData.size());
-    const auto*            recvEnd = buffer.data() + buffer.size();
+    za::Vector<Byte> buffer(testData.size());
+    const auto*      recvEnd = buffer.data() + buffer.size();
 
-    auto tcpListenerOpt = sf::TcpListener::create(sf::Socket::AnyPort, /* isBlocking */ false);
+    auto tcpListenerOpt = za::TcpListener::create(za::Socket::AnyPort, /* isBlocking */ false);
     REQUIRE(tcpListenerOpt.hasValue());
 
     auto& tcpListener = *tcpListenerOpt;
@@ -103,31 +101,31 @@ TEST_CASE("[Network] sf::Tcp Loopback")
 
     SECTION("Non-TLS")
     {
-        auto clientSocketOpt = sf::TcpSocket::create(/* isBlocking */ false);
+        auto clientSocketOpt = za::TcpSocket::create(/* isBlocking */ false);
         REQUIRE(clientSocketOpt.hasValue());
 
         auto& clientSocket = *clientSocketOpt;
 
-        CHECK(clientSocket.connect(sf::IpAddress(127, 0, 0, 1), localPort, sf::milliseconds(750)) ==
-              sf::TcpSocket::Status::NotReady);
+        CHECK(clientSocket.connect(za::IpAddress(127, 0, 0, 1), localPort, za::milliseconds(750)) ==
+              za::TcpSocket::Status::NotReady);
 
-        auto start = sf::Clock::now();
+        auto start = za::Clock::now();
 
-        sf::base::Optional<sf::TcpSocket> serverSocketOpt;
+        za::Optional<za::TcpSocket> serverSocketOpt;
         while (true)
         {
             auto result = tcpListener.accept();
 
-            REQUIRE(((result.status == sf::TcpListener::Status::NotReady) ||
-                     (result.status == sf::TcpListener::Status::Done)));
+            REQUIRE(((result.status == za::TcpListener::Status::NotReady) ||
+                     (result.status == za::TcpListener::Status::Done)));
 
-            if (result.status == sf::TcpListener::Status::Done)
+            if (result.status == za::TcpListener::Status::Done)
             {
-                serverSocketOpt = SFML_BASE_MOVE(result.socket);
+                serverSocketOpt = ZA_MOVE(result.socket);
                 break;
             }
 
-            REQUIRE((sf::Clock::now() - start < sf::milliseconds(750)));
+            REQUIRE((za::Clock::now() - start < za::milliseconds(750)));
         }
 
         REQUIRE(serverSocketOpt.hasValue());
@@ -147,16 +145,16 @@ TEST_CASE("[Network] sf::Tcp Loopback")
         const auto* sendPtr = testData.data();
         auto*       recvPtr = buffer.data();
 
-        start = sf::Clock::now();
+        start = za::Clock::now();
 
         while (true)
         {
             if (sendPtr != sendEnd)
             {
-                sf::base::SizeT sent{};
-                const auto status = serverSocket.send(sendPtr, static_cast<sf::base::SizeT>(sendEnd - sendPtr), sent);
-                REQUIRE_FALSE(status == sf::TcpSocket::Status::Error);
-                REQUIRE_FALSE(status == sf::TcpSocket::Status::Disconnected);
+                za::SizeT  sent{};
+                const auto status = serverSocket.send(sendPtr, static_cast<za::SizeT>(sendEnd - sendPtr), sent);
+                REQUIRE_FALSE(status == za::TcpSocket::Status::Error);
+                REQUIRE_FALSE(status == za::TcpSocket::Status::Disconnected);
                 sendPtr += sent;
             }
             else if (serverSocket.getRemoteAddress())
@@ -165,21 +163,21 @@ TEST_CASE("[Network] sf::Tcp Loopback")
             }
 
             {
-                sf::base::SizeT received{};
-                const auto status = clientSocket.receive(recvPtr, static_cast<sf::base::SizeT>(recvEnd - recvPtr), received);
-                REQUIRE_FALSE(status == sf::TcpSocket::Status::Error);
+                za::SizeT  received{};
+                const auto status = clientSocket.receive(recvPtr, static_cast<za::SizeT>(recvEnd - recvPtr), received);
+                REQUIRE_FALSE(status == za::TcpSocket::Status::Error);
                 if (received > 0)
-                    REQUIRE_FALSE(status == sf::TcpSocket::Status::Disconnected);
+                    REQUIRE_FALSE(status == za::TcpSocket::Status::Disconnected);
                 recvPtr += received;
 
-                if (status == sf::TcpSocket::Status::Disconnected)
+                if (status == za::TcpSocket::Status::Disconnected)
                 {
                     clientSocket.disconnect();
                     break;
                 }
             }
 
-            REQUIRE((sf::Clock::now() - start < sf::milliseconds(750)));
+            REQUIRE((za::Clock::now() - start < za::milliseconds(750)));
         }
 
         CHECK(rangesAreEqual(buffer.begin(), buffer.end(), testData.begin()));
@@ -187,30 +185,30 @@ TEST_CASE("[Network] sf::Tcp Loopback")
 
     SECTION("TLS")
     {
-        auto clientSocketOpt = sf::TcpSocket::create(/* isBlocking */ false);
+        auto clientSocketOpt = za::TcpSocket::create(/* isBlocking */ false);
         REQUIRE(clientSocketOpt.hasValue());
         auto& clientSocket = *clientSocketOpt;
 
-        REQUIRE(clientSocket.connect(sf::IpAddress(127, 0, 0, 1), localPort, sf::milliseconds(750)) ==
-                sf::TcpSocket::Status::NotReady);
+        REQUIRE(clientSocket.connect(za::IpAddress(127, 0, 0, 1), localPort, za::milliseconds(750)) ==
+                za::TcpSocket::Status::NotReady);
 
-        auto start = sf::Clock::now();
+        auto start = za::Clock::now();
 
-        sf::base::Optional<sf::TcpSocket> serverSocketOpt;
+        za::Optional<za::TcpSocket> serverSocketOpt;
         while (true)
         {
             auto result = tcpListener.accept();
 
-            REQUIRE(((result.status == sf::TcpListener::Status::NotReady) ||
-                     (result.status == sf::TcpListener::Status::Done)));
+            REQUIRE(((result.status == za::TcpListener::Status::NotReady) ||
+                     (result.status == za::TcpListener::Status::Done)));
 
-            if (result.status == sf::TcpListener::Status::Done)
+            if (result.status == za::TcpListener::Status::Done)
             {
-                serverSocketOpt = SFML_BASE_MOVE(result.socket);
+                serverSocketOpt = ZA_MOVE(result.socket);
                 break;
             }
 
-            REQUIRE((sf::Clock::now() - start < sf::milliseconds(750)));
+            REQUIRE((za::Clock::now() - start < za::milliseconds(750)));
         }
 
         REQUIRE(serverSocketOpt.hasValue());
@@ -227,41 +225,41 @@ TEST_CASE("[Network] sf::Tcp Loopback")
         const auto* sendPtr = testData.data();
         auto*       recvPtr = buffer.data();
 
-        start = sf::Clock::now();
+        start = za::Clock::now();
 
         while (true)
         {
             const auto serverStatus = serverSocket.setupTlsServer(certificate, privateKey);
 
-            REQUIRE_FALSE(serverStatus == sf::TcpSocket::TlsStatus::Error);
-            REQUIRE_FALSE(serverStatus == sf::TcpSocket::TlsStatus::NotConnected);
+            REQUIRE_FALSE(serverStatus == za::TcpSocket::TlsStatus::Error);
+            REQUIRE_FALSE(serverStatus == za::TcpSocket::TlsStatus::NotConnected);
 
-            const auto clientStatus = clientSocket.setupTlsClient(commonName.to<sf::base::String>(), certificate);
+            const auto clientStatus = clientSocket.setupTlsClient(commonName.to<za::String>(), certificate);
 
-            REQUIRE_FALSE(clientStatus == sf::TcpSocket::TlsStatus::Error);
-            REQUIRE_FALSE(clientStatus == sf::TcpSocket::TlsStatus::NotConnected);
+            REQUIRE_FALSE(clientStatus == za::TcpSocket::TlsStatus::Error);
+            REQUIRE_FALSE(clientStatus == za::TcpSocket::TlsStatus::NotConnected);
 
-            if ((serverStatus == sf::TcpSocket::TlsStatus::HandshakeComplete) &&
-                (clientStatus == sf::TcpSocket::TlsStatus::HandshakeComplete))
+            if ((serverStatus == za::TcpSocket::TlsStatus::HandshakeComplete) &&
+                (clientStatus == za::TcpSocket::TlsStatus::HandshakeComplete))
                 break;
 
-            REQUIRE((sf::Clock::now() - start < sf::milliseconds(750)));
+            REQUIRE((za::Clock::now() - start < za::milliseconds(750)));
         }
 
         CHECK(serverSocket.getCurrentCiphersuiteName().hasValue());
         CHECK(clientSocket.getCurrentCiphersuiteName().hasValue());
         CHECK(serverSocket.getCurrentCiphersuiteName() == clientSocket.getCurrentCiphersuiteName());
 
-        start = sf::Clock::now();
+        start = za::Clock::now();
 
         while (true)
         {
             if (sendPtr != sendEnd)
             {
-                sf::base::SizeT sent{};
-                const auto status = serverSocket.send(sendPtr, static_cast<sf::base::SizeT>(sendEnd - sendPtr), sent);
-                REQUIRE_FALSE(status == sf::TcpSocket::Status::Error);
-                REQUIRE_FALSE(status == sf::TcpSocket::Status::Disconnected);
+                za::SizeT  sent{};
+                const auto status = serverSocket.send(sendPtr, static_cast<za::SizeT>(sendEnd - sendPtr), sent);
+                REQUIRE_FALSE(status == za::TcpSocket::Status::Error);
+                REQUIRE_FALSE(status == za::TcpSocket::Status::Disconnected);
                 sendPtr += sent;
             }
             else if (serverSocket.getRemoteAddress())
@@ -270,21 +268,21 @@ TEST_CASE("[Network] sf::Tcp Loopback")
             }
 
             {
-                sf::base::SizeT received{};
-                const auto status = clientSocket.receive(recvPtr, static_cast<sf::base::SizeT>(recvEnd - recvPtr), received);
-                REQUIRE_FALSE(status == sf::TcpSocket::Status::Error);
+                za::SizeT  received{};
+                const auto status = clientSocket.receive(recvPtr, static_cast<za::SizeT>(recvEnd - recvPtr), received);
+                REQUIRE_FALSE(status == za::TcpSocket::Status::Error);
                 if (received > 0)
-                    REQUIRE_FALSE(status == sf::TcpSocket::Status::Disconnected);
+                    REQUIRE_FALSE(status == za::TcpSocket::Status::Disconnected);
                 recvPtr += received;
 
-                if (status == sf::TcpSocket::Status::Disconnected)
+                if (status == za::TcpSocket::Status::Disconnected)
                 {
                     clientSocket.disconnect();
                     break;
                 }
             }
 
-            REQUIRE((sf::Clock::now() - start < sf::milliseconds(750)));
+            REQUIRE((za::Clock::now() - start < za::milliseconds(750)));
         }
 
         CHECK(rangesAreEqual(buffer.begin(), buffer.end(), testData.begin()));

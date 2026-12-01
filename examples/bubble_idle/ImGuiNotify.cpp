@@ -1,16 +1,17 @@
 #include "IconsFontAwesome6.h"
 #include "ImGuiNotify.hpp"
 
-#include "SFML/ImGui/ImConfigSFML.hpp"
-#include "SFML/ImGui/IncludeImGui.hpp"
-#include "SFML/ImGui/IncludeImGuiInternal.hpp"
+#include "Zancle/ImGui/ImConfigZancle.hpp"
+#include "Zancle/ImGui/IncludeImGui.hpp"
+#include "Zancle/ImGui/IncludeImGuiInternal.hpp"
 
-#include "SFML/System/Clock.hpp"
+#include "Zancle/Chrono/Clock.hpp"
 
-#include "SFML/Base/Builtin/Memset.hpp"
-#include "SFML/Base/Builtin/Strlen.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/Memset.hpp"
+#include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Strlen.hpp"
 
 #include <cstdarg>
 #include <cstdio>
@@ -20,7 +21,7 @@ const ImGuiWindowFlags NOTIFY_DEFAULT_TOAST_FLAGS = ImGuiWindowFlags_AlwaysAutoR
                                                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus |
                                                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings;
 
-#define NOTIFY_NULL_OR_EMPTY(str) (!str || !SFML_BASE_STRLEN(str))
+#define NOTIFY_NULL_OR_EMPTY(str) (!str || !ZA_STRLEN(str))
 #define NOTIFY_FORMAT(fn, format, ...) \
     if (format)                        \
     {                                  \
@@ -98,7 +99,7 @@ const char* ImGuiToast::getTitle()
 ////////////////////////////////////////////////////////////
 const char* ImGuiToast::getDefaultTitle()
 {
-    if (!SFML_BASE_STRLEN(this->title))
+    if (!ZA_STRLEN(this->title))
     {
         switch (this->type)
         {
@@ -178,16 +179,16 @@ char* ImGuiToast::getContent()
 
 
 ////////////////////////////////////////////////////////////
-sf::Time ImGuiToast::getElapsedTime()
+za::Time ImGuiToast::getElapsedTime()
 {
-    return sf::Clock::now() - this->creationTime;
+    return za::Clock::now() - this->creationTime;
 }
 
 
 ////////////////////////////////////////////////////////////
 ImGuiToastPhase ImGuiToast::getPhase()
 {
-    const sf::base::I32 elapsed = getElapsedTime().asMilliseconds();
+    const za::I64 elapsed = getElapsedTime().asMilliseconds();
 
     if (elapsed > NOTIFY_FADE_IN_OUT_TIME + this->dismissTime + NOTIFY_FADE_IN_OUT_TIME)
         return ImGuiToastPhase::Expired;
@@ -206,7 +207,7 @@ ImGuiToastPhase ImGuiToast::getPhase()
 float ImGuiToast::getFadePercent()
 {
     const ImGuiToastPhase phase   = getPhase();
-    const sf::base::I32   elapsed = getElapsedTime().asMilliseconds();
+    const za::I64         elapsed = getElapsedTime().asMilliseconds();
 
     if (phase == ImGuiToastPhase::FadeIn)
         return (static_cast<float>(elapsed) / static_cast<float>(NOTIFY_FADE_IN_OUT_TIME)) * NOTIFY_OPACITY;
@@ -243,10 +244,10 @@ ImGuiToast::ImGuiToast(const ImGuiToastType toastType, const int toastDismissTim
     this->type        = toastType;
     this->dismissTime = toastDismissTime;
 
-    this->creationTime = sf::Clock::now();
+    this->creationTime = za::Clock::now();
 
-    SFML_BASE_MEMSET(this->title, 0, sizeof(this->title));
-    SFML_BASE_MEMSET(this->content, 0, sizeof(this->content));
+    ZA_MEMSET(this->title, 0, sizeof(this->title));
+    ZA_MEMSET(this->content, 0, sizeof(this->content));
 }
 
 
@@ -270,7 +271,7 @@ namespace ImGui
 namespace
 {
 ////////////////////////////////////////////////////////////
-sf::base::Vector<ImGuiToast> notifications;
+za::Vector<ImGuiToast> notifications;
 
 } // namespace
 
@@ -285,7 +286,7 @@ void InsertNotification(const ImGuiToast& toast)
 ////////////////////////////////////////////////////////////
 void RemoveNotification(const int index)
 {
-    notifications.eraseAt(static_cast<sf::base::SizeT>(index));
+    notifications.eraseAt(static_cast<za::SizeT>(index));
 }
 
 
@@ -299,7 +300,7 @@ void RenderNotifications(const float                paddingY,
 
     float height = 0.f;
 
-    for (sf::base::SizeT i = 0; i < notifications.size(); ++i)
+    for (za::SizeT i = 0; i < notifications.size(); ++i)
     {
         ImGuiToast* currentToast = &notifications[i];
 
@@ -329,11 +330,11 @@ void RenderNotifications(const float                paddingY,
         // Generate new unique name for this toast
         char windowName[50];
 #ifdef _WIN32
-        sprintf_s(windowName, "##TOAST%d", (int)i);
+        sprintf_s(windowName, "##TOAST%d", static_cast<int>(i));
 #elif defined(__linux__) || defined(__EMSCRIPTEN__)
         std::sprintf(windowName, "##TOAST%d", static_cast<int>(i));
 #elif defined(__APPLE__)
-        std::snprintf(windowName, 50, "##TOAST%d", (int)i);
+        std::snprintf(windowName, 50, "##TOAST%d", static_cast<int>(i));
 #else
         throw "Unsupported platform";
 #endif

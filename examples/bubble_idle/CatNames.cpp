@@ -1,25 +1,28 @@
 #include "CatNames.hpp"
 #include "CatType.hpp"
 
-#include "SFML/Base/Algorithm/Shuffle.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Algorithm/Shuffle.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::base::Vector<sf::base::StringView> getShuffledCatNames(const CatType catType, RNGFast& rng)
+[[nodiscard]] za::Vector<za::StringView> getShuffledCatNames(const CatType catType, za::FastNonCryptoRng& rng)
 {
     const auto span = catNamesPerType[asIdx(catType)];
 
-    sf::base::Vector<sf::base::StringView> names;
+    za::Vector<za::StringView> names;
     names.reserve(span.size());
 
     for (const char* str : span)
         names.emplaceBack(str);
 
-    sf::base::shuffle(names.begin(), names.end(), [&](const sf::base::SizeT min, const sf::base::SizeT max) {
-        return rng.getI<sf::base::SizeT>(min, max);
+    za::shuffle(names.begin(), names.end(), [&](const za::SizeT min, const za::SizeT max) {
+        return rng.getI<za::SizeT>(min, max);
     });
 
     return names;

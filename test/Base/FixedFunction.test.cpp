@@ -1,8 +1,12 @@
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/FixedFunction.hpp"
+#include "Zancle/Vocabulary/FixedFunction.hpp"
 
-#include "SFML/Base/Macros.hpp"
+#include "Zancle/Vocabulary/UniquePtr.hpp"
+
+#include "Zancle/Base/Macros.hpp"
+
+#include "Zancle/Trait/IsConvertible.hpp"
 
 
 namespace
@@ -77,8 +81,8 @@ struct LifecycleTracker
 
 
 ////////////////////////////////////////////////////////////
-using FF  = sf::base::FixedFunction<int(), 64>;
-using FFv = sf::base::FixedFunction<void(), 64>;
+using FF  = za::FixedFunction<int(), 64>;
+using FFv = za::FixedFunction<void(), 64>;
 
 
 ////////////////////////////////////////////////////////////
@@ -109,6 +113,17 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
         CHECK(!ff);
     }
 
+    SECTION("Null function pointer construction")
+    {
+        int (*const nullFn)() = nullptr;
+
+        FF ff(nullFn);
+        CHECK(!ff);
+
+        FF copy(ff); // NOLINT(performance-unnecessary-copy-initialization)
+        CHECK(!copy);
+    }
+
     SECTION("Function pointer construction and invocation")
     {
         FF ff(freeFunction);
@@ -118,9 +133,31 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
 
     SECTION("Function pointer with argument")
     {
-        sf::base::FixedFunction<int(int), 64> ff(freeFunctionWithArg);
+        za::FixedFunction<int(int), 64> ff(freeFunctionWithArg);
         CHECK(!!ff);
         CHECK(ff(5) == 10);
+    }
+
+    SECTION("Function with a compatible (non-identical) signature")
+    {
+        // Stored as a function pointer, as a function type cannot be stored
+        za::FixedFunction<long(short), 64> fromLvalue(freeFunctionWithArg);
+        CHECK(!!fromLvalue);
+        CHECK(fromLvalue(5) == 10L);
+
+        za::FixedFunction<long(short), 64> fromPtr(&freeFunctionWithArg);
+        CHECK(fromPtr(6) == 12L);
+
+        za::FixedFunction<void(), 64> discardingResult(freeFunction);
+        discardingResult();
+    }
+
+    SECTION("Null function pointer with a compatible signature results in an empty function")
+    {
+        int (*const nullFn)(int) = nullptr;
+
+        za::FixedFunction<long(short), 64> ff(nullFn);
+        CHECK(!ff);
     }
 
     SECTION("Stateless lambda")
@@ -138,6 +175,44 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
         CHECK(ff() == 21);
     }
 
+    SECTION("Construction from a const lvalue callable copies it")
+    {
+        Counters c;
+
+        {
+            const LifecycleTracker tracker(c, 5);
+            FF                     ff(tracker);
+
+            CHECK(c.copies == 1);
+            CHECK(c.moves == 0);
+            CHECK(ff() == 5);
+        }
+
+        CHECK(c.alive() == 0);
+
+        // The stored copy is not const, so a mutable lambda remains callable
+        const auto counter = [n = 0]() mutable { return ++n; };
+        FF         ff(counter);
+
+        CHECK(ff() == 1);
+        CHECK(ff() == 2);
+    }
+
+    SECTION("Move-only callable")
+    {
+        FF ff([p = za::makeUnique<int>(21)] { return *p * 2; });
+        CHECK(ff() == 42);
+
+        FF moved(ZA_MOVE(ff));
+        CHECK(!ff);
+        CHECK(moved() == 42);
+
+        FF assigned;
+        assigned = ZA_MOVE(moved);
+        CHECK(!moved);
+        CHECK(assigned() == 42);
+    }
+
     SECTION("Stateful callable - construction and destruction")
     {
         Counters c;
@@ -148,7 +223,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             CHECK(c.alive() == 1);
 
             {
-                FF ff(SFML_BASE_MOVE(tracker));
+                FF ff(ZA_MOVE(tracker));
                 // 1 construction + 1 move into FixedFunction storage
                 CHECK(c.constructions == 1);
                 CHECK(c.moves == 1);
@@ -171,7 +246,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
         {
             LifecycleTracker tracker(c, 20);
 
-            FF ff1(SFML_BASE_MOVE(tracker));
+            FF ff1(ZA_MOVE(tracker));
             CHECK(ff1() == 20);
 
             {
@@ -196,8 +271,8 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             LifecycleTracker tracker1(c, 30);
             LifecycleTracker tracker2(c, 40);
 
-            FF ff1(SFML_BASE_MOVE(tracker1));
-            FF ff2(SFML_BASE_MOVE(tracker2));
+            FF ff1(ZA_MOVE(tracker1));
+            FF ff2(ZA_MOVE(tracker2));
 
             CHECK(ff1() == 30);
             CHECK(ff2() == 40);
@@ -275,11 +350,11 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
         {
             LifecycleTracker tracker(c, 80);
 
-            FF ff1(SFML_BASE_MOVE(tracker));
+            FF ff1(ZA_MOVE(tracker));
             CHECK(ff1() == 80);
 
             const int prevMoves = c.moves;
-            FF        ff2(SFML_BASE_MOVE(ff1));
+            FF        ff2(ZA_MOVE(ff1));
             CHECK(c.moves == prevMoves + 1);
 
             CHECK(ff2() == 80);
@@ -298,13 +373,13 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             LifecycleTracker tracker1(c, 90);
             LifecycleTracker tracker2(c, 100);
 
-            FF ff1(SFML_BASE_MOVE(tracker1));
-            FF ff2(SFML_BASE_MOVE(tracker2));
+            FF ff1(ZA_MOVE(tracker1));
+            FF ff2(ZA_MOVE(tracker2));
 
             CHECK(ff1() == 90);
             CHECK(ff2() == 100);
 
-            ff2 = SFML_BASE_MOVE(ff1);
+            ff2 = ZA_MOVE(ff1);
             CHECK(ff2() == 90);
             CHECK(!ff1);
         }
@@ -324,7 +399,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             CHECK(!ff1);
             CHECK(ff2() == 110);
 
-            ff2 = SFML_BASE_MOVE(ff1);
+            ff2 = ZA_MOVE(ff1);
             CHECK(!ff2);
         }
 
@@ -343,7 +418,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             CHECK(ff1() == 120);
             CHECK(!ff2);
 
-            ff2 = SFML_BASE_MOVE(ff1);
+            ff2 = ZA_MOVE(ff1);
             CHECK(ff2() == 120);
             CHECK(!ff1);
         }
@@ -362,7 +437,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wself-move"
-            ff = SFML_BASE_MOVE(ff);
+            ff = ZA_MOVE(ff);
 #pragma GCC diagnostic pop
 
             CHECK(ff() == 130);
@@ -418,9 +493,17 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
         CHECK(x == 42);
     }
 
+    SECTION("Void return type discards the callable's result")
+    {
+        int x = 0;
+        FFv ff([&x] { return x = 42; });
+        ff();
+        CHECK(x == 42);
+    }
+
     SECTION("Multiple arguments")
     {
-        sf::base::FixedFunction<int(int, int, int), 64> ff([](int a, int b, int c) { return a + b + c; });
+        za::FixedFunction<int(int, int, int), 64> ff([](int a, int b, int c) { return a + b + c; });
         CHECK(ff(1, 2, 3) == 6);
     }
 
@@ -475,11 +558,55 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
 
             const int prevMoves = c.moves;
 
-            FF ff2(SFML_BASE_MOVE(ff1));
+            FF ff2(ZA_MOVE(ff1));
             CHECK(c.moves == prevMoves + 1);
 
             CHECK(ff2() == 220);
             CHECK(!ff1);
+        }
+
+        CHECK(c.alive() == 0);
+    }
+
+    SECTION("Trivially copyable callable - copy and move")
+    {
+        int x = 5;
+        FF  ff1([x, y = 7] { return x * y; });
+
+        FF ff2(ff1); // NOLINT(performance-unnecessary-copy-initialization)
+        CHECK(ff1() == 35);
+        CHECK(ff2() == 35);
+
+        FF ff3(ZA_MOVE(ff1));
+        CHECK(!ff1);
+        CHECK(ff3() == 35);
+
+        FF ff4;
+        ff4 = ff3;
+        CHECK(ff4() == 35);
+
+        ff4 = ZA_MOVE(ff2);
+        CHECK(!ff2);
+        CHECK(ff4() == 35);
+    }
+
+    SECTION("Reassigning between trivially copyable and non-trivial callables")
+    {
+        Counters c;
+
+        {
+            FF ff([] { return 1; });
+            CHECK(ff() == 1);
+
+            ff = FF(LifecycleTracker(c, 2));
+            CHECK(ff() == 2);
+
+            ff = FF([] { return 3; }); // Destroys the tracker
+            CHECK(ff() == 3);
+            CHECK(c.alive() == 0);
+
+            ff = FF(LifecycleTracker(c, 4));
+            CHECK(ff() == 4);
         }
 
         CHECK(c.alive() == 0);
@@ -493,7 +620,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
         FF ff2(ff1); // NOLINT(performance-unnecessary-copy-initialization)
         CHECK(ff2() == 42);
 
-        FF ff3(SFML_BASE_MOVE(ff1));
+        FF ff3(ZA_MOVE(ff1));
         CHECK(ff3() == 42);
     }
 
@@ -503,9 +630,9 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
 
         {
             FF ff1(LifecycleTracker(c, 230));
-            FF ff2(SFML_BASE_MOVE(ff1));
-            FF ff3(SFML_BASE_MOVE(ff2));
-            FF ff4(SFML_BASE_MOVE(ff3));
+            FF ff2(ZA_MOVE(ff1));
+            FF ff3(ZA_MOVE(ff2));
+            FF ff4(ZA_MOVE(ff3));
 
             CHECK(!ff1);
             CHECK(!ff2);
@@ -527,9 +654,9 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             FF ff3;
             FF ff4;
 
-            ff2 = SFML_BASE_MOVE(ff1);
-            ff3 = SFML_BASE_MOVE(ff2);
-            ff4 = SFML_BASE_MOVE(ff3);
+            ff2 = ZA_MOVE(ff1);
+            ff3 = ZA_MOVE(ff2);
+            ff4 = ZA_MOVE(ff3);
 
             CHECK(!ff1);
             CHECK(!ff2);
@@ -553,7 +680,7 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
             CHECK(ff1() == 250);
             CHECK(ff2() == 260);
 
-            ff2 = SFML_BASE_MOVE(ff1);
+            ff2 = ZA_MOVE(ff1);
             CHECK(ff2() == 250);
             CHECK(!ff1);
         }
@@ -601,16 +728,75 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
 
 
 ////////////////////////////////////////////////////////////
-TEST_CASE("[Base] sf::base::FixedFunction - const call operator")
+struct Pair
 {
-    using FFi = sf::base::FixedFunction<int(int), 64>;
+    int a;
+    int b;
+};
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] za::FixedFunction - construction is constrained to matching callables")
+{
+    SECTION("Non-callables and mismatched signatures are rejected")
+    {
+        using FFi  = za::FixedFunction<int(int), 64>;
+        using FFvi = za::FixedFunction<void(int), 64>;
+        using FFs  = za::FixedFunction<int(const char*), 64>;
+
+        auto takesInt = [](int x) { return x; };
+
+        STATIC_CHECK(ZA_IS_CONVERTIBLE(decltype(takesInt), FFi));
+        STATIC_CHECK(ZA_IS_CONVERTIBLE(decltype(takesInt), FFvi));
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(int, FFi));
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(decltype(takesInt), FFs));
+    }
+
+    SECTION("Copy-initialization from nullptr results in an empty function")
+    {
+        FF ff = nullptr;
+        CHECK(!ff);
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] za::FixedFunction - argument passing")
+{
+    SECTION("By-value argument is constructed once, then moved into the callable")
+    {
+        Counters c;
+
+        {
+            za::FixedFunction<int(LifecycleTracker), 64> ff([](LifecycleTracker t) { return t.value; });
+            CHECK(ff(LifecycleTracker(c, 3)) == 3);
+        }
+
+        CHECK(c.constructions == 1);
+        CHECK(c.copies == 0);
+        CHECK(c.moves == 1);
+        CHECK(c.alive() == 0);
+    }
+
+    SECTION("Braced-init arguments")
+    {
+        za::FixedFunction<int(Pair), 64> ff([](Pair p) { return p.a + p.b; });
+        CHECK(ff({1, 2}) == 3);
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] za::FixedFunction - const call operator")
+{
+    using FFi = za::FixedFunction<int(int), 64>;
 
     SECTION("Const call dispatches to free function pointer")
     {
         const FFi f{&squareInt};
         CHECK(f(7) == 49);
 
-        // Non-const call should also work via the delegating overload.
+        // Non-const call works too (single `const` call operator).
         FFi g{&squareInt};
         CHECK(g(8) == 64);
     }
@@ -629,7 +815,7 @@ TEST_CASE("[Base] sf::base::FixedFunction - const call operator")
         CHECK(f(0) == 10);
     }
 
-    SECTION("Both overloads forward arguments and return value identically")
+    SECTION("Const and non-const objects forward arguments and return value identically")
     {
         FFi       g{[](const int x) { return x + 1; }};
         const FFi f{[](const int x) { return x + 1; }};
@@ -666,12 +852,12 @@ TEST_CASE("[Base] sf::base::FixedFunction - const call operator")
 
 
 ////////////////////////////////////////////////////////////
-TEST_CASE("[Base] sf::base::FixedFunction - moved-from is empty regardless of payload kind")
+TEST_CASE("[Base] za::FixedFunction - moved-from is empty regardless of payload kind")
 {
     // Ensures the move ops uniformly null `m_methodPtr` -- previously
     // a moved-from free-function FixedFunction was still callable,
     // inconsistent with the stored-callable case.
-    using FFi = sf::base::FixedFunction<int(int), 64>;
+    using FFi = za::FixedFunction<int(int), 64>;
 
     SECTION("Move-construct from free-function FixedFunction")
     {

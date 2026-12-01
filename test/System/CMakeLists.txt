@@ -1,20 +1,16 @@
 file(GLOB SYSTEM_SRC CONFIGURE_DEPENDS "*.cpp" "*.hpp" "*.inl")
-sfml_add_test(test-sfml-system "${SYSTEM_SRC}" "")
-
-target_compile_definitions(test-sfml-system PRIVATE
-    EXPECTED_SFML_VERSION_MAJOR=${SFML_VERSION_MAJOR}
-    EXPECTED_SFML_VERSION_MINOR=${SFML_VERSION_MINOR}
-    EXPECTED_SFML_VERSION_PATCH=${SFML_VERSION_PATCH}
-    EXPECTED_SFML_VERSION_IS_RELEASE=$<IF:$<BOOL:${VERSION_IS_RELEASE}>,true,false>
-)
-
-if(XCODE AND SFML_OS_IOS)
-    set(SYSTEM_RESOURCE
+zancle_add_test(test-zancle-system
+    SOURCES ${SYSTEM_SRC}
+    BUNDLE_NAME System
+    RESOURCES
         test.txt
         test2.txt
         test-ń.txt
-        test-🐌.txt
-    )
-    target_sources(test-sfml-system PRIVATE ${SYSTEM_RESOURCE})
-    set_source_files_properties(${SYSTEM_RESOURCE} PROPERTIES MACOSX_PACKAGE_LOCATION "System")
-endif()
+        test-🐌.txt)
+
+target_compile_definitions(test-zancle-system PRIVATE
+    EXPECTED_ZA_VERSION_MAJOR=${PROJECT_VERSION_MAJOR}
+    EXPECTED_ZA_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+    EXPECTED_ZA_VERSION_PATCH=${PROJECT_VERSION_PATCH}
+    EXPECTED_ZA_VERSION_IS_RELEASE=$<IF:$<BOOL:${VERSION_IS_RELEASE}>,true,false>
+)

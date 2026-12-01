@@ -22,14 +22,18 @@
 
 #include "ExampleUtils/Progress.hpp"
 
-#include "SFML/System/Priv/Vec2Base.hpp"
-#include "SFML/System/Time.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/Math/Pow.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Math/Pow.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -209,8 +213,8 @@ struct Playthrough
         bool unicatTranscendenceEnabled = true;
         bool devilcatHellsingedEnabled  = true;
 
-        bool            autocastPurchased = false;
-        sf::base::SizeT autocastIndex     = 0u;
+        bool      autocastPurchased = false;
+        za::SizeT autocastIndex     = 0u;
 
         // Gate for the Power Nap PP upgrade: when true, forced wake-ups
         // (shake or wardencat bonk) grant the waking cat a temporary
@@ -233,23 +237,23 @@ struct Playthrough
 
     //
     // Object state
-    sf::base::Vector<Bubble>     bubbles;
-    sf::base::Vector<Cat>        cats;
-    sf::base::Vector<Shrine>     shrines;
-    sf::base::Vector<HexSession> hexSessions;
-    sf::base::Vector<HexSession> copyHexSessions;
-    sf::base::Vector<HellPortal> hellPortals;
+    za::Vector<Bubble>     bubbles;
+    za::Vector<Cat>        cats;
+    za::Vector<Shrine>     shrines;
+    za::Vector<HexSession> hexSessions;
+    za::Vector<HexSession> copyHexSessions;
+    za::Vector<HellPortal> hellPortals;
 
     //
     // Random events
-    sf::base::Vector<GameEvent> activeEvents;
-    sf::base::Optional<float>   nextEventSpawnMs;
+    za::Vector<GameEvent> activeEvents;
+    za::Optional<float>   nextEventSpawnMs;
 
     //
     // Monotonic counter assigned to every newly-spawned bubble. Used only to
     // seed the rendered hue of Normal bubbles so it stays stable when earlier
     // bubbles are removed.
-    sf::base::U32 nextBubbleHueSeed = 0u;
+    za::U32 nextBubbleHueSeed = 0u;
 
     //
     // Shrines
@@ -286,8 +290,8 @@ struct Playthrough
     //     fired; the trigger is 5s after hitting 3 cats for the first time.
     //   - `scriptedNapPendingCountdown` holds the in-flight 5s delay.
     //   - The actual nap-cadence countdown is per-cat (`Cat::napScheduleCountdownMs`).
-    bool                          scriptedNapDone = false;
-    sf::base::Optional<Countdown> scriptedNapPendingCountdown;
+    bool                    scriptedNapDone = false;
+    za::Optional<Countdown> scriptedNapPendingCountdown;
 
     // Flips to `true` the first time a cat finishes waking up from a nap;
     // used as the "completed the nap tutorial" gate (e.g. for unlocking
@@ -300,8 +304,8 @@ struct Playthrough
 
     //
     // Speedrunning
-    sf::base::Optional<sf::Time> speedrunStartTime;
-    SpeedrunningSplits           speedrunSplits;
+    za::Optional<za::Time> speedrunStartTime;
+    SpeedrunningSplits     speedrunSplits;
 
     //
     // Demo mode
@@ -336,7 +340,7 @@ struct Playthrough
         PrestigePointsType pointsToAdd = 0u;
 
         for (auto i = currentPrestigeLevel; i < targetPrestigeLevel; ++i)
-            pointsToAdd += static_cast<PrestigePointsType>(sf::base::pow(2.f, static_cast<float>(i + levelBias)));
+            pointsToAdd += static_cast<PrestigePointsType>(za::pow(2.f, static_cast<float>(i + levelBias)));
 
         return pointsToAdd;
     }

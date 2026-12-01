@@ -1,30 +1,30 @@
 #pragma once
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Graphics/RenderTextureCreateSettings.hpp"
+#include "Zancle/Graphics/RenderTextureCreateSettings.hpp"
 
-#include "SFML/System/Priv/Vec2Base.hpp"
-#include "SFML/System/Rect2.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
 
-#include "SFML/Base/Optional.hpp"
+#include "Zancle/Vocabulary/Optional.hpp"
 
 
 ////////////////////////////////////////////////////////////
 // Forward declarations
 ////////////////////////////////////////////////////////////
-namespace sf
+namespace za
 {
 class RenderWindow;
 class RenderTexture;
 class Event;
 struct View;
 struct WindowSettings;
-} // namespace sf
+} // namespace za
 
 
 ////////////////////////////////////////////////////////////
@@ -41,10 +41,10 @@ struct WindowSettings;
 /// \param newSize      The current size of the window or render target.
 /// \param originalSize The original size whose aspect ratio should be preserved.
 ///
-/// \return A `sf::Rect2f` defining the viewport in normalized coordinates.
+/// \return A `za::Rect2f` defining the viewport in normalized coordinates.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::Rect2f getAspectRatioAwareViewport(sf::Vec2f newSize, sf::Vec2f originalSize);
+[[nodiscard]] za::Rect2f getAspectRatioAwareViewport(za::Vec2f newSize, za::Vec2f originalSize);
 
 ////////////////////////////////////////////////////////////
 /// \brief Calculate the largest integer scale factor that fits the native resolution.
@@ -60,7 +60,7 @@ struct WindowSettings;
 /// \return Integer scale factor as a float, always `>= 1`.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] float getPixelPerfectScale(sf::Vec2f windowSize, sf::Vec2f nativeResolution);
+[[nodiscard]] float getPixelPerfectScale(za::Vec2f windowSize, za::Vec2f nativeResolution);
 
 ////////////////////////////////////////////////////////////
 /// \brief Calculate a viewport for pixel-perfect integer scaling.
@@ -74,10 +74,10 @@ struct WindowSettings;
 /// \param windowSize The current size of the window or render target.
 /// \param nativeResolution The original, internal resolution of the content.
 ///
-/// \return A `sf::Rect2f` defining the viewport in normalized coordinates.
+/// \return A `za::Rect2f` defining the viewport in normalized coordinates.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::Rect2f getPixelPerfectViewport(sf::Vec2f windowSize, sf::Vec2f nativeResolution);
+[[nodiscard]] za::Rect2f getPixelPerfectViewport(za::Vec2f windowSize, za::Vec2f nativeResolution);
 
 ////////////////////////////////////////////////////////////
 /// \brief Compute an aspect-ratio-aware view for a window of `windowSize`.
@@ -88,7 +88,7 @@ struct WindowSettings;
 /// its viewport is computed via `getAspectRatioAwareViewport` so the
 /// content stays centered with letterboxing or pillarboxing as needed.
 ///
-/// Use this in place of `sf::RenderTarget::computeView` when the
+/// Use this in place of `za::RenderTarget::computeView` when the
 /// window may have been created at a different size than the logical
 /// world resolution (e.g. via `makeDPIScaledRenderWindow` on a
 /// high-DPI display).
@@ -96,10 +96,10 @@ struct WindowSettings;
 /// \param windowSize   The current size of the window or render target.
 /// \param originalSize The original size whose aspect ratio should be preserved.
 ///
-/// \return A `sf::View` with size, center, and viewport set.
+/// \return A `za::View` with size, center, and viewport set.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::View computeAspectRatioAwareView(sf::Vec2f windowSize, sf::Vec2f originalSize);
+[[nodiscard]] za::View computeAspectRatioAwareView(za::Vec2f windowSize, za::Vec2f originalSize);
 
 ////////////////////////////////////////////////////////////
 /// \brief Compute a pixel-perfect view for a window of `windowSize`.
@@ -113,10 +113,10 @@ struct WindowSettings;
 /// \param windowSize       The current size of the window or render target.
 /// \param nativeResolution The original, internal resolution of the content.
 ///
-/// \return A `sf::View` with size, center, and viewport set.
+/// \return A `za::View` with size, center, and viewport set.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::View computePixelPerfectView(sf::Vec2f windowSize, sf::Vec2f nativeResolution);
+[[nodiscard]] za::View computePixelPerfectView(za::Vec2f windowSize, za::Vec2f nativeResolution);
 
 ////////////////////////////////////////////////////////////
 /// \brief Handles a window resize event without scaling the content.
@@ -128,14 +128,14 @@ struct WindowSettings;
 /// parameter is unused and only kept for signature symmetry with the
 /// other resize handlers.
 ///
-/// \param event        The `sf::Event` to process.
+/// \param event        The `za::Event` to process.
 /// \param originalSize Unused, kept for signature symmetry.
-/// \param view         The `sf::View` to update.
+/// \param view         The `za::View` to update.
 ///
 /// \return True if the event was a resize event and was handled, false otherwise.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool handleNonScalingResize(const sf::Event& event, [[maybe_unused]] sf::Vec2f originalSize, sf::View& view);
+[[nodiscard]] bool handleNonScalingResize(const za::Event& event, [[maybe_unused]] za::Vec2f originalSize, za::View& view);
 
 ////////////////////////////////////////////////////////////
 /// \brief Handles a window resize event while preserving the original aspect ratio.
@@ -145,14 +145,14 @@ struct WindowSettings;
 /// updated via `getAspectRatioAwareViewport` so the content stays
 /// centered with letterboxing or pillarboxing as needed.
 ///
-/// \param event        The `sf::Event` to process.
+/// \param event        The `za::Event` to process.
 /// \param originalSize The original size whose aspect ratio should be preserved.
-/// \param view         The `sf::View` to update.
+/// \param view         The `za::View` to update.
 ///
 /// \return True if the event was a resize event and was handled, false otherwise.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool handleAspectRatioAwareResize(const sf::Event& event, sf::Vec2f originalSize, sf::View& view);
+[[nodiscard]] bool handleAspectRatioAwareResize(const za::Event& event, za::Vec2f originalSize, za::View& view);
 
 ////////////////////////////////////////////////////////////
 /// \brief Handles a window resize event to maintain pixel-perfect scaling.
@@ -161,21 +161,21 @@ struct WindowSettings;
 /// it will automatically update the window's view to maintain a
 /// centered, integer-scaled viewport.
 ///
-/// \param event The sf::Event to process.
+/// \param event The za::Event to process.
 /// \param nativeResolution The original, internal resolution of the content.
-/// \param renderWindow The sf::RenderWindow to update.
+/// \param renderWindow The za::RenderWindow to update.
 ///
 /// \return True if the event was a resize event and was handled, false otherwise.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool handlePixelPerfectResize(const sf::Event& event, sf::Vec2f nativeResolution, sf::View& view);
+[[nodiscard]] bool handlePixelPerfectResize(const za::Event& event, za::Vec2f nativeResolution, za::View& view);
 
 ////////////////////////////////////////////////////////////
 /// \brief Create a render window scaled by the primary display's DPI content scale.
 ///
 /// Multiplies `windowSettings.size` by the primary display's content
-/// scale (as reported by `sf::VideoModeUtils::getPrimaryDisplayContentScale`)
-/// before forwarding to `sf::RenderWindow::create`, so a window
+/// scale (as reported by `za::VideoModeUtils::getPrimaryDisplayContentScale`)
+/// before forwarding to `za::RenderWindow::create`, so a window
 /// requested at e.g. 800x600 logical pixels comes out at 1600x1200
 /// on a 2x display.
 ///
@@ -184,21 +184,21 @@ struct WindowSettings;
 /// \return The created render window, or empty on failure.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::base::Optional<sf::RenderWindow> makeDPIScaledRenderWindow(const sf::WindowSettings& windowSettings);
+[[nodiscard]] za::Optional<za::RenderWindow> makeDPIScaledRenderWindow(const za::WindowSettings& windowSettings);
 
 ////////////////////////////////////////////////////////////
 /// \brief Create a render texture, clamping anti-aliasing to the supported maximum.
 ///
-/// Forwards to `sf::RenderTexture::create` after clamping
-/// `rtCreateSettings.antiAliasingLevel` to the value reported by
-/// `sf::RenderTexture::getMaximumAntiAliasingLevel`. A message is
+/// Forwards to `za::RenderTexture::create` after clamping
+/// `rtCreateSettings.sampleCount` to the value reported by
+/// `za::RenderTexture::getMaximumSampleCount`. A message is
 /// printed when clamping occurs.
 ///
 /// \param resolution       Resolution of the render texture in pixels.
-/// \param rtCreateSettings Creation settings; `antiAliasingLevel` may be clamped.
+/// \param rtCreateSettings Creation settings; `sampleCount` may be clamped.
 ///
 /// \return The created render texture, or empty on failure.
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::base::Optional<sf::RenderTexture> makeAARenderTexture(sf::Vec2u resolution,
-                                                                        sf::RenderTextureCreateSettings rtCreateSettings);
+[[nodiscard]] za::Optional<za::RenderTexture> makeAARenderTexture(za::Vec2u                       resolution,
+                                                                  za::RenderTextureCreateSettings rtCreateSettings);

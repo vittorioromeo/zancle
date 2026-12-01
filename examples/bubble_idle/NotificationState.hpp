@@ -2,21 +2,22 @@
 
 #include "ExampleUtils/Progress.hpp"
 
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/String/String.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 
 ////////////////////////////////////////////////////////////
 struct NotificationData
 {
-    const char*      title;
-    sf::base::String content;
+    const char* title;
+    za::String  content;
 };
 
 
 ////////////////////////////////////////////////////////////
 struct NotificationState
 {
-    sf::base::Vector<NotificationData> queue;
-    TimedCountdown                     countdown{.duration = 750.f};
+    za::Vector<NotificationData> queue;
+    TimedCountdown               countdown{.duration = 750.f};
 };

@@ -3,32 +3,37 @@
 ////////////////////////////////////////////////////////////
 #include "Client.hpp"
 
-#include "SFML/Audio/CaptureDeviceHandle.hpp"
-#include "SFML/Audio/SoundRecorder.hpp"
+#include "Zancle/Audio/CaptureDeviceHandle.hpp"
+#include "Zancle/Audio/SoundRecorder.hpp"
 
-#include "SFML/Network/IpAddress.hpp"
-#include "SFML/Network/IpAddressUtils.hpp"
-#include "SFML/Network/Packet.hpp"
-#include "SFML/Network/Socket.hpp"
-#include "SFML/Network/TcpSocket.hpp"
+#include "Zancle/Network/IpAddress.hpp"
+#include "Zancle/Network/IpAddressUtils.hpp"
+#include "Zancle/Network/Packet.hpp"
+#include "Zancle/Network/Socket.hpp"
+#include "Zancle/Network/TcpSocket.hpp"
 
-#include "SFML/Base/Fmt/Fmt.hpp"
-#include "SFML/Base/Fmt/FmtNumeric.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/Scn/ScnStdin.hpp"
-#include "SFML/Base/Scn/ScnString.hpp"
-#include "SFML/Base/String.hpp"
+#include "Zancle/Scn/ScnStdin.hpp"
+#include "Zancle/Scn/ScnString.hpp" // IWYU pragma: keep (provides the `scnArg` overload for `za::String`)
+
+#include "Zancle/Fmt/Fmt.hpp"
+
+#include "Zancle/String/String.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
-constexpr sf::base::U8 clientAudioData   = 1;
-constexpr sf::base::U8 clientEndOfStream = 2;
+constexpr za::U8 clientAudioData   = 1;
+constexpr za::U8 clientEndOfStream = 2;
 
 
 ////////////////////////////////////////////////////////////
 /// Specialization of audio recorder for sending recorded audio
 /// data through the network
 ////////////////////////////////////////////////////////////
-class NetworkRecorder : public sf::SoundRecorder
+class NetworkRecorder : public za::SoundRecorder
 {
 public:
     ////////////////////////////////////////////////////////////
@@ -38,7 +43,7 @@ public:
     /// \param port Port of the remote host
     ///
     ////////////////////////////////////////////////////////////
-    explicit NetworkRecorder(sf::IpAddress host, unsigned short port) : m_host(host), m_port(port)
+    explicit NetworkRecorder(za::IpAddress host, unsigned short port) : m_host(host), m_port(port)
     {
     }
 
@@ -51,7 +56,7 @@ public:
     ~NetworkRecorder() override
     {
         if (!stop())
-            sf::base::printErrLn("Failed to stop network recorder on destruction");
+            za::printErrLn("Failed to stop network recorder on destruction");
     }
 
 private:
@@ -59,15 +64,15 @@ private:
     /// \see SoundRecorder::onStart
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool onStart(sf::CaptureDevice&) override
+    [[nodiscard]] bool onStart(za::CaptureDevice&) override
     {
-        m_socket = sf::TcpSocket::create(/* isBlocking */ true);
+        m_socket = za::TcpSocket::create(/* isBlocking */ true);
         if (!m_socket.hasValue())
             return false;
 
-        if (m_socket->connect(m_host, m_port) == sf::Socket::Status::Done)
+        if (m_socket->connect(m_host, m_port) == za::Socket::Status::Done)
         {
-            sf::base::printLn("Connected to server {}", sf::IpAddressUtils::toString(m_host));
+            za::printLn("Connected to server {}", za::IpAddressUtils::toString(m_host));
             return true;
         }
 
@@ -79,30 +84,30 @@ private:
     /// \see SoundRecorder::onProcessSamples
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool onProcessSamples(const sf::base::I16* samples, sf::base::SizeT sampleCount) override
+    [[nodiscard]] bool onProcessSamples(const za::I16* samples, za::SizeT sampleCount) override
     {
         // Pack the audio samples into a network packet
-        sf::Packet packet;
+        za::Packet packet;
         packet << clientAudioData;
-        packet.append(samples, sampleCount * sizeof(sf::base::I16));
+        packet.append(samples, sampleCount * sizeof(za::I16));
 
         // Send the audio packet to the server
-        return m_socket->send(packet) == sf::Socket::Status::Done;
+        return m_socket->send(packet) == za::Socket::Status::Done;
     }
 
     ////////////////////////////////////////////////////////////
     /// \see SoundRecorder::onStop
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool onStop(sf::CaptureDevice&) override
+    [[nodiscard]] bool onStop(za::CaptureDevice&) override
     {
         // Send an "end-of-stream" packet
-        sf::Packet packet;
+        za::Packet packet;
         packet << clientEndOfStream;
 
-        if (m_socket->send(packet) != sf::Socket::Status::Done)
+        if (m_socket->send(packet) != za::Socket::Status::Done)
         {
-            sf::base::printErrLn("Failed to send end-of-stream packet");
+            za::printErrLn("Failed to send end-of-stream packet");
             return false;
         }
 
@@ -116,9 +121,9 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    sf::IpAddress                     m_host;   ///< Address of the remote host
-    unsigned short                    m_port;   ///< Remote port
-    sf::base::Optional<sf::TcpSocket> m_socket; ///< Socket used to communicate with the server (created in onStart)
+    za::IpAddress               m_host;   ///< Address of the remote host
+    unsigned short              m_port;   ///< Remote port
+    za::Optional<za::TcpSocket> m_socket; ///< Socket used to communicate with the server (created in onStart)
 };
 
 
@@ -127,37 +132,37 @@ private:
 /// start sending it audio data
 ///
 ////////////////////////////////////////////////////////////
-void doClient(sf::CaptureDevice& captureDevice, unsigned short port)
+void doClient(za::CaptureDevice& captureDevice, unsigned short port)
 {
     // Ask for server address
-    sf::base::Optional<sf::IpAddress> server;
+    za::Optional<za::IpAddress> server;
     do
     {
-        sf::base::print("Type address or name of the server to connect to: ");
+        za::print("Type address or name of the server to connect to: ");
 
-        sf::base::String addressStr;
-        (void)sf::base::scnStdinInto(addressStr);
-        server = sf::IpAddressUtils::resolve(addressStr);
+        za::String addressStr;
+        (void)za::scnStdinInto(addressStr);
+        server = za::IpAddressUtils::resolve(addressStr);
     } while (!server.hasValue());
 
     // Create an instance of our custom recorder
     NetworkRecorder recorder(server.value(), port);
 
     // Wait for user input...
-    sf::base::scnStdinIgnoreLine();
-    sf::base::print("Press enter to start recording audio");
-    sf::base::scnStdinIgnoreLine();
+    za::scnStdinIgnoreLine();
+    za::print("Press enter to start recording audio");
+    za::scnStdinIgnoreLine();
 
     // Start capturing audio data
     if (!recorder.start(captureDevice, 44'100))
     {
-        sf::base::printErrLn("Failed to start recorder");
+        za::printErrLn("Failed to start recorder");
         return;
     }
 
-    sf::base::print("Recording... press enter to stop");
-    sf::base::scnStdinIgnoreLine();
+    za::print("Recording... press enter to stop");
+    za::scnStdinIgnoreLine();
 
     if (!recorder.stop())
-        sf::base::printErrLn("Failed to stop network recorder");
+        za::printErrLn("Failed to stop network recorder");
 }

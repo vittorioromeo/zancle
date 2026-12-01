@@ -4,9 +4,10 @@
 #include "TCP.hpp"
 #include "UDP.hpp"
 
-#include "SFML/Base/Fmt/Fmt.hpp"
-#include "SFML/Base/Fmt/FmtNumeric.hpp"
-#include "SFML/Base/Scn/ScnStdin.hpp"
+#include "Zancle/Scn/ScnStdin.hpp"
+
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -19,21 +20,21 @@ int main()
     const unsigned short port = 50'001;
 
     // TCP, UDP or connected UDP ?
-    sf::base::print("Do you want to use TCP (t) or UDP (u)? ");
-    const char protocol = sf::base::scnStdin<char>().valueOr('u');
-    sf::base::scnStdinIgnoreLine();
+    za::print("Do you want to use TCP (t) or UDP (u)? ");
+    const char protocol = za::scnStdin<char>().valueOr('u');
+    za::scnStdinIgnoreLine();
 
     // Client or server ?
-    sf::base::print("Do you want to be a server (s) or a client (c)? ");
-    const char who = sf::base::scnStdin<char>().valueOr('c');
-    sf::base::scnStdinIgnoreLine();
+    za::print("Do you want to be a server (s) or a client (c)? ");
+    const char who = za::scnStdin<char>().valueOr('c');
+    za::scnStdinIgnoreLine();
 
     if (protocol == 't')
     {
         // Enable TLS ?
-        sf::base::print("Do you want to enable TLS (y) or not (n)? ");
-        const char tls = sf::base::scnStdin<char>().valueOr('n');
-        sf::base::scnStdinIgnoreLine();
+        za::print("Do you want to enable TLS (y) or not (n)? ");
+        const char tls = za::scnStdin<char>().valueOr('n');
+        za::scnStdinIgnoreLine();
 
         // Test the TCP protocol
         if (who == 's')
@@ -51,7 +52,7 @@ int main()
     }
 
     // Wait until the user presses 'enter' key
-    sf::base::printLn("Press enter to exit...");
-    sf::base::scnStdinIgnoreLine();
-    sf::base::scnStdinIgnoreLine();
+    za::printLn("Press enter to exit...");
+    za::scnStdinIgnoreLine();
+    za::scnStdinIgnoreLine();
 }

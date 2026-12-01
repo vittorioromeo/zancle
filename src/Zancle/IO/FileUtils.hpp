@@ -1,0 +1,49 @@
+#pragma once
+// LICENSE AND COPYRIGHT (C) INFORMATION
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
+
+
+////////////////////////////////////////////////////////////
+// Headers
+////////////////////////////////////////////////////////////
+
+#include "Zancle/Config.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+
+#include <cstdio>
+
+
+////////////////////////////////////////////////////////////
+// Forward declarations
+////////////////////////////////////////////////////////////
+namespace za
+{
+class Path;
+} // namespace za
+
+
+namespace za
+{
+////////////////////////////////////////////////////////////
+[[nodiscard]] ZA_SYSTEM_API std::FILE* openFile(const Path& filename, const char* mode);
+
+
+////////////////////////////////////////////////////////////
+/// \brief `std::fseek` with a 64-bit offset (`long` is 32-bit on Windows)
+///
+/// \return `true` on success
+///
+////////////////////////////////////////////////////////////
+[[nodiscard]] ZA_SYSTEM_API bool seekFile(std::FILE* file, za::I64 offset, int origin);
+
+
+////////////////////////////////////////////////////////////
+/// \brief `std::ftell` with a 64-bit result (`long` is 32-bit on Windows)
+///
+/// \return Position, or a negative value on error
+///
+////////////////////////////////////////////////////////////
+[[nodiscard]] ZA_SYSTEM_API za::I64 tellFile(std::FILE* file);
+
+} // namespace za

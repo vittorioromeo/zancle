@@ -1,6 +1,6 @@
 #pragma once
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 ////////////////////////////////////////////////////////////
@@ -9,8 +9,9 @@
 #include "Tst/Detail/StringifyValue.hpp"
 #include "Tst/TstFwd.hpp"
 
-#include "SFML/Base/Builtin/Pragma.hpp"
-#include "SFML/Base/Trait/IsArray.hpp"
+#include "Zancle/Base/Pragma.hpp"
+
+#include "Zancle/Trait/IsArray.hpp"
 
 
 namespace tst::detail
@@ -38,7 +39,7 @@ struct Result
 // NOLINTBEGIN(bugprone-macro-parentheses)
 // Match doctest's behavior: once decomposition produced a Result, any
 // further operator chaining means the assertion expression needs rewriting.
-#define SFML_TST_FORBID_RESULT_OP(op)                                                                   \
+#define ZA_TST_FORBID_RESULT_OP(op)                                                                     \
     template <typename R>                                                                               \
     Result& operator op(const R&)                                                                       \
     {                                                                                                   \
@@ -46,30 +47,30 @@ struct Result
         return *this;                                                                                   \
     }
 
-    SFML_TST_FORBID_RESULT_OP(&)
-    SFML_TST_FORBID_RESULT_OP(^)
-    SFML_TST_FORBID_RESULT_OP(|)
-    SFML_TST_FORBID_RESULT_OP(&&)
-    SFML_TST_FORBID_RESULT_OP(||)
-    SFML_TST_FORBID_RESULT_OP(==)
-    SFML_TST_FORBID_RESULT_OP(!=)
-    SFML_TST_FORBID_RESULT_OP(<)
-    SFML_TST_FORBID_RESULT_OP(>)
-    SFML_TST_FORBID_RESULT_OP(<=)
-    SFML_TST_FORBID_RESULT_OP(>=)
-    SFML_TST_FORBID_RESULT_OP(=)
-    SFML_TST_FORBID_RESULT_OP(+=)
-    SFML_TST_FORBID_RESULT_OP(-=)
-    SFML_TST_FORBID_RESULT_OP(*=)
-    SFML_TST_FORBID_RESULT_OP(/=)
-    SFML_TST_FORBID_RESULT_OP(%=)
-    SFML_TST_FORBID_RESULT_OP(<<=)
-    SFML_TST_FORBID_RESULT_OP(>>=)
-    SFML_TST_FORBID_RESULT_OP(&=)
-    SFML_TST_FORBID_RESULT_OP(^=)
-    SFML_TST_FORBID_RESULT_OP(|=)
+    ZA_TST_FORBID_RESULT_OP(&)
+    ZA_TST_FORBID_RESULT_OP(^)
+    ZA_TST_FORBID_RESULT_OP(|)
+    ZA_TST_FORBID_RESULT_OP(&&)
+    ZA_TST_FORBID_RESULT_OP(||)
+    ZA_TST_FORBID_RESULT_OP(==)
+    ZA_TST_FORBID_RESULT_OP(!=)
+    ZA_TST_FORBID_RESULT_OP(<)
+    ZA_TST_FORBID_RESULT_OP(>)
+    ZA_TST_FORBID_RESULT_OP(<=)
+    ZA_TST_FORBID_RESULT_OP(>=)
+    ZA_TST_FORBID_RESULT_OP(=)
+    ZA_TST_FORBID_RESULT_OP(+=)
+    ZA_TST_FORBID_RESULT_OP(-=)
+    ZA_TST_FORBID_RESULT_OP(*=)
+    ZA_TST_FORBID_RESULT_OP(/=)
+    ZA_TST_FORBID_RESULT_OP(%=)
+    ZA_TST_FORBID_RESULT_OP(<<=)
+    ZA_TST_FORBID_RESULT_OP(>>=)
+    ZA_TST_FORBID_RESULT_OP(&=)
+    ZA_TST_FORBID_RESULT_OP(^=)
+    ZA_TST_FORBID_RESULT_OP(|=)
 
-#undef SFML_TST_FORBID_RESULT_OP
+#undef ZA_TST_FORBID_RESULT_OP
     // NOLINTEND(bugprone-macro-parentheses)
 };
 
@@ -108,18 +109,18 @@ struct ExpressionLhs
 // inside `_Pragma(...)` arguments and split them across lines, which
 // produces ill-formed code -- `_Pragma` requires a single string literal
 // token, not a concatenation expression.)
-#define SFML_TST_DECL_CMP_OP(op)                                                                         \
+#define ZA_TST_DECL_CMP_OP(op)                                                                           \
                                                                                                          \
-    SFML_BASE_PRAGMA(GCC diagnostic push);                                                               \
+    ZA_PRAGMA(GCC diagnostic push);                                                                      \
     /* Suppress the unknown-pragma warning before mentioning Clang-only options below. */                \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wpragmas");                                                \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wunknown-warning-option");                                 \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wsign-compare");                                           \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wsign-conversion");                                        \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wimplicit-int-float-conversion");                          \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wdouble-promotion");                                       \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wfloat-equal");                                            \
-    SFML_BASE_PRAGMA(GCC diagnostic ignored "-Wconversion");                                             \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wpragmas");                                                       \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wunknown-warning-option");                                        \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wsign-compare");                                                  \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wsign-conversion");                                               \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wimplicit-int-float-conversion");                                 \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wdouble-promotion");                                              \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wfloat-equal");                                                   \
+    ZA_PRAGMA(GCC diagnostic ignored "-Wconversion");                                                    \
                                                                                                          \
     template <typename R>                                                                                \
     auto operator op(const R& rhs)                                                                       \
@@ -133,23 +134,23 @@ struct ExpressionLhs
         return Result{res};                                                                              \
     }                                                                                                    \
                                                                                                          \
-    SFML_BASE_PRAGMA(GCC diagnostic pop);
+    ZA_PRAGMA(GCC diagnostic pop);
 
-    SFML_TST_DECL_CMP_OP(==)
-    SFML_TST_DECL_CMP_OP(!=)
-    SFML_TST_DECL_CMP_OP(>)
-    SFML_TST_DECL_CMP_OP(<)
-    SFML_TST_DECL_CMP_OP(>=)
-    SFML_TST_DECL_CMP_OP(<=)
+    ZA_TST_DECL_CMP_OP(==)
+    ZA_TST_DECL_CMP_OP(!=)
+    ZA_TST_DECL_CMP_OP(>)
+    ZA_TST_DECL_CMP_OP(<)
+    ZA_TST_DECL_CMP_OP(>=)
+    ZA_TST_DECL_CMP_OP(<=)
 
-#undef SFML_TST_DECL_CMP_OP
+#undef ZA_TST_DECL_CMP_OP
     // NOLINTEND(bugprone-macro-parentheses)
 
 
 // NOLINTBEGIN(bugprone-macro-parentheses)
 // Reject low-precedence/logical operators before the fallback conversion can
 // turn CHECK_FALSE(a && b) into a plain bool expression with inverted logic lost.
-#define SFML_TST_FORBID_EXPR_LHS_OP(op)                                                                 \
+#define ZA_TST_FORBID_EXPR_LHS_OP(op)                                                                   \
     template <typename R>                                                                               \
     ExpressionLhs& operator op(const R&)                                                                \
     {                                                                                                   \
@@ -157,26 +158,26 @@ struct ExpressionLhs
         return *this;                                                                                   \
     }
 
-    SFML_TST_FORBID_EXPR_LHS_OP(&)
-    SFML_TST_FORBID_EXPR_LHS_OP(^)
-    SFML_TST_FORBID_EXPR_LHS_OP(|)
-    SFML_TST_FORBID_EXPR_LHS_OP(&&)
-    SFML_TST_FORBID_EXPR_LHS_OP(||)
-    SFML_TST_FORBID_EXPR_LHS_OP(=)
-    SFML_TST_FORBID_EXPR_LHS_OP(+=)
-    SFML_TST_FORBID_EXPR_LHS_OP(-=)
-    SFML_TST_FORBID_EXPR_LHS_OP(*=)
-    SFML_TST_FORBID_EXPR_LHS_OP(/=)
-    SFML_TST_FORBID_EXPR_LHS_OP(%=)
-    SFML_TST_FORBID_EXPR_LHS_OP(<<=)
-    SFML_TST_FORBID_EXPR_LHS_OP(>>=)
-    SFML_TST_FORBID_EXPR_LHS_OP(&=)
-    SFML_TST_FORBID_EXPR_LHS_OP(^=)
-    SFML_TST_FORBID_EXPR_LHS_OP(|=)
-    SFML_TST_FORBID_EXPR_LHS_OP(<<)
-    SFML_TST_FORBID_EXPR_LHS_OP(>>)
+    ZA_TST_FORBID_EXPR_LHS_OP(&)
+    ZA_TST_FORBID_EXPR_LHS_OP(^)
+    ZA_TST_FORBID_EXPR_LHS_OP(|)
+    ZA_TST_FORBID_EXPR_LHS_OP(&&)
+    ZA_TST_FORBID_EXPR_LHS_OP(||)
+    ZA_TST_FORBID_EXPR_LHS_OP(=)
+    ZA_TST_FORBID_EXPR_LHS_OP(+=)
+    ZA_TST_FORBID_EXPR_LHS_OP(-=)
+    ZA_TST_FORBID_EXPR_LHS_OP(*=)
+    ZA_TST_FORBID_EXPR_LHS_OP(/=)
+    ZA_TST_FORBID_EXPR_LHS_OP(%=)
+    ZA_TST_FORBID_EXPR_LHS_OP(<<=)
+    ZA_TST_FORBID_EXPR_LHS_OP(>>=)
+    ZA_TST_FORBID_EXPR_LHS_OP(&=)
+    ZA_TST_FORBID_EXPR_LHS_OP(^=)
+    ZA_TST_FORBID_EXPR_LHS_OP(|=)
+    ZA_TST_FORBID_EXPR_LHS_OP(<<)
+    ZA_TST_FORBID_EXPR_LHS_OP(>>)
 
-#undef SFML_TST_FORBID_EXPR_LHS_OP
+#undef ZA_TST_FORBID_EXPR_LHS_OP
     // NOLINTEND(bugprone-macro-parentheses)
 
 
@@ -199,7 +200,7 @@ struct ExpressionLhs
     // ill-formed, so SFINAE-guard the function for non-array L only.
     template <typename U = L>
     operator U() const noexcept // NOLINT(google-explicit-constructor)
-        requires(!::sf::base::isArray<U>)
+        requires(!::za::isArray<U>)
     {
         return lhs;
     }

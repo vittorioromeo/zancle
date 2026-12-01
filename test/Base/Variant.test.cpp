@@ -1,18 +1,32 @@
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/Variant.hpp"
+#include "Zancle/Vocabulary/Variant.hpp"
 
-#include "SFML/Base/Trait/IsAggregate.hpp"
-#include "SFML/Base/Trait/IsStandardLayout.hpp"
-#include "SFML/Base/Trait/IsTrivial.hpp"
-#include "SFML/Base/Trait/IsTriviallyAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyCopyable.hpp"
-#include "SFML/Base/Trait/IsTriviallyDestructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyMoveAssignable.hpp"
-#include "SFML/Base/Trait/IsTriviallyMoveConstructible.hpp"
-#include "SFML/Base/Trait/IsTriviallyRelocatable.hpp"
+#include "Zancle/Base/IndexSequence.hpp"
+#include "Zancle/Base/InitializerList.hpp"
+#include "Zancle/Base/MakeIndexSequence.hpp"
+#include "Zancle/Base/SizeT.hpp"
+
+#include "Zancle/Trait/EnableTrivialRelocation.hpp"
+#include "Zancle/Trait/IsAggregate.hpp"
+#include "Zancle/Trait/IsAssignable.hpp"
+#include "Zancle/Trait/IsConstructible.hpp"
+#include "Zancle/Trait/IsCopyAssignable.hpp"
+#include "Zancle/Trait/IsCopyConstructible.hpp"
+#include "Zancle/Trait/IsMoveAssignable.hpp"
+#include "Zancle/Trait/IsMoveConstructible.hpp"
+#include "Zancle/Trait/IsSame.hpp"
+#include "Zancle/Trait/IsStandardLayout.hpp"
+#include "Zancle/Trait/IsTrivial.hpp"
+#include "Zancle/Trait/IsTriviallyAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyCopyAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyCopyConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyCopyable.hpp"
+#include "Zancle/Trait/IsTriviallyDestructible.hpp"
+#include "Zancle/Trait/IsTriviallyMoveAssignable.hpp"
+#include "Zancle/Trait/IsTriviallyMoveConstructible.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
+#include "Zancle/Trait/RemoveCVRef.hpp"
 
 
 namespace
@@ -40,10 +54,7 @@ struct NonTrivial
 ////////////////////////////////////////////////////////////
 struct NonTrivialButRelocatable
 {
-    enum : bool
-    {
-        enableTrivialRelocation = true
-    };
+    ZA_ENABLE_TRIVIAL_RELOCATION;
 
     static inline int si{};
 
@@ -116,6 +127,75 @@ struct OtherAlt
     int x = 0;
 };
 
+
+////////////////////////////////////////////////////////////
+struct MoveOnlyResult
+{
+    explicit MoveOnlyResult(int v) : value(v)
+    {
+    }
+
+    MoveOnlyResult(const MoveOnlyResult&) = delete;
+    MoveOnlyResult(MoveOnlyResult&&)      = default;
+
+    int value;
+};
+
+
+////////////////////////////////////////////////////////////
+// Trivially copy/move assignable, but with a non-trivial destructor
+struct DtorCounter
+{
+    static inline int dtorCount{};
+
+    DtorCounter() = default;
+
+    DtorCounter(const DtorCounter&)            = default;
+    DtorCounter& operator=(const DtorCounter&) = default;
+
+    DtorCounter(DtorCounter&&) noexcept            = default;
+    DtorCounter& operator=(DtorCounter&&) noexcept = default;
+
+    ~DtorCounter()
+    {
+        ++dtorCount;
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+template <za::SizeT I>
+struct IndexedAlt
+{
+    za::SizeT value = I;
+};
+
+
+////////////////////////////////////////////////////////////
+template <typename>
+struct IndexedVariantImpl;
+
+template <za::SizeT... Is>
+struct IndexedVariantImpl<za::IndexSequence<Is...>>
+{
+    using type = za::Variant<IndexedAlt<Is>...>;
+};
+
+template <za::SizeT N>
+using IndexedVariant = typename IndexedVariantImpl<za::MakeIndexSequence<N>>::type;
+
+
+////////////////////////////////////////////////////////////
+template <za::SizeT N>
+[[nodiscard]] bool recursiveVisitHitsEveryAlternative()
+{
+    return []<za::SizeT... Is>(za::IndexSequence<Is...>)
+    {
+        return (... &&
+                (IndexedVariant<N>{za::inPlaceIndex<Is>}.recursiveVisit([](const auto& alt) { return alt.value; }) == Is));
+    }(za::MakeIndexSequence<N>{});
+}
+
 } // namespace VariantTest
 } // namespace
 
@@ -126,57 +206,56 @@ TEST_CASE("[Base] Base/Variant.hpp")
     {
         using namespace VariantTest;
 
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_COPY_ASSIGNABLE(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_MOVE_ASSIGNABLE(sf::base::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_COPY_ASSIGNABLE(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_MOVE_ASSIGNABLE(za::Variant<int, char>));
 
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIAL(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_STANDARD_LAYOUT(sf::base::Variant<int, char>));
-        STATIC_CHECK(!SFML_BASE_IS_AGGREGATE(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_COPYABLE(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_DESTRUCTIBLE(sf::base::Variant<int, char>));
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_ASSIGNABLE(sf::base::Variant<int, char>, sf::base::Variant<int, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIAL(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_STANDARD_LAYOUT(za::Variant<int, char>));
+        STATIC_CHECK(!ZA_IS_AGGREGATE(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_COPYABLE(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_DESTRUCTIBLE(za::Variant<int, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_ASSIGNABLE(za::Variant<int, char>, za::Variant<int, char>));
 
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::base::Variant<int, char>));
-
-
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPY_ASSIGNABLE(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_MOVE_ASSIGNABLE(sf::base::Variant<NonTrivial, char>));
-
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIAL(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(SFML_BASE_IS_STANDARD_LAYOUT(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(!SFML_BASE_IS_AGGREGATE(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPYABLE(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_DESTRUCTIBLE(sf::base::Variant<NonTrivial, char>));
-        STATIC_CHECK(
-            !SFML_BASE_IS_TRIVIALLY_ASSIGNABLE(sf::base::Variant<NonTrivial, char>, sf::base::Variant<NonTrivial, char>));
-
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::base::Variant<NonTrivial, char>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::Variant<int, char>));
 
 
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPY_ASSIGNABLE(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_MOVE_ASSIGNABLE(sf::base::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_ASSIGNABLE(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_ASSIGNABLE(za::Variant<NonTrivial, char>));
 
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIAL(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(SFML_BASE_IS_STANDARD_LAYOUT(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_AGGREGATE(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_COPYABLE(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_DESTRUCTIBLE(sf::base::Variant<NonTrivialButRelocatable, char>));
-        STATIC_CHECK(!SFML_BASE_IS_TRIVIALLY_ASSIGNABLE(sf::base::Variant<NonTrivialButRelocatable, char>,
-                                                        sf::base::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIAL(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(ZA_IS_STANDARD_LAYOUT(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_AGGREGATE(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPYABLE(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_DESTRUCTIBLE(za::Variant<NonTrivial, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_ASSIGNABLE(za::Variant<NonTrivial, char>, za::Variant<NonTrivial, char>));
 
-        STATIC_CHECK(SFML_BASE_IS_TRIVIALLY_RELOCATABLE(sf::base::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_RELOCATABLE(za::Variant<NonTrivial, char>));
+
+
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_CONSTRUCTIBLE(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_ASSIGNABLE(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_CONSTRUCTIBLE(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_ASSIGNABLE(za::Variant<NonTrivialButRelocatable, char>));
+
+        STATIC_CHECK(!ZA_IS_TRIVIAL(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(ZA_IS_STANDARD_LAYOUT(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_AGGREGATE(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPYABLE(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_DESTRUCTIBLE(za::Variant<NonTrivialButRelocatable, char>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_ASSIGNABLE(za::Variant<NonTrivialButRelocatable, char>,
+                                                 za::Variant<NonTrivialButRelocatable, char>));
+
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::Variant<NonTrivialButRelocatable, char>));
     }
 
     SECTION("Copy-assign fast path (same alternative)")
     {
         using namespace VariantTest;
-        using V = sf::base::Variant<Tracker, OtherAlt>;
+        using V = za::Variant<Tracker, OtherAlt>;
 
         V a{Tracker{1}};
         V b{Tracker{2}};
@@ -194,7 +273,7 @@ TEST_CASE("[Base] Base/Variant.hpp")
     SECTION("Move-assign fast path (same alternative)")
     {
         using namespace VariantTest;
-        using V = sf::base::Variant<Tracker, OtherAlt>;
+        using V = za::Variant<Tracker, OtherAlt>;
 
         V a{Tracker{1}};
         V b{Tracker{2}};
@@ -212,7 +291,7 @@ TEST_CASE("[Base] Base/Variant.hpp")
     SECTION("Copy-assign across different alternatives still destroys + constructs")
     {
         using namespace VariantTest;
-        using V = sf::base::Variant<Tracker, OtherAlt>;
+        using V = za::Variant<Tracker, OtherAlt>;
 
         V a{Tracker{1}};
         V b{OtherAlt{5}};
@@ -229,7 +308,7 @@ TEST_CASE("[Base] Base/Variant.hpp")
     SECTION("operator=(T&&) is aliasing-safe when x refers to the active alternative")
     {
         using namespace VariantTest;
-        using V = sf::base::Variant<Tracker, OtherAlt>;
+        using V = za::Variant<Tracker, OtherAlt>;
 
         V v{Tracker{42}};
 
@@ -247,7 +326,7 @@ TEST_CASE("[Base] Base/Variant.hpp")
     SECTION("operator=(T&&) changes alternative on type mismatch")
     {
         using namespace VariantTest;
-        using V = sf::base::Variant<Tracker, OtherAlt>;
+        using V = za::Variant<Tracker, OtherAlt>;
 
         V v{Tracker{1}};
 
@@ -257,5 +336,274 @@ TEST_CASE("[Base] Base/Variant.hpp")
         CHECK(Tracker::dtor == 1);
         CHECK(v.is<OtherAlt>());
         CHECK(v.as<OtherAlt>().x == 7);
+    }
+
+    SECTION("Assignment across alternatives destroys the old value (trivial assignment, non-trivial destructor)")
+    {
+        using namespace VariantTest;
+        using V = za::Variant<int, DtorCounter>;
+
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_COPY_ASSIGNABLE(V));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_MOVE_ASSIGNABLE(V));
+
+        V a{DtorCounter{}};
+        V b{5};
+
+        DtorCounter::dtorCount = 0;
+        a                      = b;
+
+        CHECK(a.is<int>());
+        CHECK(a.as<int>() == 5);
+        CHECK(DtorCounter::dtorCount == 1);
+
+        a = DtorCounter{};
+
+        DtorCounter::dtorCount = 0;
+        a                      = static_cast<V&&>(b);
+
+        CHECK(a.is<int>());
+        CHECK(DtorCounter::dtorCount == 1);
+    }
+
+    SECTION("linearVisit returning const and rvalue references")
+    {
+        using namespace VariantTest;
+
+        static constexpr int fallback = 0;
+
+        const za::Variant<int, float> cv{5};
+
+        const int& r = cv.linearVisit([](const auto& x) -> const int&
+        {
+            if constexpr (ZA_IS_SAME(ZA_REMOVE_CVREF(decltype(x)), int))
+                return x;
+            else
+                return fallback;
+        });
+
+        CHECK(&r == &cv.as<int>());
+
+        za::Variant<int> v{7};
+        int&& rr = static_cast<za::Variant<int>&&>(v).linearVisit([](int&& x) -> int&& { return static_cast<int&&>(x); });
+
+        CHECK(&rr == &v.as<int>());
+    }
+
+    SECTION("linearVisit moves (never copies) a by-value result")
+    {
+        using namespace VariantTest;
+
+        za::Variant<int, OtherAlt> v{5};
+
+        Tracker::reset();
+        const Tracker t = v.linearVisit([](const auto&) { return Tracker{3}; });
+
+        CHECK(t.tag == 3);
+        CHECK(Tracker::copyCtor == 0);
+        CHECK(Tracker::moveCtor == 1);
+        CHECK(Tracker::dtor == 1); // the internal result buffer
+    }
+
+#ifdef __cpp_exceptions
+    SECTION("linearVisit does not destroy an unconstructed result if the visitor throws")
+    {
+        using namespace VariantTest;
+
+        za::Variant<int, OtherAlt> v{5};
+
+        Tracker::reset();
+
+        bool caught = false;
+
+        try
+        {
+            (void)v.linearVisit([](const auto&) -> Tracker { throw 42; });
+        } catch (const int)
+        {
+            caught = true;
+        }
+
+        CHECK(caught);
+        CHECK(Tracker::dtor == 0);
+    }
+#endif
+
+    SECTION("linearVisit supports move-only results")
+    {
+        using namespace VariantTest;
+
+        za::Variant<int, OtherAlt> v{OtherAlt{4}};
+
+        const MoveOnlyResult result = v.linearVisit([](const auto& x)
+        {
+            if constexpr (ZA_IS_SAME(ZA_REMOVE_CVREF(decltype(x)), int))
+                return MoveOnlyResult{x};
+            else
+                return MoveOnlyResult{x.x};
+        });
+
+        CHECK(result.value == 4);
+    }
+
+    SECTION("recursiveMatch and linearMatch")
+    {
+        using namespace VariantTest;
+
+        za::Variant<int, OtherAlt> v{OtherAlt{3}};
+
+        CHECK(v.recursiveMatch([](int x) { return x; }, [](const OtherAlt& o) { return o.x * 10; }) == 30);
+        CHECK(v.linearMatch([](int x) { return x; }, [](const OtherAlt& o) { return o.x * 10; }) == 30);
+
+        // Reference results are forwarded as-is
+        int& r = v.linearMatch([](int& x) -> int& { return x; }, [](OtherAlt& o) -> int& { return o.x; });
+        STATIC_CHECK(ZA_IS_SAME(decltype(v.recursiveMatch([](int& x) -> int& { return x; },
+                                                          [](OtherAlt& o) -> int& { return o.x; })),
+                                int&));
+
+        CHECK(&r == &v.as<OtherAlt>().x);
+    }
+
+    SECTION("Construction and assignment only accept exact alternatives")
+    {
+        using namespace VariantTest;
+        using V = za::Variant<int, float>;
+
+        STATIC_CHECK(ZA_IS_CONSTRUCTIBLE(V, int));
+        STATIC_CHECK(ZA_IS_CONSTRUCTIBLE(V, const float&));
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(V, double));
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(V, OtherAlt));
+
+        STATIC_CHECK(ZA_IS_ASSIGNABLE(V&, int));
+        STATIC_CHECK(ZA_IS_ASSIGNABLE(V&, const float&));
+        STATIC_CHECK(!ZA_IS_ASSIGNABLE(V&, double));
+        STATIC_CHECK(!ZA_IS_ASSIGNABLE(V&, OtherAlt));
+    }
+
+    SECTION("recursiveVisit dispatches correctly for any alternative count")
+    {
+        using namespace VariantTest;
+
+        // Counts around the boundaries of the 5-way and 10-way unrolled chunks
+        CHECK(recursiveVisitHitsEveryAlternative<1>());
+        CHECK(recursiveVisitHitsEveryAlternative<4>());
+        CHECK(recursiveVisitHitsEveryAlternative<5>());
+        CHECK(recursiveVisitHitsEveryAlternative<6>());
+        CHECK(recursiveVisitHitsEveryAlternative<9>());
+        CHECK(recursiveVisitHitsEveryAlternative<10>());
+        CHECK(recursiveVisitHitsEveryAlternative<11>());
+        CHECK(recursiveVisitHitsEveryAlternative<15>());
+        CHECK(recursiveVisitHitsEveryAlternative<16>());
+        CHECK(recursiveVisitHitsEveryAlternative<20>());
+        CHECK(recursiveVisitHitsEveryAlternative<21>());
+    }
+
+    SECTION("Special members are only available if all alternatives support them")
+    {
+        struct MoveOnly // non-trivial, to exercise the user-provided special member path
+        {
+            MoveOnly() = default;
+
+            // NOLINTNEXTLINE(modernize-use-equals-default)
+            MoveOnly(MoveOnly&&) noexcept
+            {
+            }
+
+            // NOLINTNEXTLINE(modernize-use-equals-default)
+            MoveOnly& operator=(MoveOnly&&) noexcept
+            {
+                return *this;
+            }
+        };
+
+        struct ConstMember // copy/move constructible, but not assignable
+        {
+            const int i;
+
+            // NOLINTNEXTLINE(modernize-use-equals-default)
+            ~ConstMember()
+            {
+            }
+        };
+
+        struct TrivialConstMember // same, via the trivial special member path
+        {
+            const int i;
+        };
+
+        STATIC_CHECK(!ZA_IS_COPY_CONSTRUCTIBLE(za::Variant<MoveOnly, int>));
+        STATIC_CHECK(!ZA_IS_COPY_ASSIGNABLE(za::Variant<MoveOnly, int>));
+        STATIC_CHECK(ZA_IS_MOVE_CONSTRUCTIBLE(za::Variant<MoveOnly, int>));
+        STATIC_CHECK(ZA_IS_MOVE_ASSIGNABLE(za::Variant<MoveOnly, int>));
+
+        STATIC_CHECK(ZA_IS_COPY_CONSTRUCTIBLE(za::Variant<ConstMember, int>));
+        STATIC_CHECK(!ZA_IS_COPY_ASSIGNABLE(za::Variant<ConstMember, int>));
+        STATIC_CHECK(ZA_IS_MOVE_CONSTRUCTIBLE(za::Variant<ConstMember, int>));
+        STATIC_CHECK(!ZA_IS_MOVE_ASSIGNABLE(za::Variant<ConstMember, int>));
+
+        STATIC_CHECK(ZA_IS_COPY_CONSTRUCTIBLE(za::Variant<TrivialConstMember, int>));
+        STATIC_CHECK(!ZA_IS_COPY_ASSIGNABLE(za::Variant<TrivialConstMember, int>));
+        STATIC_CHECK(!ZA_IS_MOVE_ASSIGNABLE(za::Variant<TrivialConstMember, int>));
+
+        za::Variant<MoveOnly, int> v0{MoveOnly{}};
+        za::Variant<MoveOnly, int> v1{static_cast<za::Variant<MoveOnly, int>&&>(v0)};
+        v0 = static_cast<za::Variant<MoveOnly, int>&&>(v1);
+        CHECK(v0.is<MoveOnly>());
+    }
+
+    SECTION("Duplicate alternatives are accessed and visited by index")
+    {
+        using V = za::Variant<int, float, int>;
+
+        const V v{za::inPlaceIndex<2>, 42};
+        CHECK(v.hasIndex(2));
+        CHECK(v.getByIndex<2>() == 42);
+
+        CHECK(v.linearVisit([](const auto& x) { return static_cast<int>(x); }) == 42);
+        CHECK(v.recursiveVisit([](const auto& x) { return static_cast<int>(x); }) == 42);
+
+        V copy{v};
+        CHECK(copy.hasIndex(2));
+        CHECK(copy.getByIndex<2>() == 42);
+
+        copy = V{za::inPlaceIndex<0>, 7};
+        CHECK(copy.hasIndex(0));
+        CHECK(copy.getByIndex<0>() == 7);
+    }
+
+    SECTION("Alternatives are constructed with parentheses, like Optional")
+    {
+        struct ListOrPair
+        {
+            int kind;
+
+            ListOrPair(za::InitializerList<int>) : kind{0}
+            {
+            }
+
+            ListOrPair(int, int) : kind{1}
+            {
+            }
+        };
+
+        struct Aggregate
+        {
+            int   i;
+            float f;
+        };
+
+        // Not hijacked by the initializer-list constructor
+        const za::Variant<ListOrPair, int> v0{za::inPlaceIndex<0>, 3, 4};
+        CHECK(v0.as<ListOrPair>().kind == 1);
+
+        // No narrowing error (pointer-to-`bool` is a narrowing conversion, but not a lossy one)
+        const int                    x = 0;
+        const int* const             p = &x;
+        const za::Variant<bool, int> v1{za::inPlaceIndex<0>, p};
+        CHECK(v1.as<bool>());
+
+        // Aggregates still work (parenthesized aggregate initialization)
+        const za::Variant<Aggregate, int> v2{za::inPlaceIndex<0>, 1, 2.f};
+        CHECK(v2.as<Aggregate>().i == 1);
+        CHECK(v2.as<Aggregate>().f == 2.f);
     }
 }

@@ -4,19 +4,19 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/System/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
-#include "SFML/Base/Builtin/Unreachable.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Unreachable.hpp"
 
 
 namespace tsurv
 {
-/////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////
 struct DrillDirection
 {
-    enum [[nodiscard]] Enum : sf::base::U8
+    enum [[nodiscard]] Enum : za::U8
     {
         Left  = 0u,
         Right = 1u,
@@ -25,12 +25,12 @@ struct DrillDirection
 };
 
 
-/////////////////////////////////////////////////////////////
-inline constexpr sf::base::SizeT drillDirectionCount = 3u;
+////////////////////////////////////////////////////////////
+inline constexpr za::SizeT drillDirectionCount = 3u;
 
 
-/////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr sf::Vec2i drillDirectionToVec2i(const DrillDirection::Enum direction)
+////////////////////////////////////////////////////////////
+[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr za::Vec2i drillDirectionToVec2i(const DrillDirection::Enum direction)
 {
     switch (direction)
     {
@@ -41,7 +41,7 @@ inline constexpr sf::base::SizeT drillDirectionCount = 3u;
         case DrillDirection::Down:
             return {0, 1};
         default:
-            SFML_BASE_UNREACHABLE();
+            ZA_UNREACHABLE();
     }
 }
 

@@ -1,25 +1,28 @@
-#include "StringifySfBaseStringUtil.hpp"
 #include "StringifyStringViewUtil.hpp"
+#include "StringifyZbStringUtil.hpp"
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/Scn/Scn.hpp"
+#include "Zancle/Scn/Scn.hpp"
 
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/Radix.hpp"
-#include "SFML/Base/Scn/ScnNumeric.hpp"
-#include "SFML/Base/Scn/ScnString.hpp"
-#include "SFML/Base/Scn/ScnStringSource.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
+#include "Zancle/Scn/ScnNumeric.hpp"
+#include "Zancle/Scn/ScnString.hpp"
+#include "Zancle/Scn/ScnStringSource.hpp"
+
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/Radix.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
 namespace
 {
-[[nodiscard]] sf::base::ScnStringSource stringSource(sf::base::StringView v)
+[[nodiscard]] za::ScnStringSource stringSource(za::StringView v)
 {
-    return sf::base::ScnStringSource{v};
+    return za::ScnStringSource{v};
 }
 
 
@@ -30,11 +33,11 @@ namespace
 class NonContiguousSource
 {
 public:
-    explicit NonContiguousSource(sf::base::StringView v) noexcept : m_inner{v}
+    explicit NonContiguousSource(za::StringView v) noexcept : m_inner{v}
     {
     }
 
-    [[nodiscard]] sf::base::Optional<char> peek() const noexcept
+    [[nodiscard]] za::Optional<char> peek() const noexcept
     {
         return m_inner.peek();
     }
@@ -45,14 +48,14 @@ public:
     }
 
 private:
-    sf::base::ScnStringSource m_inner;
+    za::ScnStringSource m_inner;
 };
 
-static_assert(sf::base::ScnSource<NonContiguousSource>);
-static_assert(!sf::base::ContiguousScnSource<NonContiguousSource>);
+static_assert(za::ScnSource<NonContiguousSource>);
+static_assert(!za::ContiguousScnSource<NonContiguousSource>);
 
-static_assert(sf::base::ScnSource<sf::base::ScnStringSource>);
-static_assert(sf::base::ContiguousScnSource<sf::base::ScnStringSource>);
+static_assert(za::ScnSource<za::ScnStringSource>);
+static_assert(za::ContiguousScnSource<za::ScnStringSource>);
 
 namespace customscn
 {
@@ -62,10 +65,10 @@ struct MyVec2
     int y = 0;
 };
 
-inline bool scnArg(sf::base::ScnStringSource& src, MyVec2& out)
+inline bool scnArg(za::ScnStringSource& src, MyVec2& out)
 {
     // Format: `x,y`
-    if (!sf::base::scnInto(src, out.x))
+    if (!za::scnInto(src, out.x))
         return false;
 
     auto c = src.peek();
@@ -73,7 +76,7 @@ inline bool scnArg(sf::base::ScnStringSource& src, MyVec2& out)
         return false;
 
     src.consume();
-    return sf::base::scnInto(src, out.y);
+    return za::scnInto(src, out.y);
 }
 
 struct BaseValue
@@ -85,9 +88,9 @@ struct DerivedValue : BaseValue
 {
 };
 
-inline bool scnArg(sf::base::ScnStringSource& src, BaseValue& out)
+inline bool scnArg(za::ScnStringSource& src, BaseValue& out)
 {
-    return sf::base::scnInto(src, out.value);
+    return za::scnInto(src, out.value);
 }
 } // namespace customscn
 
@@ -99,23 +102,23 @@ TEST_CASE("[Base] Scn - empty input")
 {
     auto src = stringSource({});
 
-    CHECK(sf::base::scnAtEnd(src));
+    CHECK(za::scnAtEnd(src));
     CHECK(src.bytesConsumed() == 0u);
 
     char c = 0;
-    CHECK_FALSE(sf::base::scnInto(src, c));
+    CHECK_FALSE(za::scnInto(src, c));
 
-    sf::base::String s;
-    CHECK_FALSE(sf::base::scnInto(src, s));
+    za::String s;
+    CHECK_FALSE(za::scnInto(src, s));
 
     int n = 0;
-    CHECK_FALSE(sf::base::scnInto(src, n));
+    CHECK_FALSE(za::scnInto(src, n));
 
     bool b = true;
-    CHECK_FALSE(sf::base::scnInto(src, b));
+    CHECK_FALSE(za::scnInto(src, b));
 
-    CHECK_FALSE(sf::base::scn<int>(src).hasValue());
-    CHECK_FALSE(sf::base::scn<sf::base::String>(src).hasValue());
+    CHECK_FALSE(za::scn<int>(src).hasValue());
+    CHECK_FALSE(za::scn<za::String>(src).hasValue());
 }
 
 
@@ -125,20 +128,20 @@ TEST_CASE("[Base] Scn - scnArg<char> does NOT skip whitespace")
     auto src = stringSource("  ab");
 
     char c = 0;
-    CHECK(sf::base::scnInto(src, c));
+    CHECK(za::scnInto(src, c));
     CHECK(c == ' ');
 
-    CHECK(sf::base::scnInto(src, c));
+    CHECK(za::scnInto(src, c));
     CHECK(c == ' ');
 
-    CHECK(sf::base::scnInto(src, c));
+    CHECK(za::scnInto(src, c));
     CHECK(c == 'a');
 
-    CHECK(sf::base::scnInto(src, c));
+    CHECK(za::scnInto(src, c));
     CHECK(c == 'b');
 
-    CHECK_FALSE(sf::base::scnInto(src, c));
-    CHECK(sf::base::scnAtEnd(src));
+    CHECK_FALSE(za::scnInto(src, c));
+    CHECK(za::scnAtEnd(src));
 }
 
 
@@ -149,45 +152,45 @@ TEST_CASE("[Base] Scn - scnArg<String> reads whitespace-delimited token")
     {
         auto src = stringSource("foo bar baz");
 
-        const auto a = sf::base::scn<sf::base::String>(src);
+        const auto a = za::scn<za::String>(src);
         REQUIRE(a.hasValue());
-        CHECK(*a == sf::base::String{"foo"});
+        CHECK(*a == za::String{"foo"});
 
-        const auto b = sf::base::scn<sf::base::String>(src);
+        const auto b = za::scn<za::String>(src);
         REQUIRE(b.hasValue());
-        CHECK(*b == sf::base::String{"bar"});
+        CHECK(*b == za::String{"bar"});
 
-        const auto c = sf::base::scn<sf::base::String>(src);
+        const auto c = za::scn<za::String>(src);
         REQUIRE(c.hasValue());
-        CHECK(*c == sf::base::String{"baz"});
+        CHECK(*c == za::String{"baz"});
 
-        CHECK_FALSE(sf::base::scn<sf::base::String>(src).hasValue());
+        CHECK_FALSE(za::scn<za::String>(src).hasValue());
     }
 
     SUBCASE("leading whitespace is skipped")
     {
         auto src = stringSource("   hello\tworld\n");
 
-        const auto a = sf::base::scn<sf::base::String>(src);
+        const auto a = za::scn<za::String>(src);
         REQUIRE(a.hasValue());
-        CHECK(*a == sf::base::String{"hello"});
+        CHECK(*a == za::String{"hello"});
 
-        const auto b = sf::base::scn<sf::base::String>(src);
+        const auto b = za::scn<za::String>(src);
         REQUIRE(b.hasValue());
-        CHECK(*b == sf::base::String{"world"});
+        CHECK(*b == za::String{"world"});
 
-        CHECK_FALSE(sf::base::scn<sf::base::String>(src).hasValue());
+        CHECK_FALSE(za::scn<za::String>(src).hasValue());
     }
 
     SUBCASE("trailing whitespace produces a final token then EOF")
     {
         auto src = stringSource("only   ");
 
-        const auto a = sf::base::scn<sf::base::String>(src);
+        const auto a = za::scn<za::String>(src);
         REQUIRE(a.hasValue());
-        CHECK(*a == sf::base::String{"only"});
+        CHECK(*a == za::String{"only"});
 
-        CHECK_FALSE(sf::base::scn<sf::base::String>(src).hasValue());
+        CHECK_FALSE(za::scn<za::String>(src).hasValue());
     }
 }
 
@@ -195,21 +198,21 @@ TEST_CASE("[Base] Scn - scnArg<String> reads whitespace-delimited token")
 ////////////////////////////////////////////////////////////
 TEST_CASE("[Base] Scn - scnReadLine")
 {
-    using sf::base::scnReadLine;
+    using za::scnReadLine;
 
     SUBCASE("multiple lines, LF endings")
     {
         auto src = stringSource("alpha\nbeta\ngamma\n");
 
-        sf::base::String line;
+        za::String line;
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"alpha"});
+        CHECK(line == za::String{"alpha"});
 
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"beta"});
+        CHECK(line == za::String{"beta"});
 
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"gamma"});
+        CHECK(line == za::String{"gamma"});
 
         CHECK_FALSE(scnReadLine(src, line));
     }
@@ -218,24 +221,24 @@ TEST_CASE("[Base] Scn - scnReadLine")
     {
         auto src = stringSource("alpha\r\nbeta\r\n");
 
-        sf::base::String line;
+        za::String line;
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"alpha\r"});
+        CHECK(line == za::String{"alpha\r"});
 
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"beta\r"});
+        CHECK(line == za::String{"beta\r"});
     }
 
     SUBCASE("missing trailing newline still returns the last line")
     {
         auto src = stringSource("first\nlast-no-newline");
 
-        sf::base::String line;
+        za::String line;
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"first"});
+        CHECK(line == za::String{"first"});
 
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"last-no-newline"});
+        CHECK(line == za::String{"last-no-newline"});
 
         CHECK_FALSE(scnReadLine(src, line));
     }
@@ -244,7 +247,7 @@ TEST_CASE("[Base] Scn - scnReadLine")
     {
         auto src = stringSource("\n\nx\n");
 
-        sf::base::String line;
+        za::String line;
         CHECK(scnReadLine(src, line));
         CHECK(line.empty());
 
@@ -252,7 +255,7 @@ TEST_CASE("[Base] Scn - scnReadLine")
         CHECK(line.empty());
 
         CHECK(scnReadLine(src, line));
-        CHECK(line == sf::base::String{"x"});
+        CHECK(line == za::String{"x"});
 
         CHECK_FALSE(scnReadLine(src, line));
     }
@@ -266,41 +269,41 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
     {
         auto src = stringSource("42 -7 100");
 
-        CHECK(*sf::base::scn<int>(src) == 42);
-        CHECK(*sf::base::scn<int>(src) == -7);
-        CHECK(*sf::base::scn<int>(src) == 100);
+        CHECK(*za::scn<int>(src) == 42);
+        CHECK(*za::scn<int>(src) == -7);
+        CHECK(*za::scn<int>(src) == 100);
 
-        CHECK_FALSE(sf::base::scn<int>(src).hasValue());
+        CHECK_FALSE(za::scn<int>(src).hasValue());
     }
 
     SUBCASE("stops at first non-digit")
     {
         auto src = stringSource("123.45");
 
-        const auto a = sf::base::scn<int>(src);
+        const auto a = za::scn<int>(src);
         REQUIRE(a.hasValue());
         CHECK(*a == 123);
 
         // The '.' is still on the source -- it is not a valid int byte.
-        CHECK_FALSE(sf::base::scn<int>(src).hasValue());
+        CHECK_FALSE(za::scn<int>(src).hasValue());
     }
 
     SUBCASE("non-numeric input fails")
     {
         auto src = stringSource("hello");
 
-        CHECK_FALSE(sf::base::scn<int>(src).hasValue());
+        CHECK_FALSE(za::scn<int>(src).hasValue());
     }
 
     SUBCASE("unsigned rejects negative")
     {
         auto src = stringSource("-1x");
 
-        CHECK_FALSE(sf::base::scn<unsigned int>(src).hasValue());
+        CHECK_FALSE(za::scn<unsigned int>(src).hasValue());
         CHECK(src.bytesConsumed() == 2u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'x');
     }
 
@@ -308,7 +311,7 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
     {
         auto src = stringSource("-2147483648");
 
-        const auto v = sf::base::scn<int>(src);
+        const auto v = za::scn<int>(src);
         REQUIRE(v.hasValue());
         CHECK(*v == -2'147'483'648);
     }
@@ -318,31 +321,31 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
         auto src = stringSource("-2147483649x");
 
         int v = 123;
-        CHECK_FALSE(sf::base::scnInto(src, v));
+        CHECK_FALSE(za::scnInto(src, v));
         CHECK(v == 123);
         CHECK(src.bytesConsumed() == 11u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'x');
     }
 
     SUBCASE("many leading zeroes are accepted")
     {
-        sf::base::String input;
-        for (sf::base::SizeT i = 0u; i < 32u; ++i)
+        za::String input;
+        for (za::SizeT i = 0u; i < 32u; ++i)
             input.append('0');
         input.append("1x");
 
         auto src = stringSource(input.toStringView());
 
         unsigned v = 123u;
-        CHECK(sf::base::scnInto(src, v));
+        CHECK(za::scnInto(src, v));
         CHECK(v == 1u);
         CHECK(src.bytesConsumed() == 33u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'x');
     }
 
@@ -351,12 +354,12 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
         auto src = stringSource("99999999999999999999999999999999x");
 
         unsigned v = 123u;
-        CHECK_FALSE(sf::base::scnInto(src, v));
+        CHECK_FALSE(za::scnInto(src, v));
         CHECK(v == 123u);
         CHECK(src.bytesConsumed() == 32u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'x');
     }
 }
@@ -365,13 +368,13 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
 ////////////////////////////////////////////////////////////
 TEST_CASE("[Base] Scn - scnRadix")
 {
-    using sf::base::Radix;
-    using sf::base::scnRadix;
+    using za::Radix;
+    using za::scnRadix;
 
     SUBCASE("hex lowercase")
     {
-        auto            src = stringSource("abcd");
-        sf::base::SizeT v   = 0u;
+        auto      src = stringSource("abcd");
+        za::SizeT v   = 0u;
         CHECK(scnRadix(src, v, Radix::Hex));
         CHECK(v == 0xab'cdu);
     }
@@ -380,11 +383,11 @@ TEST_CASE("[Base] Scn - scnRadix")
     {
         auto src = stringSource("ff\n0\n");
 
-        sf::base::SizeT v = 0u;
+        za::SizeT v = 0u;
         CHECK(scnRadix(src, v, Radix::Hex));
         CHECK(v == 0xffu);
 
-        sf::base::scnSkipWhitespace(src);
+        za::scnSkipWhitespace(src);
 
         CHECK(scnRadix(src, v, Radix::Hex));
         CHECK(v == 0u);
@@ -408,8 +411,8 @@ TEST_CASE("[Base] Scn - scnRadix")
 
     SUBCASE("overlong radix digit run is consumed and rejected")
     {
-        sf::base::String input;
-        for (sf::base::SizeT i = 0u; i < 70u; ++i)
+        za::String input;
+        for (za::SizeT i = 0u; i < 70u; ++i)
             input.append('f');
         input.append('z');
 
@@ -421,7 +424,7 @@ TEST_CASE("[Base] Scn - scnRadix")
         CHECK(src.bytesConsumed() == 70u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'z');
     }
 
@@ -431,8 +434,8 @@ TEST_CASE("[Base] Scn - scnRadix")
         // since the accumulated value stays in range. The previous
         // scratch-buffer impl rejected this once the run exceeded
         // `scnNumericScratchSize`.
-        sf::base::String input;
-        for (sf::base::SizeT i = 0u; i < 200u; ++i)
+        za::String input;
+        for (za::SizeT i = 0u; i < 200u; ++i)
             input.append('0');
         input.append("ff");
 
@@ -446,8 +449,8 @@ TEST_CASE("[Base] Scn - scnRadix")
 
     SUBCASE("octal with leading zeroes")
     {
-        sf::base::String input;
-        for (sf::base::SizeT i = 0u; i < 100u; ++i)
+        za::String input;
+        for (za::SizeT i = 0u; i < 100u; ++i)
             input.append('0');
         input.append("17");
 
@@ -460,8 +463,8 @@ TEST_CASE("[Base] Scn - scnRadix")
 
     SUBCASE("binary with leading zeroes")
     {
-        sf::base::String input;
-        for (sf::base::SizeT i = 0u; i < 100u; ++i)
+        za::String input;
+        for (za::SizeT i = 0u; i < 100u; ++i)
             input.append('0');
         input.append("1011");
 
@@ -481,34 +484,34 @@ TEST_CASE("[Base] Scn - float parsing")
     {
         auto src = stringSource("3.14 -2.5 0.0");
 
-        CHECK(*sf::base::scn<double>(src) == tst::Approx(3.14));
-        CHECK(*sf::base::scn<double>(src) == tst::Approx(-2.5));
-        CHECK(*sf::base::scn<double>(src) == tst::Approx(0.0));
+        CHECK(*za::scn<double>(src) == tst::Approx(3.14));
+        CHECK(*za::scn<double>(src) == tst::Approx(-2.5));
+        CHECK(*za::scn<double>(src) == tst::Approx(0.0));
     }
 
     SUBCASE("integer-only is accepted")
     {
         auto src = stringSource("42");
 
-        CHECK(*sf::base::scn<float>(src) == tst::Approx(42.0));
+        CHECK(*za::scn<float>(src) == tst::Approx(42.0));
     }
 
     SUBCASE("overlong float token is consumed and rejected")
     {
-        sf::base::String input;
-        for (sf::base::SizeT i = 0u; i < 45u; ++i)
+        za::String input;
+        for (za::SizeT i = 0u; i < 45u; ++i)
             input.append('1');
         input.append(".25x");
 
         auto src = stringSource(input.toStringView());
 
         double v = 12.0;
-        CHECK_FALSE(sf::base::scnInto(src, v));
+        CHECK_FALSE(za::scnInto(src, v));
         CHECK(v == tst::Approx(12.0));
         CHECK(src.bytesConsumed() == 48u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'x');
     }
 }
@@ -521,36 +524,36 @@ TEST_CASE("[Base] Scn - bool parsing")
     {
         auto src = stringSource("true false true");
 
-        CHECK(*sf::base::scn<bool>(src) == true);
-        CHECK(*sf::base::scn<bool>(src) == false);
-        CHECK(*sf::base::scn<bool>(src) == true);
+        CHECK(*za::scn<bool>(src) == true);
+        CHECK(*za::scn<bool>(src) == false);
+        CHECK(*za::scn<bool>(src) == true);
     }
 
     SUBCASE("digit form")
     {
         auto src = stringSource("0 1 0");
 
-        CHECK(*sf::base::scn<bool>(src) == false);
-        CHECK(*sf::base::scn<bool>(src) == true);
-        CHECK(*sf::base::scn<bool>(src) == false);
+        CHECK(*za::scn<bool>(src) == false);
+        CHECK(*za::scn<bool>(src) == true);
+        CHECK(*za::scn<bool>(src) == false);
     }
 
     SUBCASE("garbage rejected")
     {
         auto src = stringSource("hello");
 
-        CHECK_FALSE(sf::base::scn<bool>(src).hasValue());
+        CHECK_FALSE(za::scn<bool>(src).hasValue());
     }
 
     SUBCASE("'truncated' literal fails")
     {
         auto src = stringSource("trux");
 
-        CHECK_FALSE(sf::base::scn<bool>(src).hasValue());
+        CHECK_FALSE(za::scn<bool>(src).hasValue());
         CHECK(src.bytesConsumed() == 3u);
 
         char c = '\0';
-        CHECK(sf::base::scnInto(src, c));
+        CHECK(za::scnInto(src, c));
         CHECK(c == 'x');
     }
 }
@@ -563,20 +566,20 @@ TEST_CASE("[Base] Scn - scnSkipPast")
     {
         auto src = stringSource("garbage:value");
 
-        sf::base::scnSkipPast(src, ':');
+        za::scnSkipPast(src, ':');
 
-        const auto tok = sf::base::scn<sf::base::String>(src);
+        const auto tok = za::scn<za::String>(src);
         REQUIRE(tok.hasValue());
-        CHECK(*tok == sf::base::String{"value"});
+        CHECK(*tok == za::String{"value"});
     }
 
     SUBCASE("delimiter not present: drain the source")
     {
         auto src = stringSource("no-delim");
 
-        sf::base::scnSkipPast(src, ':');
+        za::scnSkipPast(src, ':');
 
-        CHECK(sf::base::scnAtEnd(src));
+        CHECK(za::scnAtEnd(src));
     }
 }
 
@@ -586,20 +589,20 @@ TEST_CASE("[Base] Scn - mixed value types in one source")
 {
     auto src = stringSource("42 hello 3.14 true x");
 
-    CHECK(*sf::base::scn<int>(src) == 42);
+    CHECK(*za::scn<int>(src) == 42);
 
-    const auto tok = sf::base::scn<sf::base::String>(src);
+    const auto tok = za::scn<za::String>(src);
     REQUIRE(tok.hasValue());
-    CHECK(*tok == sf::base::String{"hello"});
+    CHECK(*tok == za::String{"hello"});
 
-    CHECK(*sf::base::scn<double>(src) == tst::Approx(3.14));
-    CHECK(*sf::base::scn<bool>(src) == true);
+    CHECK(*za::scn<double>(src) == tst::Approx(3.14));
+    CHECK(*za::scn<bool>(src) == true);
 
     // `scnArg<char>` does not skip leading whitespace.
-    sf::base::scnSkipWhitespace(src);
+    za::scnSkipWhitespace(src);
 
     char c = 0;
-    CHECK(sf::base::scnInto(src, c));
+    CHECK(za::scnInto(src, c));
     CHECK(c == 'x');
 }
 
@@ -609,23 +612,23 @@ TEST_CASE("[Base] Scn - non-contiguous source takes the fallback path")
 {
     NonContiguousSource src{"hello world\nline2"};
 
-    sf::base::String tok;
-    CHECK(sf::base::scnInto(src, tok));
-    CHECK(tok == sf::base::String{"hello"});
+    za::String tok;
+    CHECK(za::scnInto(src, tok));
+    CHECK(tok == za::String{"hello"});
 
-    CHECK(sf::base::scnInto(src, tok));
-    CHECK(tok == sf::base::String{"world"});
+    CHECK(za::scnInto(src, tok));
+    CHECK(tok == za::String{"world"});
 
-    sf::base::String line;
-    CHECK(sf::base::scnReadLine(src, line));
+    za::String line;
+    CHECK(za::scnReadLine(src, line));
     // The next byte after "world" is '\n', so the line is empty -- but
     // `scnArg<String>` left the source positioned at the '\n' itself
     // since the trailing whitespace check stopped there. `scnReadLine`
     // therefore consumes the '\n' and returns an empty `line`.
     CHECK(line.empty());
 
-    CHECK(sf::base::scnReadLine(src, line));
-    CHECK(line == sf::base::String{"line2"});
+    CHECK(za::scnReadLine(src, line));
+    CHECK(line == za::String{"line2"});
 }
 
 
@@ -633,21 +636,21 @@ TEST_CASE("[Base] Scn - non-contiguous source takes the fallback path")
 TEST_CASE("[Base] Scn - long inputs (contiguous fast path)")
 {
     // Push a 4 KiB token through to exercise the bulk-append branch.
-    sf::base::String payload;
+    za::String payload;
     payload.reserve(4096u + 8u);
-    for (sf::base::SizeT i = 0u; i < 4096u; ++i)
+    for (za::SizeT i = 0u; i < 4096u; ++i)
         payload.append('a');
     payload.append(" tail");
 
-    auto src = sf::base::ScnStringSource{payload.toStringView()};
+    auto src = za::ScnStringSource{payload.toStringView()};
 
-    const auto tok = sf::base::scn<sf::base::String>(src);
+    const auto tok = za::scn<za::String>(src);
     REQUIRE(tok.hasValue());
     CHECK(tok->size() == 4096u);
 
-    const auto tail = sf::base::scn<sf::base::String>(src);
+    const auto tail = za::scn<za::String>(src);
     REQUIRE(tail.hasValue());
-    CHECK(*tail == sf::base::String{"tail"});
+    CHECK(*tail == za::String{"tail"});
 }
 
 
@@ -657,12 +660,12 @@ TEST_CASE("[Base] Scn - ScnStringSource bytesConsumed tracks position")
     auto src = stringSource("42 hello");
 
     CHECK(src.bytesConsumed() == 0u);
-    CHECK(*sf::base::scn<int>(src) == 42);
+    CHECK(*za::scn<int>(src) == 42);
     CHECK(src.bytesConsumed() == 2u);
 
-    sf::base::String tok;
-    CHECK(sf::base::scnInto(src, tok));
-    CHECK(tok == sf::base::String{"hello"});
+    za::String tok;
+    CHECK(za::scnInto(src, tok));
+    CHECK(tok == za::String{"hello"});
     CHECK(src.bytesConsumed() == 8u);
 }
 
@@ -674,7 +677,7 @@ TEST_CASE("[Base] Scn - ScnStringSource advance covers full range without overfl
     // which could wrap for huge `n`. The non-overflowing form
     // `n <= size() - m_pos` is exercised below at the boundary
     // (advance exactly to end, advance zero, advance after partial).
-    sf::base::ScnStringSource src{"abcdef"};
+    za::ScnStringSource src{"abcdef"};
 
     src.advance(0u);
     CHECK(src.bytesConsumed() == 0u);
@@ -682,13 +685,13 @@ TEST_CASE("[Base] Scn - ScnStringSource advance covers full range without overfl
 
     src.advance(3u);
     CHECK(src.bytesConsumed() == 3u);
-    CHECK(src.remaining() == sf::base::StringView{"def"});
+    CHECK(src.remaining() == za::StringView{"def"});
 
     // Boundary: advance exactly to end.
     src.advance(3u);
     CHECK(src.bytesConsumed() == 6u);
     CHECK(src.remaining().empty());
-    CHECK(sf::base::scnAtEnd(src));
+    CHECK(za::scnAtEnd(src));
 
     // Zero-advance at end is still valid.
     src.advance(0u);
@@ -701,7 +704,7 @@ TEST_CASE("[Base] Scn - ADL on a user-defined type via custom scnArg")
 {
     auto              src = stringSource("3,7");
     customscn::MyVec2 v{};
-    CHECK(sf::base::scnInto(src, v));
+    CHECK(za::scnInto(src, v));
     CHECK(v.x == 3);
     CHECK(v.y == 7);
 }
@@ -713,6 +716,6 @@ TEST_CASE("[Base] Scn - base-class ADL customization remains viable")
     auto src = stringSource("42");
 
     customscn::DerivedValue v{};
-    CHECK(sf::base::scnInto(src, v));
+    CHECK(za::scnInto(src, v));
     CHECK(v.value == 42);
 }

@@ -1,26 +1,26 @@
-#include <SFML/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
+#include <Zancle/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
 #include <string>
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Window/ContextSettings.hpp"
-#include "SFML/Window/Cursor.hpp"
-#include "SFML/Window/Event.hpp"
-#include "SFML/Window/SDLWindowBase.hpp"
-#include "SFML/Window/Vulkan.hpp"
-#include "SFML/Window/WindowHandle.hpp"
-#include "SFML/Window/WindowImpl.hpp"
+#include "Zancle/Window/ContextSettings.hpp"
+#include "Zancle/Window/Cursor.hpp"
+#include "Zancle/Window/Event.hpp"
+#include "Zancle/Window/SDLWindowBase.hpp"
+#include "Zancle/Window/Vulkan.hpp"
+#include "Zancle/Window/WindowHandle.hpp"
+#include "Zancle/Window/WindowImpl.hpp"
 
-#include "SFML/System/String.hpp"
-#include "SFML/System/Vector2.hpp"
+#include "Zancle/System/String.hpp"
+#include "Zancle/System/Vector2.hpp"
 
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Clamp.hpp"
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/UniquePtr.hpp"
+#include "Zancle/Diagnostic/Assert.hpp"
+#include "Zancle/Math/Clamp.hpp"
+#include "Zancle/Base/Macros.hpp"
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_surface.h>
@@ -33,14 +33,14 @@
 namespace
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::SDLWindowBase::Settings nullifyContextSettings(sf::SDLWindowBase::Settings windowSettings)
+[[nodiscard]] za::SDLWindowBase::Settings nullifyContextSettings(za::SDLWindowBase::Settings windowSettings)
 {
-    windowSettings.contextSettings = sf::ContextSettings{.depthBits         = 0,
+    windowSettings.contextSettings = za::ContextSettings{.depthBits         = 0,
                                                          .stencilBits       = 0,
                                                          .antiAliasingLevel = 0,
                                                          .majorVersion      = 0,
                                                          .minorVersion      = 0,
-                                                         .attributeFlags = sf::ContextSettings::Attribute{0xFF'FF'FF'FFu},
+                                                         .attributeFlags = za::ContextSettings::Attribute{0xFF'FF'FF'FFu},
                                                          .sRgbCapable = false};
 
     return windowSettings;
@@ -50,7 +50,7 @@ namespace
 } // namespace
 
 
-namespace sf
+namespace za
 {
 ////////////////////////////////////////////////////////////
 struct SDLWindowBase::Impl
@@ -69,27 +69,27 @@ struct SDLWindowBase::Impl
     {
         auto props = SDL_CreateProperties();
 
-#if defined(SFML_SYSTEM_WINDOWS)
+#if defined(ZA_SYSTEM_WINDOWS)
 
         SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, handle);
 
-#elif defined(SFML_SYSTEM_LINUX_OR_BSD)
+#elif defined(ZA_SYSTEM_LINUX_OR_BSD)
 
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X11_WINDOW_NUMBER, handle);
 
-#elif defined(SFML_SYSTEM_MACOS)
+#elif defined(ZA_SYSTEM_MACOS)
 
         SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_COCOA_WINDOW_POINTER, handle);
 
-#elif defined(SFML_SYSTEM_IOS)
+#elif defined(ZA_SYSTEM_IOS)
 
         // return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
 
-#elif defined(SFML_SYSTEM_ANDROID)
+#elif defined(ZA_SYSTEM_ANDROID)
 
         // return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);
 
-#elif defined(SFML_SYSTEM_EMSCRIPTEN)
+#elif defined(ZA_SYSTEM_EMSCRIPTEN)
 
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_CANVAS_ID, handle);
 
@@ -116,7 +116,7 @@ struct SDLWindowBase::Impl
         SDL_SetWindowPosition(sdlWindow, position.x, position.y);
     }
 
-    void setMinimumSize(const base::Optional<Vector2u> minimumSize) const
+    void setMinimumSize(const za::Optional<Vector2u> minimumSize) const
     {
         if (minimumSize.hasValue())
             SDL_SetWindowMinimumSize(sdlWindow, static_cast<int>(minimumSize->x), static_cast<int>(minimumSize->y));
@@ -124,7 +124,7 @@ struct SDLWindowBase::Impl
             SDL_SetWindowMinimumSize(sdlWindow, 0, 0);
     }
 
-    void setMaximumSize(const base::Optional<Vector2u> maximumSize) const
+    void setMaximumSize(const za::Optional<Vector2u> maximumSize) const
     {
         if (maximumSize.hasValue())
             SDL_SetWindowMaximumSize(sdlWindow, static_cast<int>(maximumSize->x), static_cast<int>(maximumSize->y));
@@ -140,20 +140,20 @@ struct SDLWindowBase::Impl
         return {x, y};
     }
 
-    [[nodiscard]] base::Optional<Vector2u> getMinimumSize() const
+    [[nodiscard]] za::Optional<Vector2u> getMinimumSize() const
     {
         int w{};
         int h{};
         SDL_GetWindowMinimumSize(sdlWindow, &w, &h);
-        return base::makeOptional<Vector2u>(static_cast<unsigned int>(w), static_cast<unsigned int>(h));
+        return za::makeOptional<Vector2u>(static_cast<unsigned int>(w), static_cast<unsigned int>(h));
     }
 
-    [[nodiscard]] base::Optional<Vector2u> getMaximumSize() const
+    [[nodiscard]] za::Optional<Vector2u> getMaximumSize() const
     {
         int w{};
         int h{};
         SDL_GetWindowMaximumSize(sdlWindow, &w, &h);
-        return base::makeOptional<Vector2u>(static_cast<unsigned int>(w), static_cast<unsigned int>(h));
+        return za::makeOptional<Vector2u>(static_cast<unsigned int>(w), static_cast<unsigned int>(h));
     }
 
     void setSize(const Vector2u size) const
@@ -199,28 +199,28 @@ struct SDLWindowBase::Impl
 
     [[nodiscard]] WindowHandle getNativeHandle() const
     {
-#if defined(SFML_SYSTEM_WINDOWS)
+#if defined(ZA_SYSTEM_WINDOWS)
 
         return static_cast<HWND__*>(
             SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWindow), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
 
-#elif defined(SFML_SYSTEM_LINUX_OR_BSD)
+#elif defined(ZA_SYSTEM_LINUX_OR_BSD)
 
         return SDL_GetNumberProperty(SDL_GetWindowProperties(sdlWindow), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
 
-#elif defined(SFML_SYSTEM_MACOS)
+#elif defined(ZA_SYSTEM_MACOS)
 
         return SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr);
 
-#elif defined(SFML_SYSTEM_IOS)
+#elif defined(ZA_SYSTEM_IOS)
 
         return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr);
 
-#elif defined(SFML_SYSTEM_ANDROID)
+#elif defined(ZA_SYSTEM_ANDROID)
 
         return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);
 
-#elif defined(SFML_SYSTEM_EMSCRIPTEN)
+#elif defined(ZA_SYSTEM_EMSCRIPTEN)
 
         // Window handle is int on Emscripten
         using WindowHandle = int;
@@ -233,7 +233,7 @@ struct SDLWindowBase::Impl
         SDL_SetWindowTitle(sdlWindow, title.toAnsiString<std::string>().data());
     }
 
-    void setIcon(const Vector2u size, const base::U8* pixels) const
+    void setIcon(const Vector2u size, const za::U8* pixels) const
     {
         SDL_Surface* iconSurface = SDL_CreateSurfaceFrom(static_cast<int>(size.x),
                                                          static_cast<int>(size.y),
@@ -249,7 +249,7 @@ struct SDLWindowBase::Impl
 
 
 ////////////////////////////////////////////////////////////
-SDLWindowBase::SDLWindowBase(base::UniquePtr<Impl>&& impl) : m_impl(SFML_BASE_MOVE(impl))
+SDLWindowBase::SDLWindowBase(za::UniquePtr<Impl>&& impl) : m_impl(ZA_MOVE(impl))
 {
     // Setup default behaviors (to get a consistent behavior across different implementations)
     setVisible(true);
@@ -263,13 +263,13 @@ SDLWindowBase::SDLWindowBase(base::UniquePtr<Impl>&& impl) : m_impl(SFML_BASE_MO
 
 ////////////////////////////////////////////////////////////
 SDLWindowBase::SDLWindowBase(const Settings& windowSettings) :
-SDLWindowBase(base::makeUnique<Impl>(nullifyContextSettings(windowSettings)))
+SDLWindowBase(za::makeUnique<Impl>(nullifyContextSettings(windowSettings)))
 {
 }
 
 
 ////////////////////////////////////////////////////////////
-SDLWindowBase::SDLWindowBase(WindowHandle handle) : SDLWindowBase(base::makeUnique<Impl>(handle))
+SDLWindowBase::SDLWindowBase(WindowHandle handle) : SDLWindowBase(za::makeUnique<Impl>(handle))
 {
 }
 
@@ -279,14 +279,14 @@ SDLWindowBase::~SDLWindowBase() = default;
 
 
 ////////////////////////////////////////////////////////////
-base::Optional<Event> SDLWindowBase::pollEvent()
+za::Optional<Event> SDLWindowBase::pollEvent()
 {
     return filterEvent(m_impl->pollEvent());
 }
 
 
 ////////////////////////////////////////////////////////////
-base::Optional<Event> SDLWindowBase::waitEvent(Time timeout)
+za::Optional<Event> SDLWindowBase::waitEvent(Time timeout)
 {
     return filterEvent(m_impl->waitEvent(timeout));
 }
@@ -343,21 +343,21 @@ void SDLWindowBase::setMinimumSize(const Vector2u& minimumSize)
         return minimumSize.x <= m_impl->getMaximumSize()->x && minimumSize.y <= m_impl->getMaximumSize()->y;
     };
 
-    SFML_BASE_ASSERT(validateMinimumSize() && "Minimum size cannot be bigger than the maximum size along either axis");
+    ZA_ASSERT(validateMinimumSize() && "Minimum size cannot be bigger than the maximum size along either axis");
 
-    m_impl->setMinimumSize(base::makeOptional(minimumSize));
+    m_impl->setMinimumSize(za::makeOptional(minimumSize));
     setSize(getSize());
 }
 
 
 ////////////////////////////////////////////////////////////
-void SDLWindowBase::setMinimumSize(const base::Optional<Vector2u>& minimumSize)
+void SDLWindowBase::setMinimumSize(const za::Optional<Vector2u>& minimumSize)
 {
     if (minimumSize.hasValue())
         setMinimumSize(*minimumSize);
     else
     {
-        m_impl->setMinimumSize(base::nullOpt);
+        m_impl->setMinimumSize(za::nullOpt);
         setSize(getSize());
     }
 }
@@ -374,21 +374,21 @@ void SDLWindowBase::setMaximumSize(const Vector2u& maximumSize)
         return maximumSize.x >= m_impl->getMinimumSize()->x && maximumSize.y >= m_impl->getMinimumSize()->y;
     };
 
-    SFML_BASE_ASSERT(validateMaximumSize() && "Maximum size cannot be smaller than the minimum size along either axis");
+    ZA_ASSERT(validateMaximumSize() && "Maximum size cannot be smaller than the minimum size along either axis");
 
-    m_impl->setMaximumSize(base::makeOptional(maximumSize));
+    m_impl->setMaximumSize(za::makeOptional(maximumSize));
     setSize(getSize());
 }
 
 
 ////////////////////////////////////////////////////////////
-void SDLWindowBase::setMaximumSize(const base::Optional<Vector2u>& maximumSize)
+void SDLWindowBase::setMaximumSize(const za::Optional<Vector2u>& maximumSize)
 {
     if (maximumSize.hasValue())
         setMinimumSize(*maximumSize);
     else
     {
-        m_impl->setMaximumSize(base::nullOpt);
+        m_impl->setMaximumSize(za::nullOpt);
         setSize(getSize());
     }
 }
@@ -402,7 +402,7 @@ void SDLWindowBase::setTitle(const String& title)
 
 
 ////////////////////////////////////////////////////////////
-void SDLWindowBase::setIcon(Vector2u size, const base::U8* pixels)
+void SDLWindowBase::setIcon(Vector2u size, const za::U8* pixels)
 {
     m_impl->setIcon(size, pixels);
 }
@@ -487,7 +487,7 @@ bool SDLWindowBase::createVulkanSurface(const Vulkan::VulkanSurfaceData& vulkanS
 
 
 ////////////////////////////////////////////////////////////
-base::Optional<Event> SDLWindowBase::filterEvent(base::Optional<Event> event)
+za::Optional<Event> SDLWindowBase::filterEvent(za::Optional<Event> event)
 {
     // Cache the new size if needed
     if (event.hasValue() && event->getIf<Event::Resized>())
@@ -496,4 +496,4 @@ base::Optional<Event> SDLWindowBase::filterEvent(base::Optional<Event> event)
     return event;
 }
 
-} // namespace sf
+} // namespace za

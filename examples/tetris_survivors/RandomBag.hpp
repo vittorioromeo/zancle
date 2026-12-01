@@ -4,8 +4,9 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Base/Algorithm/Shuffle.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Algorithm/Shuffle.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 namespace tsurv
@@ -14,7 +15,7 @@ namespace tsurv
 template <typename RandomIt>
 constexpr void shuffleBag(const RandomIt begin, const RandomIt end, auto&& rng)
 {
-    sf::base::shuffle(begin, end, [&rng](sf::base::SizeT min, sf::base::SizeT max) { return rng.getI(min, max); });
+    za::shuffle(begin, end, [&rng](za::SizeT min, za::SizeT max) { return rng.getI(min, max); });
 }
 
 

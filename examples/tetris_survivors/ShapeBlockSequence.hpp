@@ -4,13 +4,13 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Base/IntTypes.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 
 
 namespace tsurv
 {
 ////////////////////////////////////////////////////////////
-enum class [[nodiscard]] ShapeBlockSequence : sf::base::U8
+enum class [[nodiscard]] ShapeBlockSequence : za::U8
 {
     _ = 0u,
     A = 1u,

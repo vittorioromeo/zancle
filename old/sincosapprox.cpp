@@ -24,22 +24,22 @@ namespace
 
 [[nodiscard, gnu::always_inline, gnu::flatten, gnu::const]] constexpr float mysin(float x)
 {
-    float sign = 1.0f - 2.0f * (x > sf::base::pi);
-    x -= sf::base::pi * (x > sf::base::pi);
+    float sign = 1.0f - 2.0f * (x > za::pi);
+    x -= za::pi * (x > za::pi);
 
-    float mirror = sf::base::pi - x;
-    x            = (x > ::sf::base::halfPi) * mirror + (x <= ::sf::base::halfPi) * x;
+    float mirror = za::pi - x;
+    x            = (x > ::za::halfPi) * mirror + (x <= ::za::halfPi) * x;
 
     return sign * approxsin(x);
 }
 
 [[nodiscard, gnu::always_inline, gnu::flatten, gnu::const]] constexpr float mycos(float x)
 {
-    float sign = 1.0f - 2.0f * (x >= sf::base::pi);
-    x -= sf::base::pi * (x >= sf::base::pi);
+    float sign = 1.0f - 2.0f * (x >= za::pi);
+    x -= za::pi * (x >= za::pi);
 
-    float mirror     = sf::base::pi - x;
-    float use_mirror = x > ::sf::base::halfPi;
+    float mirror     = za::pi - x;
+    float use_mirror = x > ::za::halfPi;
     x                = use_mirror * mirror + (1.0f - use_mirror) * x;
     sign *= 1.0f - 2.0f * use_mirror;
 

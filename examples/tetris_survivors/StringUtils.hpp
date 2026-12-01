@@ -4,17 +4,18 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 namespace tsurv
 {
-/////////////////////////////////////////////////////////////
-[[nodiscard]] inline sf::base::String wrapText(const sf::base::StringView text, const sf::base::SizeT maxLineLength)
+////////////////////////////////////////////////////////////
+[[nodiscard]] inline za::String wrapText(const za::StringView text, const za::SizeT maxLineLength)
 {
-    sf::base::String result; // Use a single local variable for NRVO
+    za::String result; // Use a single local variable for NRVO
 
     // Handle trivial cases
     if (text.empty() || maxLineLength == 0)
@@ -22,33 +23,29 @@ namespace tsurv
 
     result.reserve(text.size());
 
-    sf::base::String currentLine;
-    sf::base::SizeT  currentPos = 0;
+    za::String currentLine;
+    za::SizeT  currentPos = 0;
 
     // Define our whitespace characters
-    constexpr sf::base::StringView whitespace = " \t\n\r";
+    constexpr za::StringView whitespace = " \t\n\r";
 
     while (currentPos < text.size())
     {
-        // 1. Find the start of the next word (skip leading whitespace)
-        const sf::base::SizeT wordStart = text.findFirstNotOf(whitespace, currentPos);
+        const za::SizeT wordStart = text.findFirstNotOf(whitespace, currentPos);
 
         // If no more words are found, we're done
-        if (wordStart == sf::base::StringView::nPos)
+        if (wordStart == za::StringView::nPos)
             break;
 
-        // 2. Find the end of the word
-        sf::base::SizeT wordEnd = text.findFirstOf(whitespace, wordStart);
-        if (wordEnd == sf::base::StringView::nPos)
+        za::SizeT wordEnd = text.findFirstOf(whitespace, wordStart);
+        if (wordEnd == za::StringView::nPos)
         {
             // This is the last word, so it extends to the end of the text
             wordEnd = text.size();
         }
 
-        // 3. Extract the word as a string_view (no copy made here)
-        const sf::base::StringView word = text.substrByPosLen(wordStart, wordEnd - wordStart);
+        const za::StringView word = text.substrByPosLen(wordStart, wordEnd - wordStart);
 
-        // 4. Decide where to place the word
         if (currentLine.empty())
         {
             // This is the first word of a new line
@@ -71,7 +68,6 @@ namespace tsurv
             currentLine.assign(word.data(), word.size());
         }
 
-        // 5. Advance our position in the input string_view
         currentPos = wordEnd;
     }
 

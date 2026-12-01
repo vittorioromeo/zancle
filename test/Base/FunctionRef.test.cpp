@@ -1,8 +1,10 @@
 #include "Tst/Tst.hpp"
 
-#include "SFML/Base/FunctionRef.hpp"
+#include "Zancle/Vocabulary/FunctionRef.hpp"
 
-#include "SFML/Base/Macros.hpp"
+#include "Zancle/Base/Macros.hpp"
+
+#include "Zancle/Trait/IsConvertible.hpp"
 
 
 namespace
@@ -35,6 +37,34 @@ int freeFunctionSum(int a, int b, int c)
 void freeFunctionVoid(int& out)
 {
     out = 777;
+}
+
+
+////////////////////////////////////////////////////////////
+long lastLong = 0;
+
+void freeFunctionTakingLong(const long x)
+{
+    lastLong = x;
+}
+
+
+////////////////////////////////////////////////////////////
+int globalValue = 7;
+
+int& freeFunctionReturningRef()
+{
+    return globalValue;
+}
+
+
+////////////////////////////////////////////////////////////
+[[gnu::noinline]] void clobberStack()
+{
+    volatile char buffer[256];
+
+    for (volatile char& c : buffer)
+        c = static_cast<char>(0xAB);
 }
 
 
@@ -75,21 +105,21 @@ struct CallableWithArgs
 
 
 ////////////////////////////////////////////////////////////
-int takesFunctionRef(sf::base::FunctionRef<int()> f)
+int takesFunctionRef(za::FunctionRef<int()> f)
 {
     return f();
 }
 
 
 ////////////////////////////////////////////////////////////
-int takesFunctionRefWithArg(sf::base::FunctionRef<int(int)> f, int x)
+int takesFunctionRefWithArg(za::FunctionRef<int(int)> f, int x)
 {
     return f(x);
 }
 
 
 ////////////////////////////////////////////////////////////
-int sumViaRef(sf::base::FunctionRef<int(int, int)> f)
+int sumViaRef(za::FunctionRef<int(int, int)> f)
 {
     return f(3, 4) + f(5, 6);
 }
@@ -98,36 +128,36 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
 {
     SECTION("Construction from free function pointer")
     {
-        sf::base::FunctionRef<int()> fr(freeFunction);
+        za::FunctionRef<int()> fr(freeFunction);
         CHECK(fr() == 42);
     }
 
     SECTION("Construction from free function with argument")
     {
-        sf::base::FunctionRef<int(int)> fr(freeFunctionWithArg);
+        za::FunctionRef<int(int)> fr(freeFunctionWithArg);
         CHECK(fr(5) == 10);
         CHECK(fr(-3) == -6);
     }
 
     SECTION("Construction from free function with multiple arguments")
     {
-        sf::base::FunctionRef<int(int, int, int)> fr(freeFunctionSum);
+        za::FunctionRef<int(int, int, int)> fr(freeFunctionSum);
         CHECK(fr(1, 2, 3) == 6);
         CHECK(fr(10, 20, 30) == 60);
     }
 
     SECTION("Construction from stateless lambda")
     {
-        auto                         lam = [] { return 99; };
-        sf::base::FunctionRef<int()> fr(lam);
+        auto                   lam = [] { return 99; };
+        za::FunctionRef<int()> fr(lam);
         CHECK(fr() == 99);
     }
 
     SECTION("Construction from stateful lambda (capture by value)")
     {
-        int                          x   = 7;
-        auto                         lam = [x] { return x * 3; };
-        sf::base::FunctionRef<int()> fr(lam);
+        int                    x   = 7;
+        auto                   lam = [x] { return x * 3; };
+        za::FunctionRef<int()> fr(lam);
         CHECK(fr() == 21);
     }
 
@@ -139,7 +169,7 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
             x += 5;
             return x;
         };
-        sf::base::FunctionRef<int()> fr(lam);
+        za::FunctionRef<int()> fr(lam);
         CHECK(fr() == 15);
         CHECK(fr() == 20);
         CHECK(x == 20);
@@ -147,15 +177,15 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
 
     SECTION("Construction from const functor")
     {
-        const CallableConst          cc{123};
-        sf::base::FunctionRef<int()> fr(cc);
+        const CallableConst    cc{123};
+        za::FunctionRef<int()> fr(cc);
         CHECK(fr() == 123);
     }
 
     SECTION("Construction from mutable functor")
     {
-        CallableMutable              cm;
-        sf::base::FunctionRef<int()> fr(cm);
+        CallableMutable        cm;
+        za::FunctionRef<int()> fr(cm);
         CHECK(fr() == 1);
         CHECK(fr() == 2);
         CHECK(fr() == 3);
@@ -164,8 +194,8 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
 
     SECTION("Construction from functor with arguments")
     {
-        const CallableWithArgs               cwa{3};
-        sf::base::FunctionRef<int(int, int)> fr(cwa);
+        const CallableWithArgs         cwa{3};
+        za::FunctionRef<int(int, int)> fr(cwa);
         CHECK(fr(2, 3) == 15);
         CHECK(fr(10, 0) == 30);
     }
@@ -219,17 +249,26 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
 
     SECTION("Void return type")
     {
-        int                           out = 0;
-        auto                          lam = [&out] { out = 42; };
-        sf::base::FunctionRef<void()> fr(lam);
+        int                     out = 0;
+        auto                    lam = [&out] { out = 42; };
+        za::FunctionRef<void()> fr(lam);
+        fr();
+        CHECK(out == 42);
+    }
+
+    SECTION("Void return type discards the callable's result")
+    {
+        int                     out = 0;
+        auto                    lam = [&out] { return out = 42; };
+        za::FunctionRef<void()> fr(lam);
         fr();
         CHECK(out == 42);
     }
 
     SECTION("Void return type - free function")
     {
-        int                               out = 0;
-        sf::base::FunctionRef<void(int&)> fr(freeFunctionVoid);
+        int                         out = 0;
+        za::FunctionRef<void(int&)> fr(freeFunctionVoid);
         fr(out);
         CHECK(out == 777);
     }
@@ -239,7 +278,7 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
         int  value = 5;
         auto lam   = [](int& v) { v *= 3; };
 
-        sf::base::FunctionRef<void(int&)> fr(lam);
+        za::FunctionRef<void(int&)> fr(lam);
         fr(value);
         CHECK(value == 15);
     }
@@ -266,24 +305,24 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
             }
         };
 
-        auto                               lam = [](Move&& m) { return m.v; };
-        sf::base::FunctionRef<int(Move&&)> fr(lam);
+        auto                         lam = [](Move&& m) { return m.v; };
+        za::FunctionRef<int(Move&&)> fr(lam);
 
         Move m(88);
-        CHECK(fr(SFML_BASE_MOVE(m)) == 88);
+        CHECK(fr(ZA_MOVE(m)) == 88);
     }
 
     SECTION("Copyable and trivially small")
     {
-        sf::base::FunctionRef<int()> fr1(freeFunction);
-        sf::base::FunctionRef<int()> fr2 = fr1; // copy
+        za::FunctionRef<int()> fr1(freeFunction);
+        za::FunctionRef<int()> fr2 = fr1; // copy
         CHECK(fr2() == 42);
 
-        sf::base::FunctionRef<int()> fr3(fr1); // copy-construct
+        za::FunctionRef<int()> fr3(fr1); // copy-construct
         CHECK(fr3() == 42);
 
         // FunctionRef should fit in two pointers (obj + thunk)
-        static_assert(sizeof(sf::base::FunctionRef<int()>) <= 2 * sizeof(void*));
+        static_assert(sizeof(za::FunctionRef<int()>) <= 2 * sizeof(void*));
     }
 
     SECTION("Can rebind via assignment")
@@ -291,7 +330,7 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
         auto lam1 = [] { return 1; };
         auto lam2 = [] { return 2; };
 
-        sf::base::FunctionRef<int()> fr(lam1);
+        za::FunctionRef<int()> fr(lam1);
         CHECK(fr() == 1);
 
         fr = lam2;
@@ -306,8 +345,8 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
         auto a = [] { return 11; };
         auto b = [] { return 22; };
 
-        sf::base::FunctionRef<int()> fa(a);
-        sf::base::FunctionRef<int()> fb(b);
+        za::FunctionRef<int()> fa(a);
+        za::FunctionRef<int()> fb(b);
 
         CHECK(fa() == 11);
         CHECK(fb() == 22);
@@ -342,7 +381,7 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
         int     copies = 0;
         Tracker t(&copies, 321);
 
-        sf::base::FunctionRef<int()> fr(t);
+        za::FunctionRef<int()> fr(t);
         CHECK(fr() == 321);
         CHECK(copies == 0);
 
@@ -380,7 +419,7 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
         int  x   = 0;
         auto lam = [&x]() -> int& { return x; };
 
-        sf::base::FunctionRef<int&()> fr(lam);
+        za::FunctionRef<int&()> fr(lam);
         fr() = 99;
         CHECK(x == 99);
     }
@@ -394,11 +433,80 @@ TEST_CASE("[Base] Base/FunctionRef.hpp")
             return accumulator;
         };
 
-        sf::base::FunctionRef<int(int)> fr(lam);
+        za::FunctionRef<int(int)> fr(lam);
         CHECK(fr(1) == 1);
         CHECK(fr(2) == 3);
         CHECK(fr(7) == 10);
         CHECK(accumulator == 10);
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] int overloadedOnSignature(za::FunctionRef<int(int)> f)
+{
+    return f(1);
+}
+
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] int overloadedOnSignature(za::FunctionRef<int(const char*)> f)
+{
+    return f("abc") + 100;
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] za::FunctionRef - construction is constrained to matching callables")
+{
+    SECTION("Non-callables and mismatched signatures are rejected")
+    {
+        auto takesInt = [](int x) { return x; };
+
+        STATIC_CHECK(ZA_IS_CONVERTIBLE(decltype(takesInt), za::FunctionRef<int(int)>));
+        STATIC_CHECK(ZA_IS_CONVERTIBLE(decltype(takesInt), za::FunctionRef<void(int)>));
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(int, za::FunctionRef<int(int)>));
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(decltype(takesInt), za::FunctionRef<int(const char*)>));
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(decltype([] {}), za::FunctionRef<int()>)); // `void` result
+    }
+
+    SECTION("Overloads on different signatures are not ambiguous")
+    {
+        CHECK(overloadedOnSignature([](int x) { return x + 1; }) == 2);
+        CHECK(overloadedOnSignature([](const char* s) { return static_cast<int>(s[0]); }) == 'a' + 100);
+    }
+
+    SECTION("Function pointer with a compatible signature is stored by value")
+    {
+        // Regression: used to reference the (destroyed) temporary function pointer
+        const za::FunctionRef<void(int)> f{&freeFunctionTakingLong};
+        clobberStack();
+
+        f(5);
+        CHECK(lastLong == 5);
+    }
+
+    SECTION("Function lvalues with a compatible signature")
+    {
+        const za::FunctionRef<void(int)> f{freeFunctionTakingLong};
+        f(6);
+        CHECK(lastLong == 6);
+
+        const za::FunctionRef<void(int)> g{freeFunctionWithArg}; // result discarded
+        g(1);
+
+        const za::FunctionRef<long(int)> h{freeFunctionWithArg};
+        CHECK(h(1) == freeFunctionWithArg(1));
+    }
+
+    SECTION("Reference results must not bind to temporaries")
+    {
+        // A by-value result would dangle once returned as a reference
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(decltype([] { return 0; }), za::FunctionRef<const int&()>));
+        STATIC_CHECK(!ZA_IS_CONVERTIBLE(decltype(&freeFunction), za::FunctionRef<const int&()>));
+
+        const za::FunctionRef<const int&()> f{&freeFunctionReturningRef};
+        CHECK(&f() == &globalValue);
     }
 }
 

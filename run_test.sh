@@ -6,7 +6,12 @@
 #
 # Usage:
 #   ./run_test.sh <Suite> [test-runner-args...]
-#   e.g.  ./run_test.sh Graphics -tc='*Sprite*'
+#   e.g.  ./run_test.sh Graphics -tc=Sprite
+#
+# Test-case filters are SUBSTRING matches against the test-case name
+# (NOT glob or regex). Use `-tc=Sprite` to match every test case whose
+# name contains "Sprite"; use `-tc='[Graphics] za::Sprite'` for an
+# exact-name match.
 #
 # Env:
 #   DEBUGGER   command to prefix the binary with on native builds.
@@ -26,7 +31,7 @@ fi
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 basepwd=$(basename "$PWD")
 lowercase_arg=$(echo "$suite" | tr '[:upper:]' '[:lower:]')
-target="test-sfml-$lowercase_arg"
+target="test-zancle-$lowercase_arg"
 
 export LSAN_OPTIONS="${LSAN_OPTIONS:+$LSAN_OPTIONS:}suppressions=$script_dir/lsan_suppressions.txt"
 export ASAN_SYMBOLIZER_PATH="/opt/emscripten-llvm/bin/llvm-symbolizer"

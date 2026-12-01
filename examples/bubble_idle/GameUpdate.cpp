@@ -7,15 +7,16 @@
 
 #include "ExampleUtils/Progress.hpp"
 
-#include "SFML/ImGui/ImGuiContext.hpp"
-#include "SFML/ImGui/IncludeImGui.hpp"
+#include "Zancle/Graphics/DrawableBatch.hpp"
 
-#include "SFML/Graphics/DrawableBatch.hpp"
+#include "Zancle/ImGui/ImGuiContext.hpp"
+#include "Zancle/ImGui/IncludeImGui.hpp"
 
-#include "SFML/System/Time.hpp"
+#include "Zancle/Algorithm/Erase.hpp"
 
-#include "SFML/Base/Algorithm/Erase.hpp"
-#include "SFML/Base/Clamp.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Math/Clamp.hpp"
 
 ////////////////////////////////////////////////////////////
 void Main::gameLoopUpdateFrameWorld(const float realDeltaTimeMs, FrameInput& frameInput, FrameUpdateState& frameUpdate)
@@ -48,7 +49,7 @@ void Main::gameLoopUpdateFrameWorld(const float realDeltaTimeMs, FrameInput& fra
         constexpr float dragOutSpeed = 2.5f;
 
         const float dragDelta = isCatBeingDragged(cat) ? deltaTimeMs * dragInSpeed : -deltaTimeMs * dragOutSpeed;
-        cat.dragTime          = sf::base::clamp(cat.dragTime + dragDelta, 0.f, maxDragTime);
+        cat.dragTime          = za::clamp(cat.dragTime + dragDelta, 0.f, maxDragTime);
     }
 
     gameLoopUpdateCatDragging(deltaTimeMs, frameInput.downFingers.size(), frameInput.mousePos);
@@ -67,9 +68,7 @@ void Main::gameLoopUpdateFrameWorld(const float realDeltaTimeMs, FrameInput& fra
         if (delayCountdown.tick(deltaTimeMs) == TickResult::JustFinished)
             func();
 
-    sf::base::vectorEraseIf(delayedActions, [](const auto& delayedAction) {
-        return delayedAction.delayCountdown.isDone();
-    });
+    za::vectorEraseIf(delayedActions, [](const auto& delayedAction) { return delayedAction.delayCountdown.isDone(); });
 
     // Reap ephemeral bubbles (e.g. from Bubblefall) that fell off the bottom
     // this frame. Must run after all bubble collision passes so that the
@@ -92,7 +91,7 @@ void Main::gameLoopUpdateFrameWorld(const float realDeltaTimeMs, FrameInput& fra
 }
 
 ////////////////////////////////////////////////////////////
-void Main::gameLoopUpdateFrameUi(const sf::Time deltaTime, const float deltaTimeMs, const FrameInput& frameInput)
+void Main::gameLoopUpdateFrameUi(const za::Time deltaTime, const float deltaTimeMs, const FrameInput& frameInput)
 {
     imGuiContext.update(window, deltaTime);
 

@@ -3,14 +3,13 @@
 #include "ExactArray.hpp"
 #include "ShrineType.hpp"
 
-#include "SFML/Base/IntTypes.hpp"
-
-#include <climits>
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Limits.hpp"
 
 
 ////////////////////////////////////////////////////////////
-using MilestoneTimestamp                  = sf::base::U64;
-static inline constexpr auto maxMilestone = ULLONG_MAX;
+using MilestoneTimestamp                  = za::U64;
+static inline constexpr auto maxMilestone = ZA_UNSIGNED_LONG_LONG_MAX;
 
 ////////////////////////////////////////////////////////////
 struct [[nodiscard]] Milestones

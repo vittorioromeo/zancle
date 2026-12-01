@@ -1,0 +1,17 @@
+#pragma once
+// LICENSE AND COPYRIGHT (C) INFORMATION
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
+
+
+////////////////////////////////////////////////////////////
+// Headers
+////////////////////////////////////////////////////////////
+#include "Zancle/Config.hpp" // IWYU pragma: keep
+
+
+namespace za::priv
+{
+////////////////////////////////////////////////////////////
+ZA_SYSTEM_API void installSignalErrHandler() noexcept;
+
+} // namespace za::priv

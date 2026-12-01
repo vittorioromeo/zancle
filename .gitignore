@@ -1,7 +1,6 @@
 .cache/
 .idea/
 .vs/
-.claude/
 
 
 build2/
@@ -69,6 +68,4 @@ patch_coverage.cmake
 
 # Krita
 *.kra
-
-# Codex
-.codex
+*.kra~

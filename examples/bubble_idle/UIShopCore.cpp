@@ -8,9 +8,9 @@
 #include "UIState.hpp"
 #include "Version.hpp"
 
-#include "SFML/ImGui/IncludeImGui.hpp"
+#include "Zancle/ImGui/IncludeImGui.hpp"
 
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 void Main::uiShopDrawCoreUpgrades()
@@ -124,7 +124,7 @@ void Main::uiShopDrawCoreUpgrades()
         uiSetTooltip(
             "Increase the total number of bubbles. Scales with map size.\n\nMore bubbles, "
             "more money, fewer FPS!");
-        uiSetLabel("%zu bubbles", static_cast<sf::base::SizeT>(pt->psvBubbleCount.currentValue()));
+        uiSetLabel("%zu bubbles", static_cast<za::SizeT>(pt->psvBubbleCount.currentValue()));
         makePSVButton("More bubbles", pt->psvBubbleCount);
     }
 

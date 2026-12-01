@@ -4,19 +4,19 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/System/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
-#include "SFML/Base/Builtin/Unreachable.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/SizeT.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Unreachable.hpp"
 
 
 namespace tsurv
 {
-/////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////
 struct LaserDirection
 {
-    enum [[nodiscard]] Enum : sf::base::U8
+    enum [[nodiscard]] Enum : za::U8
     {
         Left  = 0u,
         Right = 1u,
@@ -24,12 +24,12 @@ struct LaserDirection
 };
 
 
-/////////////////////////////////////////////////////////////
-inline constexpr sf::base::SizeT laserDirectionCount = 2u;
+////////////////////////////////////////////////////////////
+inline constexpr za::SizeT laserDirectionCount = 2u;
 
 
-/////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr sf::Vec2i laserDirectionToVec2i(const LaserDirection::Enum direction)
+////////////////////////////////////////////////////////////
+[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr za::Vec2i laserDirectionToVec2i(const LaserDirection::Enum direction)
 {
     switch (direction)
     {
@@ -38,7 +38,7 @@ inline constexpr sf::base::SizeT laserDirectionCount = 2u;
         case LaserDirection::Right:
             return {1, 1};
         default:
-            SFML_BASE_UNREACHABLE();
+            ZA_UNREACHABLE();
     }
 }
 

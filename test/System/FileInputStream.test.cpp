@@ -3,33 +3,35 @@
 #include "TemporaryFile.hpp"
 #include "Tst/Tst.hpp"
 
-#include "SFML/System/FileInputStream.hpp"
+#include "Zancle/IO/FileInputStream.hpp"
 
-#include "SFML/System/Path.hpp"
+#include "Zancle/IO/Path.hpp"
 
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/String.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/Trait/IsCopyAssignable.hpp"
-#include "SFML/Base/Trait/IsCopyConstructible.hpp"
-#include "SFML/Base/Trait/IsDefaultConstructible.hpp"
-#include "SFML/Base/Trait/IsNothrowMoveAssignable.hpp"
-#include "SFML/Base/Trait/IsNothrowMoveConstructible.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
+
+#include "Zancle/Base/Macros.hpp"
+
+#include "Zancle/Trait/IsCopyAssignable.hpp"
+#include "Zancle/Trait/IsCopyConstructible.hpp"
+#include "Zancle/Trait/IsDefaultConstructible.hpp"
+#include "Zancle/Trait/IsNothrowMoveAssignable.hpp"
+#include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
 
-using sf::testing::TemporaryFile;
+using za::testing::TemporaryFile;
 
-TEST_CASE("[System] sf::FileInputStream")
+TEST_CASE("[System] za::FileInputStream")
 {
-    using namespace sf::base::literals;
+    using namespace za::literals;
 
     SECTION("Type traits")
     {
-        STATIC_CHECK(!SFML_BASE_IS_DEFAULT_CONSTRUCTIBLE(sf::FileInputStream));
-        STATIC_CHECK(!SFML_BASE_IS_COPY_CONSTRUCTIBLE(sf::FileInputStream));
-        STATIC_CHECK(!SFML_BASE_IS_COPY_ASSIGNABLE(sf::FileInputStream));
-        STATIC_CHECK(SFML_BASE_IS_NOTHROW_MOVE_CONSTRUCTIBLE(sf::FileInputStream));
-        STATIC_CHECK(SFML_BASE_IS_NOTHROW_MOVE_ASSIGNABLE(sf::FileInputStream));
+        STATIC_CHECK(!ZA_IS_DEFAULT_CONSTRUCTIBLE(za::FileInputStream));
+        STATIC_CHECK(!ZA_IS_COPY_CONSTRUCTIBLE(za::FileInputStream));
+        STATIC_CHECK(!ZA_IS_COPY_ASSIGNABLE(za::FileInputStream));
+        STATIC_CHECK(ZA_IS_NOTHROW_MOVE_CONSTRUCTIBLE(za::FileInputStream));
+        STATIC_CHECK(ZA_IS_NOTHROW_MOVE_ASSIGNABLE(za::FileInputStream));
     }
 
     const TemporaryFile temporaryFile("Hello world");
@@ -39,55 +41,82 @@ TEST_CASE("[System] sf::FileInputStream")
     {
         SECTION("Move constructor")
         {
-            auto                movedFileInputStream = sf::FileInputStream::open(temporaryFile.getPath()).value();
-            sf::FileInputStream fileInputStream      = SFML_BASE_MOVE(movedFileInputStream);
+            auto                movedFileInputStream = za::FileInputStream::open(temporaryFile.getPath()).value();
+            za::FileInputStream fileInputStream      = ZA_MOVE(movedFileInputStream);
             CHECK(fileInputStream.read(buffer, 6).value() == 6);
             CHECK(fileInputStream.tell().value() == 6);
             CHECK(fileInputStream.getSize().value() == 11);
-            CHECK(sf::base::StringView(buffer, 6) == "Hello "_sv);
+            CHECK(za::StringView(buffer, 6) == "Hello "_sv);
         }
 
         SECTION("Move assignment")
         {
-            auto                movedFileInputStream = sf::FileInputStream::open(temporaryFile.getPath()).value();
+            auto                movedFileInputStream = za::FileInputStream::open(temporaryFile.getPath()).value();
             const TemporaryFile temporaryFile2("Hello world the sequel");
-            auto                fileInputStream = sf::FileInputStream::open(temporaryFile2.getPath()).value();
-            fileInputStream                     = SFML_BASE_MOVE(movedFileInputStream);
+            auto                fileInputStream = za::FileInputStream::open(temporaryFile2.getPath()).value();
+            fileInputStream                     = ZA_MOVE(movedFileInputStream);
             CHECK(fileInputStream.read(buffer, 6).value() == 6);
             CHECK(fileInputStream.tell().value() == 6);
             CHECK(fileInputStream.getSize().value() == 11);
-            CHECK(sf::base::StringView(buffer, 6) == "Hello "_sv);
+            CHECK(za::StringView(buffer, 6) == "Hello "_sv);
         }
     }
 
     SECTION("Temporary file stream")
     {
-        auto fileInputStream = sf::FileInputStream::open(temporaryFile.getPath()).value();
+        auto fileInputStream = za::FileInputStream::open(temporaryFile.getPath()).value();
         CHECK(fileInputStream.read(buffer, 5).value() == 5);
         CHECK(fileInputStream.tell().value() == 5);
         CHECK(fileInputStream.getSize().value() == 11);
-        CHECK(sf::base::StringView(buffer, 5) == "Hello"_sv);
+        CHECK(za::StringView(buffer, 5) == "Hello"_sv);
         CHECK(fileInputStream.seek(6).value() == 6);
         CHECK(fileInputStream.tell().value() == 6);
     }
 
-#ifndef SFML_SYSTEM_EMSCRIPTEN // TODO P1: throws an exception on Emscripten
+#ifndef ZA_SYSTEM_EMSCRIPTEN // TODO P1: throws an exception on Emscripten
     SECTION("open()")
     {
-        const sf::Path filenameSuffixes[] = {U"", U"-ń", U"-🐌"};
+        const za::Path filenameSuffixes[] = {U"", U"-ń", U"-🐌"};
         for (const auto& filenameSuffix : filenameSuffixes)
         {
-            const sf::Path filename = U"test" + filenameSuffix + U".txt";
-            INFO("Filename: " << filename.to<sf::base::String>().cStr());
+            const za::Path filename = U"test" + filenameSuffix + U".txt";
+            INFO("Filename: " << filename.to<za::String>().cStr());
 
-            auto fileInputStream = sf::FileInputStream::open(filename).value();
+            auto fileInputStream = za::FileInputStream::open(filename).value();
             CHECK(fileInputStream.read(buffer, 5).value() == 5);
             CHECK(fileInputStream.tell().value() == 5);
             CHECK(fileInputStream.getSize().value() == 12);
-            CHECK(sf::base::StringView(buffer, 5) == "Hello"_sv);
+            CHECK(za::StringView(buffer, 5) == "Hello"_sv);
             CHECK(fileInputStream.seek(6).value() == 6);
             CHECK(fileInputStream.tell().value() == 6);
         }
     }
 #endif
+}
+
+
+TEST_CASE("[System] za::FileInputStream positions beyond 4 GiB")
+{
+    if constexpr (sizeof(za::SizeT) >= 8u)
+    {
+        constexpr za::SizeT largePosition = 5'000'000'000ull;
+
+        const TemporaryFile temporaryFile("Hello world");
+        auto                fileInputStream = za::FileInputStream::open(temporaryFile.getPath()).value();
+
+        // Seeking past the end is allowed; reading there is the end of the file, not an error
+        CHECK(fileInputStream.seek(largePosition).value() == largePosition);
+        CHECK(fileInputStream.tell().value() == largePosition);
+
+        char buffer[4];
+        CHECK(fileInputStream.read(buffer, 4u).value() == 0u);
+
+        // `getSize` restores the position
+        CHECK(fileInputStream.getSize().value() == 11u);
+        CHECK(fileInputStream.tell().value() == largePosition);
+
+        CHECK(fileInputStream.seek(6u).value() == 6u);
+        CHECK(fileInputStream.read(buffer, 4u).value() == 4u);
+        CHECK(za::StringView(buffer, 4u) == za::StringView{"worl"});
+    }
 }

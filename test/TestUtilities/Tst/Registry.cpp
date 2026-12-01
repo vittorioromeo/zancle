@@ -1,5 +1,5 @@
 // LICENSE AND COPYRIGHT (C) INFORMATION
-// https://github.com/vittorioromeo/VRSFML/blob/master/license.md
+// https://github.com/vittorioromeo/Zancle/blob/master/license.md
 
 
 ////////////////////////////////////////////////////////////
@@ -8,8 +8,9 @@
 #include "Tst/Detail/Registry.hpp"
 #include "Tst/Detail/State.hpp"
 
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -23,9 +24,9 @@
 namespace tst::detail
 {
 ////////////////////////////////////////////////////////////
-sf::base::Vector<TestCaseInfo>& registeredTestCases() noexcept
+za::Vector<TestCaseInfo>& registeredTestCases() noexcept
 {
-    static sf::base::Vector<TestCaseInfo> instance;
+    static za::Vector<TestCaseInfo> instance;
     return instance;
 }
 
@@ -53,10 +54,10 @@ void setTestCaseName(int index, const char* name) noexcept
 {
     auto& list = registeredTestCases();
 
-    if (index < 0 || static_cast<sf::base::SizeT>(index) >= list.size())
+    if (index < 0 || static_cast<za::SizeT>(index) >= list.size())
         return;
 
-    list.data()[static_cast<sf::base::SizeT>(index)].name = name;
+    list.data()[static_cast<za::SizeT>(index)].name = name;
 }
 
 
@@ -65,10 +66,10 @@ void setTestCaseSkip(int index, bool skip) noexcept
 {
     auto& list = registeredTestCases();
 
-    if (index < 0 || static_cast<sf::base::SizeT>(index) >= list.size())
+    if (index < 0 || static_cast<za::SizeT>(index) >= list.size())
         return;
 
-    list.data()[static_cast<sf::base::SizeT>(index)].skipped = skip;
+    list.data()[static_cast<za::SizeT>(index)].skipped = skip;
 }
 
 } // namespace tst::detail

@@ -1,20 +1,20 @@
-#include <SFML/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
+#include <Zancle/Copyright.hpp> // LICENSE AND COPYRIGHT (C) INFORMATION
 
 
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "SFML/Window/InputImpl.hpp"
+#include "Zancle/Window/InputImpl.hpp"
 
-#include "SFML/System/Android/Activity.hpp"
-#include "SFML/System/Err.hpp"
+#include "Zancle/Window/Android/Activity.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include <jni.h>
 
 #include <mutex>
 
 
-namespace sf::priv::InputImpl
+namespace za::priv::InputImpl
 {
 ////////////////////////////////////////////////////////////
 bool isKeyPressed(Keyboard::Key /* key */)
@@ -54,152 +54,152 @@ String getDescription(Keyboard::Scancode code)
     switch (code)
     {
             // clang-format off
-        case sf::Keyboard::Scan::A:                 return "A";
-        case sf::Keyboard::Scan::B:                 return "B";
-        case sf::Keyboard::Scan::C:                 return "C";
-        case sf::Keyboard::Scan::D:                 return "D";
-        case sf::Keyboard::Scan::E:                 return "E";
-        case sf::Keyboard::Scan::F:                 return "F";
-        case sf::Keyboard::Scan::G:                 return "G";
-        case sf::Keyboard::Scan::H:                 return "H";
-        case sf::Keyboard::Scan::I:                 return "I";
-        case sf::Keyboard::Scan::J:                 return "J";
-        case sf::Keyboard::Scan::K:                 return "K";
-        case sf::Keyboard::Scan::L:                 return "L";
-        case sf::Keyboard::Scan::M:                 return "M";
-        case sf::Keyboard::Scan::N:                 return "N";
-        case sf::Keyboard::Scan::O:                 return "O";
-        case sf::Keyboard::Scan::P:                 return "P";
-        case sf::Keyboard::Scan::Q:                 return "Q";
-        case sf::Keyboard::Scan::R:                 return "R";
-        case sf::Keyboard::Scan::S:                 return "S";
-        case sf::Keyboard::Scan::T:                 return "T";
-        case sf::Keyboard::Scan::U:                 return "U";
-        case sf::Keyboard::Scan::V:                 return "V";
-        case sf::Keyboard::Scan::W:                 return "W";
-        case sf::Keyboard::Scan::X:                 return "X";
-        case sf::Keyboard::Scan::Y:                 return "Y";
-        case sf::Keyboard::Scan::Z:                 return "Z";
-        case sf::Keyboard::Scan::Num1:              return "1";
-        case sf::Keyboard::Scan::Num2:              return "2";
-        case sf::Keyboard::Scan::Num3:              return "3";
-        case sf::Keyboard::Scan::Num4:              return "4";
-        case sf::Keyboard::Scan::Num5:              return "5";
-        case sf::Keyboard::Scan::Num6:              return "6";
-        case sf::Keyboard::Scan::Num7:              return "7";
-        case sf::Keyboard::Scan::Num8:              return "8";
-        case sf::Keyboard::Scan::Num9:              return "9";
-        case sf::Keyboard::Scan::Num0:              return "0";
-        case sf::Keyboard::Scan::Enter:             return "Enter";
-        case sf::Keyboard::Scan::Escape:            return "Escape";
-        case sf::Keyboard::Scan::Backspace:         return "Backspace";
-        case sf::Keyboard::Scan::Tab:               return "Tab";
-        case sf::Keyboard::Scan::Space:             return "Space";
-        case sf::Keyboard::Scan::Hyphen:            return "-";
-        case sf::Keyboard::Scan::Equal:             return "=";
-        case sf::Keyboard::Scan::LBracket:          return "[";
-        case sf::Keyboard::Scan::RBracket:          return "]";
-        case sf::Keyboard::Scan::Backslash:         return "\\";
-        case sf::Keyboard::Scan::Semicolon:         return ";";
-        case sf::Keyboard::Scan::Apostrophe:        return "'";
-        case sf::Keyboard::Scan::Grave:             return "`";
-        case sf::Keyboard::Scan::Comma:             return ",";
-        case sf::Keyboard::Scan::Period:            return ".";
-        case sf::Keyboard::Scan::Slash:             return "/";
-        case sf::Keyboard::Scan::F1:                return "F1";
-        case sf::Keyboard::Scan::F2:                return "F2";
-        case sf::Keyboard::Scan::F3:                return "F3";
-        case sf::Keyboard::Scan::F4:                return "F4";
-        case sf::Keyboard::Scan::F5:                return "F5";
-        case sf::Keyboard::Scan::F6:                return "F6";
-        case sf::Keyboard::Scan::F7:                return "F7";
-        case sf::Keyboard::Scan::F8:                return "F8";
-        case sf::Keyboard::Scan::F9:                return "F9";
-        case sf::Keyboard::Scan::F10:               return "F10";
-        case sf::Keyboard::Scan::F11:               return "F11";
-        case sf::Keyboard::Scan::F12:               return "F12";
-        case sf::Keyboard::Scan::F13:               return "F13";
-        case sf::Keyboard::Scan::F14:               return "F14";
-        case sf::Keyboard::Scan::F15:               return "F15";
-        case sf::Keyboard::Scan::F16:               return "F16";
-        case sf::Keyboard::Scan::F17:               return "F17";
-        case sf::Keyboard::Scan::F18:               return "F18";
-        case sf::Keyboard::Scan::F19:               return "F19";
-        case sf::Keyboard::Scan::F20:               return "F20";
-        case sf::Keyboard::Scan::F21:               return "F21";
-        case sf::Keyboard::Scan::F22:               return "F22";
-        case sf::Keyboard::Scan::F23:               return "F23";
-        case sf::Keyboard::Scan::F24:               return "F24";
-        case sf::Keyboard::Scan::CapsLock:          return "Caps Lock";
-        case sf::Keyboard::Scan::PrintScreen:       return "Print Screen";
-        case sf::Keyboard::Scan::ScrollLock:        return "Scroll Lock";
-        case sf::Keyboard::Scan::Pause:             return "Pause";
-        case sf::Keyboard::Scan::Insert:            return "Insert";
-        case sf::Keyboard::Scan::Home:              return "Home";
-        case sf::Keyboard::Scan::PageUp:            return "Page Up";
-        case sf::Keyboard::Scan::Delete:            return "Delete";
-        case sf::Keyboard::Scan::End:               return "End";
-        case sf::Keyboard::Scan::PageDown:          return "Page Down";
-        case sf::Keyboard::Scan::Right:             return "Right Arrow";
-        case sf::Keyboard::Scan::Left:              return "Left Arrow";
-        case sf::Keyboard::Scan::Down:              return "Down Arrow";
-        case sf::Keyboard::Scan::Up:                return "Up Arrow";
-        case sf::Keyboard::Scan::NumLock:           return "Num Lock";
-        case sf::Keyboard::Scan::NumpadDivide:      return "Numpad /";
-        case sf::Keyboard::Scan::NumpadMultiply:    return "Numpad *";
-        case sf::Keyboard::Scan::NumpadMinus:       return "Numpad -";
-        case sf::Keyboard::Scan::NumpadPlus:        return "Numpad +";
-        case sf::Keyboard::Scan::NumpadEqual:       return "Numpad =";
-        case sf::Keyboard::Scan::NumpadEnter:       return "Numpad Enter";
-        case sf::Keyboard::Scan::NumpadDecimal:     return "Numpad .";
-        case sf::Keyboard::Scan::Numpad1:           return "Numpad 1";
-        case sf::Keyboard::Scan::Numpad2:           return "Numpad 2";
-        case sf::Keyboard::Scan::Numpad3:           return "Numpad 3";
-        case sf::Keyboard::Scan::Numpad4:           return "Numpad 4";
-        case sf::Keyboard::Scan::Numpad5:           return "Numpad 5";
-        case sf::Keyboard::Scan::Numpad6:           return "Numpad 6";
-        case sf::Keyboard::Scan::Numpad7:           return "Numpad 7";
-        case sf::Keyboard::Scan::Numpad8:           return "Numpad 8";
-        case sf::Keyboard::Scan::Numpad9:           return "Numpad 9";
-        case sf::Keyboard::Scan::Numpad0:           return "Numpad 0";
-        case sf::Keyboard::Scan::NonUsBackslash:    return "Non-US Backslash";
-        case sf::Keyboard::Scan::Application:       return "Application";
-        case sf::Keyboard::Scan::Execute:           return "Execute";
-        case sf::Keyboard::Scan::ModeChange:        return "Mode Change";
-        case sf::Keyboard::Scan::Help:              return "Help";
-        case sf::Keyboard::Scan::Menu:              return "Menu";
-        case sf::Keyboard::Scan::Select:            return "Select";
-        case sf::Keyboard::Scan::Redo:              return "Redo";
-        case sf::Keyboard::Scan::Undo:              return "Undo";
-        case sf::Keyboard::Scan::Cut:               return "Cut";
-        case sf::Keyboard::Scan::Copy:              return "Copy";
-        case sf::Keyboard::Scan::Paste:             return "Paste";
-        case sf::Keyboard::Scan::VolumeMute:        return "Volume Mute";
-        case sf::Keyboard::Scan::VolumeUp:          return "Volume Up";
-        case sf::Keyboard::Scan::VolumeDown:        return "Volume Down";
-        case sf::Keyboard::Scan::MediaPlayPause:    return "Media Play/Pause";
-        case sf::Keyboard::Scan::MediaStop:         return "Media Stop";
-        case sf::Keyboard::Scan::MediaNextTrack:    return "Media Next Track";
-        case sf::Keyboard::Scan::MediaPreviousTrack:return "Media Previous Track";
-        case sf::Keyboard::Scan::LControl:          return "Left Control";
-        case sf::Keyboard::Scan::LShift:            return "Left Shift";
-        case sf::Keyboard::Scan::LAlt:              return "Left Alt";
-        case sf::Keyboard::Scan::LSystem:           return "Left System";
-        case sf::Keyboard::Scan::RControl:          return "Right Control";
-        case sf::Keyboard::Scan::RShift:            return "Right Shift";
-        case sf::Keyboard::Scan::RAlt:              return "Right Alt";
-        case sf::Keyboard::Scan::RSystem:           return "Right System";
-        case sf::Keyboard::Scan::Back:              return "Back";
-        case sf::Keyboard::Scan::Forward:           return "Forward";
-        case sf::Keyboard::Scan::Refresh:           return "Refresh";
-        case sf::Keyboard::Scan::Stop:              return "Stop";
-        case sf::Keyboard::Scan::Search:            return "Search";
-        case sf::Keyboard::Scan::Favorites:         return "Favorites";
-        case sf::Keyboard::Scan::HomePage:          return "Home Page";
-        case sf::Keyboard::Scan::LaunchApplication1:return "Launch Application 1";
-        case sf::Keyboard::Scan::LaunchApplication2:return "Launch Application 2";
-        case sf::Keyboard::Scan::LaunchMail:        return "Launch Mail";
-        case sf::Keyboard::Scan::LaunchMediaSelect: return "Launch Media Select";
+        case za::Keyboard::Scan::A:                 return "A";
+        case za::Keyboard::Scan::B:                 return "B";
+        case za::Keyboard::Scan::C:                 return "C";
+        case za::Keyboard::Scan::D:                 return "D";
+        case za::Keyboard::Scan::E:                 return "E";
+        case za::Keyboard::Scan::F:                 return "F";
+        case za::Keyboard::Scan::G:                 return "G";
+        case za::Keyboard::Scan::H:                 return "H";
+        case za::Keyboard::Scan::I:                 return "I";
+        case za::Keyboard::Scan::J:                 return "J";
+        case za::Keyboard::Scan::K:                 return "K";
+        case za::Keyboard::Scan::L:                 return "L";
+        case za::Keyboard::Scan::M:                 return "M";
+        case za::Keyboard::Scan::N:                 return "N";
+        case za::Keyboard::Scan::O:                 return "O";
+        case za::Keyboard::Scan::P:                 return "P";
+        case za::Keyboard::Scan::Q:                 return "Q";
+        case za::Keyboard::Scan::R:                 return "R";
+        case za::Keyboard::Scan::S:                 return "S";
+        case za::Keyboard::Scan::T:                 return "T";
+        case za::Keyboard::Scan::U:                 return "U";
+        case za::Keyboard::Scan::V:                 return "V";
+        case za::Keyboard::Scan::W:                 return "W";
+        case za::Keyboard::Scan::X:                 return "X";
+        case za::Keyboard::Scan::Y:                 return "Y";
+        case za::Keyboard::Scan::Z:                 return "Z";
+        case za::Keyboard::Scan::Num1:              return "1";
+        case za::Keyboard::Scan::Num2:              return "2";
+        case za::Keyboard::Scan::Num3:              return "3";
+        case za::Keyboard::Scan::Num4:              return "4";
+        case za::Keyboard::Scan::Num5:              return "5";
+        case za::Keyboard::Scan::Num6:              return "6";
+        case za::Keyboard::Scan::Num7:              return "7";
+        case za::Keyboard::Scan::Num8:              return "8";
+        case za::Keyboard::Scan::Num9:              return "9";
+        case za::Keyboard::Scan::Num0:              return "0";
+        case za::Keyboard::Scan::Enter:             return "Enter";
+        case za::Keyboard::Scan::Escape:            return "Escape";
+        case za::Keyboard::Scan::Backspace:         return "Backspace";
+        case za::Keyboard::Scan::Tab:               return "Tab";
+        case za::Keyboard::Scan::Space:             return "Space";
+        case za::Keyboard::Scan::Hyphen:            return "-";
+        case za::Keyboard::Scan::Equal:             return "=";
+        case za::Keyboard::Scan::LBracket:          return "[";
+        case za::Keyboard::Scan::RBracket:          return "]";
+        case za::Keyboard::Scan::Backslash:         return "\\";
+        case za::Keyboard::Scan::Semicolon:         return ";";
+        case za::Keyboard::Scan::Apostrophe:        return "'";
+        case za::Keyboard::Scan::Grave:             return "`";
+        case za::Keyboard::Scan::Comma:             return ",";
+        case za::Keyboard::Scan::Period:            return ".";
+        case za::Keyboard::Scan::Slash:             return "/";
+        case za::Keyboard::Scan::F1:                return "F1";
+        case za::Keyboard::Scan::F2:                return "F2";
+        case za::Keyboard::Scan::F3:                return "F3";
+        case za::Keyboard::Scan::F4:                return "F4";
+        case za::Keyboard::Scan::F5:                return "F5";
+        case za::Keyboard::Scan::F6:                return "F6";
+        case za::Keyboard::Scan::F7:                return "F7";
+        case za::Keyboard::Scan::F8:                return "F8";
+        case za::Keyboard::Scan::F9:                return "F9";
+        case za::Keyboard::Scan::F10:               return "F10";
+        case za::Keyboard::Scan::F11:               return "F11";
+        case za::Keyboard::Scan::F12:               return "F12";
+        case za::Keyboard::Scan::F13:               return "F13";
+        case za::Keyboard::Scan::F14:               return "F14";
+        case za::Keyboard::Scan::F15:               return "F15";
+        case za::Keyboard::Scan::F16:               return "F16";
+        case za::Keyboard::Scan::F17:               return "F17";
+        case za::Keyboard::Scan::F18:               return "F18";
+        case za::Keyboard::Scan::F19:               return "F19";
+        case za::Keyboard::Scan::F20:               return "F20";
+        case za::Keyboard::Scan::F21:               return "F21";
+        case za::Keyboard::Scan::F22:               return "F22";
+        case za::Keyboard::Scan::F23:               return "F23";
+        case za::Keyboard::Scan::F24:               return "F24";
+        case za::Keyboard::Scan::CapsLock:          return "Caps Lock";
+        case za::Keyboard::Scan::PrintScreen:       return "Print Screen";
+        case za::Keyboard::Scan::ScrollLock:        return "Scroll Lock";
+        case za::Keyboard::Scan::Pause:             return "Pause";
+        case za::Keyboard::Scan::Insert:            return "Insert";
+        case za::Keyboard::Scan::Home:              return "Home";
+        case za::Keyboard::Scan::PageUp:            return "Page Up";
+        case za::Keyboard::Scan::Delete:            return "Delete";
+        case za::Keyboard::Scan::End:               return "End";
+        case za::Keyboard::Scan::PageDown:          return "Page Down";
+        case za::Keyboard::Scan::Right:             return "Right Arrow";
+        case za::Keyboard::Scan::Left:              return "Left Arrow";
+        case za::Keyboard::Scan::Down:              return "Down Arrow";
+        case za::Keyboard::Scan::Up:                return "Up Arrow";
+        case za::Keyboard::Scan::NumLock:           return "Num Lock";
+        case za::Keyboard::Scan::NumpadDivide:      return "Numpad /";
+        case za::Keyboard::Scan::NumpadMultiply:    return "Numpad *";
+        case za::Keyboard::Scan::NumpadMinus:       return "Numpad -";
+        case za::Keyboard::Scan::NumpadPlus:        return "Numpad +";
+        case za::Keyboard::Scan::NumpadEqual:       return "Numpad =";
+        case za::Keyboard::Scan::NumpadEnter:       return "Numpad Enter";
+        case za::Keyboard::Scan::NumpadDecimal:     return "Numpad .";
+        case za::Keyboard::Scan::Numpad1:           return "Numpad 1";
+        case za::Keyboard::Scan::Numpad2:           return "Numpad 2";
+        case za::Keyboard::Scan::Numpad3:           return "Numpad 3";
+        case za::Keyboard::Scan::Numpad4:           return "Numpad 4";
+        case za::Keyboard::Scan::Numpad5:           return "Numpad 5";
+        case za::Keyboard::Scan::Numpad6:           return "Numpad 6";
+        case za::Keyboard::Scan::Numpad7:           return "Numpad 7";
+        case za::Keyboard::Scan::Numpad8:           return "Numpad 8";
+        case za::Keyboard::Scan::Numpad9:           return "Numpad 9";
+        case za::Keyboard::Scan::Numpad0:           return "Numpad 0";
+        case za::Keyboard::Scan::NonUsBackslash:    return "Non-US Backslash";
+        case za::Keyboard::Scan::Application:       return "Application";
+        case za::Keyboard::Scan::Execute:           return "Execute";
+        case za::Keyboard::Scan::ModeChange:        return "Mode Change";
+        case za::Keyboard::Scan::Help:              return "Help";
+        case za::Keyboard::Scan::Menu:              return "Menu";
+        case za::Keyboard::Scan::Select:            return "Select";
+        case za::Keyboard::Scan::Redo:              return "Redo";
+        case za::Keyboard::Scan::Undo:              return "Undo";
+        case za::Keyboard::Scan::Cut:               return "Cut";
+        case za::Keyboard::Scan::Copy:              return "Copy";
+        case za::Keyboard::Scan::Paste:             return "Paste";
+        case za::Keyboard::Scan::VolumeMute:        return "Volume Mute";
+        case za::Keyboard::Scan::VolumeUp:          return "Volume Up";
+        case za::Keyboard::Scan::VolumeDown:        return "Volume Down";
+        case za::Keyboard::Scan::MediaPlayPause:    return "Media Play/Pause";
+        case za::Keyboard::Scan::MediaStop:         return "Media Stop";
+        case za::Keyboard::Scan::MediaNextTrack:    return "Media Next Track";
+        case za::Keyboard::Scan::MediaPreviousTrack:return "Media Previous Track";
+        case za::Keyboard::Scan::LControl:          return "Left Control";
+        case za::Keyboard::Scan::LShift:            return "Left Shift";
+        case za::Keyboard::Scan::LAlt:              return "Left Alt";
+        case za::Keyboard::Scan::LSystem:           return "Left System";
+        case za::Keyboard::Scan::RControl:          return "Right Control";
+        case za::Keyboard::Scan::RShift:            return "Right Shift";
+        case za::Keyboard::Scan::RAlt:              return "Right Alt";
+        case za::Keyboard::Scan::RSystem:           return "Right System";
+        case za::Keyboard::Scan::Back:              return "Back";
+        case za::Keyboard::Scan::Forward:           return "Forward";
+        case za::Keyboard::Scan::Refresh:           return "Refresh";
+        case za::Keyboard::Scan::Stop:              return "Stop";
+        case za::Keyboard::Scan::Search:            return "Search";
+        case za::Keyboard::Scan::Favorites:         return "Favorites";
+        case za::Keyboard::Scan::HomePage:          return "Home Page";
+        case za::Keyboard::Scan::LaunchApplication1:return "Launch Application 1";
+        case za::Keyboard::Scan::LaunchApplication2:return "Launch Application 2";
+        case za::Keyboard::Scan::LaunchMail:        return "Launch Mail";
+        case za::Keyboard::Scan::LaunchMediaSelect: return "Launch Media Select";
         default: return "Unknown key";
             // clang-format on
     }
@@ -371,4 +371,4 @@ Vector2i getTouchPosition(unsigned int finger, const WindowBase& /* relativeTo *
     return getTouchPosition(finger);
 }
 
-} // namespace sf::priv::InputImpl
+} // namespace za::priv::InputImpl

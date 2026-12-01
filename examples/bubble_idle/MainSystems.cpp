@@ -35,63 +35,67 @@
 #include "ExampleUtils/Progress.hpp"
 #include "ExampleUtils/SoundManager.hpp"
 
-#include "SFML/ImGui/IncludeImGui.hpp"
+#include "Zancle/Graphics/Color.hpp"
+#include "Zancle/Graphics/DrawableBatch.hpp"
+#include "Zancle/Graphics/RenderWindow.hpp"
+#include "Zancle/Graphics/Sprite.hpp"
+#include "Zancle/Graphics/View.hpp"
 
-#include "SFML/Graphics/Color.hpp"
-#include "SFML/Graphics/DrawableBatch.hpp"
-#include "SFML/Graphics/RenderWindow.hpp"
-#include "SFML/Graphics/Sprite.hpp"
-#include "SFML/Graphics/View.hpp"
+#include "Zancle/ImGui/IncludeImGui.hpp"
 
-#include "SFML/Window/Keyboard.hpp"
+#include "Zancle/Window/Keyboard.hpp"
 
-#include "SFML/System/Angle.hpp"
-#include "SFML/System/Clock.hpp"
-#include "SFML/System/Priv/Vec2Base.hpp"
+#include "Zancle/Algorithm/AllOf.hpp"
+#include "Zancle/Algorithm/AnyOf.hpp"
+#include "Zancle/Algorithm/Count.hpp"
+#include "Zancle/Algorithm/Erase.hpp"
+#include "Zancle/Algorithm/MaxElement.hpp"
 
-#include "SFML/Base/Algorithm/AllOf.hpp"
-#include "SFML/Base/Algorithm/AnyOf.hpp"
-#include "SFML/Base/Algorithm/Count.hpp"
-#include "SFML/Base/Algorithm/Erase.hpp"
-#include "SFML/Base/Algorithm/MaxElement.hpp"
-#include "SFML/Base/Assert.hpp"
-#include "SFML/Base/Clamp.hpp"
-#include "SFML/Base/Constants.hpp"
-#include "SFML/Base/GetArraySize.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/Macros.hpp"
-#include "SFML/Base/Math/Ceil.hpp"
-#include "SFML/Base/Math/Cos.hpp"
-#include "SFML/Base/Math/Fabs.hpp"
-#include "SFML/Base/Math/Pow.hpp"
-#include "SFML/Base/Math/Sin.hpp"
-#include "SFML/Base/Math/Sqrt.hpp"
-#include "SFML/Base/MinMax.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/OverloadSet.hpp"
-#include "SFML/Base/Remainder.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/OverloadSet.hpp"
+
+#include "Zancle/Math/Ceil.hpp"
+#include "Zancle/Math/Clamp.hpp"
+#include "Zancle/Math/Constants.hpp"
+#include "Zancle/Math/Cos.hpp"
+#include "Zancle/Math/Fabs.hpp"
+#include "Zancle/Math/MinMax.hpp"
+#include "Zancle/Math/Pow.hpp"
+#include "Zancle/Math/Remainder.hpp"
+#include "Zancle/Math/Sin.hpp"
+#include "Zancle/Math/Sqrt.hpp"
+
+#include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/GetArraySize.hpp"
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include <utility>
 
 #include <cstdio>
 
 ////////////////////////////////////////////////////////////
-void Main::gameLoopUpdateScrolling(const float deltaTimeMs, const sf::base::Vector<sf::Vec2f>& downFingers)
+void Main::gameLoopUpdateScrolling(const float deltaTimeMs, const za::Vector<za::Vec2f>& downFingers)
 {
     // Reset map scrolling
-    if (keyDown(sf::Keyboard::Key::LShift) || (downFingers.size() != 2u && !mBtnDown(getRMB(), /* penetrateUI */ true)))
+    if (keyDown(za::Keyboard::Key::LShift) || (downFingers.size() != 2u && !mBtnDown(getRMB(), /* penetrateUI */ true)))
         playerInputState.dragPosition.reset();
 
     //
     // Scrolling
-    playerInputState
-        .scroll = sf::base::clamp(playerInputState.scroll,
-                                  0.f,
-                                  sf::base::max(0.f,
-                                                sf::base::min(pt->getMapLimit() / 2.f - getCurrentGameViewSize().x / 2.f,
-                                                              (boundaries.x - getCurrentGameViewSize().x) / 2.f)));
+    playerInputState.scroll = za::clamp(playerInputState.scroll,
+                                        0.f,
+                                        za::max(0.f,
+                                                za::min(pt->getMapLimit() / 2.f - getCurrentGameViewSize().x / 2.f,
+                                                        (boundaries.x - getCurrentGameViewSize().x) / 2.f)));
 
     playerInputState.actualScroll = exponentialApproach(playerInputState.actualScroll, playerInputState.scroll, deltaTimeMs, 75.f);
 }
@@ -115,7 +119,7 @@ void Main::gameLoopUpdateTransitions(const float deltaTimeMs)
         targetBubbleCount *= 2u;
 
     // Helper functions
-    const auto playReversePopAt = [this](const sf::Vec2f position)
+    const auto playReversePopAt = [this](const za::Vec2f position)
     {
         // TODO P2: refactor into function for any sound and reuse
         sounds.reversePop.settings.position = {position.x, position.y};
@@ -135,7 +139,7 @@ void Main::gameLoopUpdateTransitions(const float deltaTimeMs)
         // The bubble cap only governs regular (non-ephemeral) bubbles. Event
         // bubbles like Bubblefall and the invincible Combo bubble are bonuses
         // that don't count toward the cap and are never trimmed.
-        const SizeT nonEphemeralCount = sf::base::countIf(pt->bubbles.begin(), pt->bubbles.end(), [](const Bubble& b) {
+        const SizeT nonEphemeralCount = za::countIf(pt->bubbles.begin(), pt->bubbles.end(), [](const Bubble& b) {
             return !b.ephemeral;
         });
 
@@ -199,7 +203,7 @@ void Main::gameLoopUpdateTransitions(const float deltaTimeMs)
         return;
     }
 
-    SFML_BASE_ASSERT(inPrestigeTransition);
+    ZA_ASSERT(inPrestigeTransition);
 
     // Despawn cats, dolls, copydolls, and shrines
     if (catRemoveTimer.tickLooping(deltaTimeMs) == LoopResult::Looped)
@@ -213,7 +217,7 @@ void Main::gameLoopUpdateTransitions(const float deltaTimeMs)
             }
 
             // Find rightmost cat
-            auto* const rightmostIt = sf::base::maxElement(pt->cats.begin(), pt->cats.end(), [](const Cat& a, const Cat& b) {
+            auto* const rightmostIt = za::maxElement(pt->cats.begin(), pt->cats.end(), [](const Cat& a, const Cat& b) {
                 return a.position.x < b.position.x;
             });
 
@@ -251,7 +255,7 @@ void Main::gameLoopUpdateTransitions(const float deltaTimeMs)
             playReversePopAt(cPos);
         }
 
-        const auto popOneDollOrSession = [&](sf::base::Vector<HexSession>& sessions)
+        const auto popOneDollOrSession = [&](za::Vector<HexSession>& sessions)
         {
             while (!sessions.empty() && sessions.back().dolls.empty())
                 sessions.popBack();
@@ -294,7 +298,7 @@ void Main::gameLoopUpdateTransitions(const float deltaTimeMs)
 
         playerInputState.scroll = 0.f;
 
-        sf::base::vectorEraseIf(pt->bubbles, [&](const Bubble& b) { return b.position.x > pt->getMapLimit() + 128.f; });
+        za::vectorEraseIf(pt->bubbles, [&](const Bubble& b) { return b.position.x > pt->getMapLimit() + 128.f; });
     }
 
     // Despawn bubbles after other things
@@ -375,8 +379,8 @@ void Main::gameLoopUpdateBubbles(const float deltaTimeMs)
                     // during the freeze window.
                     if (creditCatIdx != 0xFF'FFu)
                     {
-                        const auto bubbleIdx = static_cast<sf::base::SizeT>(&bubble - pt->bubbles.data());
-                        bombStorage->bombIdxToCatIdx[bubbleIdx] = static_cast<sf::base::SizeT>(creditCatIdx);
+                        const auto bubbleIdx                    = static_cast<za::SizeT>(&bubble - pt->bubbles.data());
+                        bombStorage->bombIdxToCatIdx[bubbleIdx] = static_cast<za::SizeT>(creditCatIdx);
                     }
                 }
                 else
@@ -394,7 +398,8 @@ void Main::gameLoopUpdateBubbles(const float deltaTimeMs)
         if (bubble.velocity.lengthSquared() > maxVelocityMagnitude * maxVelocityMagnitude)
             bubble.velocity = bubble.velocity.normalized() * maxVelocityMagnitude;
 
-        bubble.rotation += deltaTimeMs * bubble.torque;
+        // Keep long-lived spinning bubbles' angles small
+        bubble.rotation = za::truncatedRemainder(bubble.rotation + deltaTimeMs * bubble.torque, za::tau);
 
         if (bubble.type == BubbleType::Star || bubble.type == BubbleType::Nova)
             bubble.hueMod += deltaTimeMs * 0.125f;
@@ -440,7 +445,7 @@ void Main::gameLoopUpdateBubbles(const float deltaTimeMs)
                     if (distSq <= 0.0001f || distSq > repelRSq)
                         continue;
 
-                    const float dist    = sf::base::sqrt(distSq);
+                    const float dist    = za::sqrt(distSq);
                     const float falloff = 1.f - (dist / repelR);
                     other.velocity += (diff / dist) * (cfg.ambientRepelStrength * falloff * deltaTimeMs);
                 }
@@ -493,7 +498,7 @@ void Main::gameLoopUpdateBubbles(const float deltaTimeMs)
 
             bubble.velocity.y = windStartVelocityY[pt->windStrength];
 
-            if (sf::base::fabs(bubble.velocity.x) > 0.04f)
+            if (za::fabs(bubble.velocity.x) > 0.04f)
                 bubble.velocity.x = 0.04f;
 
             const bool uniBuffEnabled       = pt->buffCountdownsPerType[asIdx(CatType::Uni)].time > 0.f;
@@ -544,16 +549,15 @@ void Main::gameLoopUpdateBubbles(const float deltaTimeMs)
 ////////////////////////////////////////////////////////////
 void Main::gameLoopReapEphemeralBubbles()
 {
-    sf::base::vectorEraseIf(pt->bubbles, [&](const Bubble& b) {
-        return b.ephemeral && (b.position.y - b.radius > boundaries.y);
-    });
+    za::vectorEraseIf(pt->bubbles,
+                      [&](const Bubble& b) { return b.ephemeral && (b.position.y - b.radius > boundaries.y); });
 }
 
 
 ////////////////////////////////////////////////////////////
 void Main::popComboBubble(Bubble& bubble)
 {
-    SFML_BASE_ASSERT(bubble.type == BubbleType::Combo);
+    ZA_ASSERT(bubble.type == BubbleType::Combo);
 
     // Idempotency: a bubble can be popped from multiple paths (timer, max
     // clicks, bottom-despawn). Skip if we've already paid out.
@@ -573,7 +577,7 @@ void Main::popComboBubble(Bubble& bubble)
 
     // Reward scales super-linearly with click count and tracks the prestige
     // bubble value so it stays meaningful late game.
-    const float baseReward = cfg.rewardScalePerClick * sf::base::pow(static_cast<float>(clicks), cfg.rewardClickExponent);
+    const float baseReward = cfg.rewardScalePerClick * za::pow(static_cast<float>(clicks), cfg.rewardClickExponent);
     const auto reward = static_cast<MoneyType>(baseReward) * static_cast<MoneyType>(pt->psvBubbleValue.currentValue() + 1.f);
 
     addMoney(reward);
@@ -616,15 +620,15 @@ void Main::popComboBubble(Bubble& bubble)
             if (distSq <= 0.0001f || distSq > popRSq)
                 continue;
 
-            const float dist    = sf::base::sqrt(distSq);
+            const float dist    = za::sqrt(distSq);
             const float falloff = 1.f - (dist / popR);
             other.velocity += (diff / dist) * (cfg.popRepelImpulse * falloff);
         }
     }
 
     // Queue the burst-then-collect coin spew. Capped to avoid pathological cases.
-    const SizeT coinCount = sf::base::min(static_cast<SizeT>(cfg.payoutMaxCoins),
-                                          static_cast<SizeT>(clicks) * static_cast<SizeT>(cfg.payoutCoinsPerClick));
+    const SizeT coinCount = za::min(static_cast<SizeT>(cfg.payoutMaxCoins),
+                                    static_cast<SizeT>(clicks) * static_cast<SizeT>(cfg.payoutCoinsPerClick));
 
     PendingComboBubblePayout payout{
         .coins           = {},
@@ -638,18 +642,17 @@ void Main::popComboBubble(Bubble& bubble)
     {
         // Spread coins evenly around a circle (with jitter) and give them a
         // randomized outward speed so the explosion looks organic.
-        const float angle = static_cast<float>(i) * (sf::base::tau / static_cast<float>(coinCount)) +
-                            rngFast.getF(-0.25f, 0.25f);
+        const float angle = static_cast<float>(i) * (za::tau / static_cast<float>(coinCount)) + rngFast.getF(-0.25f, 0.25f);
         const float speed = rngFast.getF(cfg.burstSpeedMin, cfg.burstSpeedMax);
 
         payout.coins.pushBack(BurstingComboCoin{
             .position  = bubble.position,
-            .velocity  = {sf::base::cos(angle) * speed, sf::base::sin(angle) * speed},
+            .velocity  = {za::cos(angle) * speed, za::sin(angle) * speed},
             .collected = false,
         });
     }
 
-    pendingComboBubblePayouts.pushBack(SFML_BASE_MOVE(payout));
+    pendingComboBubblePayouts.pushBack(ZA_MOVE(payout));
 
     // Despawn: push past the bottom and zero the radius so the ephemeral
     // reaper takes it next frame, and so re-entering this function is a no-op.
@@ -671,8 +674,8 @@ void Main::gameLoopUpdateComboBubblePayouts(const float deltaTimeMs)
     const float coinDelayMs = cfg.payoutCoinDelayMs <= 0.f ? 35.f : cfg.payoutCoinDelayMs;
 
     // Per-frame velocity multiplier from the per-second damping factor.
-    const float dampingPerSec = sf::base::clamp(cfg.burstDampingPerSec, 0.f, 1.f);
-    const float dampingFrame  = sf::base::pow(dampingPerSec, deltaTimeMs * 0.001f);
+    const float dampingPerSec = za::clamp(cfg.burstDampingPerSec, 0.f, 1.f);
+    const float dampingFrame  = za::pow(dampingPerSec, deltaTimeMs * 0.001f);
 
     for (PendingComboBubblePayout& p : pendingComboBubblePayouts)
     {
@@ -710,11 +713,11 @@ void Main::gameLoopUpdateComboBubblePayouts(const float deltaTimeMs)
         if (next == nullptr)
             continue;
 
-        const sf::Vec2f hudOrigin = fromWorldToHud(next->position);
+        const za::Vec2f hudOrigin = fromWorldToHud(next->position);
         if (spawnEarnedCoinParticle(hudOrigin))
         {
-            const sf::Vec2f viewSize           = getCurrentGameViewSize();
-            const sf::Vec2f viewCenter         = getViewCenter();
+            const za::Vec2f viewSize           = getCurrentGameViewSize();
+            const za::Vec2f viewCenter         = getViewCenter();
             sounds.coindelay.settings.position = {viewCenter.x - viewSize.x / 2.f + 25.f,
                                                   viewCenter.y - viewSize.y / 2.f + 25.f};
             sounds.coindelay.settings.pitch    = 0.8f + static_cast<float>(p.coinsCollected) * 0.04f;
@@ -727,8 +730,8 @@ void Main::gameLoopUpdateComboBubblePayouts(const float deltaTimeMs)
         ++p.coinsCollected;
     }
 
-    sf::base::vectorEraseIf(pendingComboBubblePayouts,
-                            [](const PendingComboBubblePayout& p)
+    za::vectorEraseIf(pendingComboBubblePayouts,
+                      [](const PendingComboBubblePayout& p)
     {
         for (const BurstingComboCoin& c : p.coins)
             if (!c.collected)
@@ -753,13 +756,13 @@ void Main::gameLoopDrawComboBubbleBurstingCoins()
             if (c.collected)
                 continue;
 
-            cpuDrawableBatchAfterCats.add(sf::Sprite{
+            cpuDrawableBatchAfterCats.add(za::Sprite{
                 .position    = c.position,
                 .scale       = {0.18f, 0.18f},
                 .origin      = atlasRects.txrCoin.size / 2.f,
-                .rotation    = sf::radians(spinPhase),
+                .rotation    = za::radians(spinPhase),
                 .textureRect = atlasRects.txrCoin,
-                .color       = sf::Color::White,
+                .color       = za::Color::White,
             });
         }
     }
@@ -773,16 +776,16 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
         return;
 
     const auto sqAttractoRange = pt->getComputedSquaredRangeByCatType(CatType::Attracto);
-    const auto attractoRange   = SFML_BASE_MATH_SQRTF(sqAttractoRange);
+    const auto attractoRange   = ZA_MATH_SQRTF(sqAttractoRange);
 
-    static thread_local sf::base::Vector<Bubble*> bombs;
+    static thread_local za::Vector<Bubble*> bombs;
     bombs.clear();
 
     for (Bubble& bubble : pt->bubbles)
         if (bubble.type == BubbleType::Bomb)
             bombs.pushBack(&bubble);
 
-    const auto attract = [&](const sf::Vec2f pos, Bubble& bubble)
+    const auto attract = [&](const za::Vec2f pos, Bubble& bubble)
     {
         const auto diff     = (pos - bubble.position);
         const auto sqLength = diff.lengthSquared();
@@ -790,12 +793,12 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
         if (sqLength > sqAttractoRange)
             return;
 
-        const float length = SFML_BASE_MATH_SQRTF(sqLength);
+        const float length = ZA_MATH_SQRTF(sqLength);
 
         const auto strength = (attractoRange - length) * 0.000017f;
         bubble.velocity += (diff / length * strength * getWindAttractionMult()) * 1.f * deltaTimeMs;
 
-        bubble.attractedCountdown.time = sf::base::max(bubble.attractedCountdown.time, 750.f);
+        bubble.attractedCountdown.time = za::max(bubble.attractedCountdown.time, 750.f);
     };
 
     for (Bubble& bubble : pt->bubbles)
@@ -813,7 +816,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool Main::gameLoopUpdateBubbleClick(sf::base::Optional<sf::Vec2f>& clickPosition)
+[[nodiscard]] bool Main::gameLoopUpdateBubbleClick(za::Optional<za::Vec2f>& clickPosition)
 {
     SFEX_PROFILE_SCOPE_AUTOLABEL();
 
@@ -881,16 +884,16 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
             const auto& cfg = gameConstants.events.invincibleBubble;
 
             ++firstClickedBubble->comboClickCount;
-            firstClickedBubble->comboTimerMs = sf::base::max(cfg.comboTimerMaxMs -
-                                                                 static_cast<float>(firstClickedBubble->comboClickCount) * 25.f,
-                                                             100.f);
+            firstClickedBubble->comboTimerMs = za::max(cfg.comboTimerMaxMs -
+                                                           static_cast<float>(firstClickedBubble->comboClickCount) * 25.f,
+                                                       100.f);
 
             // Slight per-click size growth, capped, so the bubble visibly
             // "fattens" as the player builds the combo.
             const float currentGrowth = firstClickedBubble->radius - cfg.maxRadius;
             if (currentGrowth < cfg.radiusGrowthMax)
-                firstClickedBubble->radius += sf::base::min(cfg.radiusGrowthPerClick,
-                                                            cfg.radiusGrowthMax - sf::base::max(0.f, currentGrowth));
+                firstClickedBubble->radius += za::min(cfg.radiusGrowthPerClick,
+                                                      cfg.radiusGrowthMax - za::max(0.f, currentGrowth));
 
             sounds.pop.settings.position = {firstClickedBubble->position.x, firstClickedBubble->position.y};
             sounds.pop.settings.pitch = remap(static_cast<float>(firstClickedBubble->comboClickCount), 1.f, 30.f, 1.2f, 2.5f);
@@ -901,7 +904,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
             playSound(sounds.glasshit, /* maxOverlap */ 64u);
 
             // Randomize rotation on every click so the crystal looks like it's cracking.
-            firstClickedBubble->rotation = rngFast.getF(0.f, sf::base::tau);
+            firstClickedBubble->rotation = rngFast.getF(0.f, za::tau);
 
             // Gentle nudge: random horizontal wobble + slight downward push per click.
             // Near a map edge, clamp the horizontal range so the nudge always points
@@ -919,7 +922,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
             firstClickedBubble->velocity += rngFast.getVec2f({hLo, 0.05f}, {hHi, 0.2f}) * 0.8f;
 
             // Glass shards: pop upward from the bubble, arc and fall under gravity.
-            for (sf::base::SizeT i = 0u; i < 6u; ++i)
+            for (za::SizeT i = 0u; i < 6u; ++i)
             {
                 spawnParticle({.position      = firstClickedBubble->position,
                                .velocity      = rngFast.getVec2f({-0.4f, -1.f}, {0.4f, -0.2f}),
@@ -928,7 +931,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
                                .accelerationY = 0.0025f,
                                .opacity       = 1.f,
                                .opacityDecay  = 0.001f,
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.02f, 0.02f)},
                               /* hue */ 0.f,
                               ParticleType::Glass);
@@ -939,14 +942,14 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
             // Absorption ring: a handful of particles spawn around the bubble
             // and fly inward into it, fading just before they reach the
             // center.
-            const sf::Vec2f bubbleCenter = firstClickedBubble->position;
-            const float     ringRadius   = sf::base::max(cfg.clickAbsorbRadius, firstClickedBubble->radius * 1.5f);
+            const za::Vec2f bubbleCenter = firstClickedBubble->position;
+            const float     ringRadius   = za::max(cfg.clickAbsorbRadius, firstClickedBubble->radius * 1.5f);
 
-            for (sf::base::SizeT i = 0u; i < 8u; ++i)
+            for (za::SizeT i = 0u; i < 8u; ++i)
             {
-                const float     angle   = rngFast.getF(0.f, sf::base::tau);
-                const sf::Vec2f outward = {sf::base::cos(angle), sf::base::sin(angle)};
-                const sf::Vec2f start   = bubbleCenter + outward * ringRadius * rngFast.getF(0.8f, 1.3f);
+                const float     angle   = rngFast.getF(0.f, za::tau);
+                const za::Vec2f outward = {za::cos(angle), za::sin(angle)};
+                const za::Vec2f start   = bubbleCenter + outward * ringRadius * rngFast.getF(0.8f, 1.3f);
 
                 spawnParticle({.position      = start,
                                .velocity      = -outward * cfg.clickAbsorbSpeed,
@@ -955,7 +958,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
                                .accelerationY = 0.f,
                                .opacity       = 1.f,
                                .opacityDecay  = 0.0035f,
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.005f, 0.005f)},
                               /* hue */ 0.f, // gold to match the bubble
                               ParticleType::Star);
@@ -965,7 +968,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
                 popComboBubble(*firstClickedBubble);
 
             if (!pt->speedrunStartTime.hasValue())
-                pt->speedrunStartTime.emplace(sf::Clock::now());
+                pt->speedrunStartTime.emplace(za::Clock::now());
 
             return true;
         }
@@ -986,10 +989,10 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
                     addCombo(comboState.combo, comboState.comboCountdown);
                     comboState.comboTextShakeEffect.bump(rngFast, 0.01f + static_cast<float>(comboState.combo) * 0.002f);
 
-                    comboState.comboCountdown.time = sf::base::min(comboState.comboCountdown.time,
-                                                                   pt->psvComboStartTime.currentValue() * 100.f);
+                    comboState.comboCountdown.time = za::min(comboState.comboCountdown.time,
+                                                             pt->psvComboStartTime.currentValue() * 100.f);
 
-                    comboState.combo = sf::base::min(comboState.combo, 998);
+                    comboState.combo = za::min(comboState.combo, 998);
                 }
             }
         }
@@ -1014,7 +1017,7 @@ void Main::gameLoopUpdateAttractoBuff(const float deltaTimeMs) const
         });
 
         if (!pt->speedrunStartTime.hasValue())
-            pt->speedrunStartTime.emplace(sf::Clock::now());
+            pt->speedrunStartTime.emplace(za::Clock::now());
 
         if (pt->multiPopEnabled && !pt->laserPopEnabled)
             forEachBubbleInRadius(clickPos,
@@ -1053,7 +1056,7 @@ void Main::gameLoopUpdateCatActionNormal(const float /* deltaTimeMs */, Cat& cat
     {
         cat.pawPosition = bubble.position;
         cat.pawOpacity  = 255.f;
-        cat.pawRotation = (bubble.position - cat.position).angle() + sf::degrees(45);
+        cat.pawRotation = (bubble.position - cat.position).angle() + za::degrees(45);
 
         const float squaredMouseCatRange = pt->getComputedSquaredRangeByCatType(CatType::Mouse);
 
@@ -1154,14 +1157,14 @@ void Main::gameLoopUpdateCatActionUni(const float deltaTimeMs, Cat& cat)
 
         bToTransform.velocity                   = {0.f, 0.f};
         bToTransform.pendingTransformMs         = freezeMs;
-        bToTransform.pendingTransformTargetType = static_cast<sf::base::U8>(asIdx(starBubbleType));
+        bToTransform.pendingTransformTargetType = static_cast<za::U8>(asIdx(starBubbleType));
         bToTransform.pendingTransformCatIdx     = 0xFF'FFu;
-        bToTransform.rotation = sf::base::positiveRemainder(bToTransform.rotation + deltaTimeMs, sf::base::tau);
+        bToTransform.rotation                   = za::positiveRemainder(bToTransform.rotation + deltaTimeMs, za::tau);
 
         for (SizeT i = 0u; i < 8u; ++i)
         {
-            const float     angle   = rngFast.getF(0.f, sf::base::tau);
-            const sf::Vec2f outward = {sf::base::cos(angle), sf::base::sin(angle)};
+            const float     angle   = rngFast.getF(0.f, za::tau);
+            const za::Vec2f outward = {za::cos(angle), za::sin(angle)};
 
             spawnParticle({.position      = bToTransform.position + outward * convergeRadius * rngFast.getF(0.8f, 1.2f),
                            .velocity      = -outward * convergeSpeed,
@@ -1170,7 +1173,7 @@ void Main::gameLoopUpdateCatActionUni(const float deltaTimeMs, Cat& cat)
                            .accelerationY = 0.f,
                            .opacity       = 1.f,
                            .opacityDecay  = 1.f / freezeMs * 0.9f,
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.003f, 0.003f)},
                           /* hue */ 0.f,
                           ParticleType::Star);
@@ -1208,7 +1211,7 @@ void Main::gameLoopUpdateCatActionUni(const float deltaTimeMs, Cat& cat)
                                               deltaTimeMs,
                                               5.f);
         cat.pawOpacity  = 255.f;
-        cat.pawRotation = (firstBubble->position - cat.position).angle() + sf::degrees(45);
+        cat.pawRotation = (firstBubble->position - cat.position).angle() + za::degrees(45);
         cat.pawHoldMs   = 250.f;
 
         sounds.shine2.settings.position = {firstBubble->position.x, firstBubble->position.y};
@@ -1227,7 +1230,7 @@ void Main::gameLoopUpdateCatActionUni(const float deltaTimeMs, Cat& cat)
 
         cat.pawPosition = exponentialApproach(cat.pawPosition, b->position.addY(b->radius - 5.f), deltaTimeMs, 5.f);
         cat.pawOpacity  = 255.f;
-        cat.pawRotation = (b->position - cat.position).angle() + sf::degrees(45);
+        cat.pawRotation = (b->position - cat.position).angle() + za::degrees(45);
         cat.pawHoldMs   = 250.f;
 
         sounds.shine.settings.position = {b->position.x, b->position.y};
@@ -1265,18 +1268,18 @@ void Main::gameLoopUpdateCatActionDevil(const float deltaTimeMs, Cat& cat)
         constexpr float convergeRadius = 60.f;
         const float     convergeSpeed  = convergeRadius / freezeMs;
 
-        const auto catIdx = static_cast<sf::base::SizeT>(&cat - pt->cats.data());
+        const auto catIdx = static_cast<za::SizeT>(&cat - pt->cats.data());
 
         bubble.velocity                   = {0.f, 0.f};
         bubble.pendingTransformMs         = freezeMs;
-        bubble.pendingTransformTargetType = static_cast<sf::base::U8>(asIdx(BubbleType::Bomb));
-        bubble.pendingTransformCatIdx     = static_cast<sf::base::U16>(catIdx);
-        bubble.rotation                   = sf::base::positiveRemainder(bubble.rotation + deltaTimeMs, sf::base::tau);
+        bubble.pendingTransformTargetType = static_cast<za::U8>(asIdx(BubbleType::Bomb));
+        bubble.pendingTransformCatIdx     = static_cast<za::U16>(catIdx);
+        bubble.rotation                   = za::positiveRemainder(bubble.rotation + deltaTimeMs, za::tau);
 
         for (SizeT i = 0u; i < 8u; ++i)
         {
-            const float     angle   = rngFast.getF(0.f, sf::base::tau);
-            const sf::Vec2f outward = {sf::base::cos(angle), sf::base::sin(angle)};
+            const float     angle   = rngFast.getF(0.f, za::tau);
+            const za::Vec2f outward = {za::cos(angle), za::sin(angle)};
 
             spawnParticle({.position      = bubble.position + outward * convergeRadius * rngFast.getF(0.8f, 1.2f),
                            .velocity      = -outward * convergeSpeed,
@@ -1285,14 +1288,14 @@ void Main::gameLoopUpdateCatActionDevil(const float deltaTimeMs, Cat& cat)
                            .accelerationY = 0.f,
                            .opacity       = 1.f,
                            .opacityDecay  = 1.f / freezeMs * 0.9f,
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.003f, 0.003f)},
                           /* hue */ 0.f,
                           ParticleType::Fire);
         }
 
         cat.pawOpacity  = 255.f;
-        cat.pawRotation = (bubble.position - cat.position).angle() - sf::degrees(45);
+        cat.pawRotation = (bubble.position - cat.position).angle() - za::degrees(45);
 
         sounds.makeBomb.settings.position = {bubble.position.x, bubble.position.y};
         playSound(sounds.makeBomb);
@@ -1304,7 +1307,7 @@ void Main::gameLoopUpdateCatActionDevil(const float deltaTimeMs, Cat& cat)
         pt->hellPortals.pushBack({
             .position = portalPos,
             .life     = Countdown{.time = 1750.f},
-            .catIdx   = static_cast<sf::base::SizeT>(&cat - pt->cats.data()),
+            .catIdx   = static_cast<za::SizeT>(&cat - pt->cats.data()),
         });
 
         sounds.makeBomb.settings.position = {portalPos.x, portalPos.y};
@@ -1471,9 +1474,9 @@ void Main::resolveWardenBonkStrike(Cat& cat)
     // the (recomputed) windup-end pose toward this. The renderer's Hold
     // branch stays parked here, and the Return branch lerps from here back
     // toward idle.
-    cat.pawPosition = target.position - sf::Vec2f{0.f, 35.f};
+    cat.pawPosition = target.position - za::Vec2f{0.f, 35.f};
     cat.pawOpacity  = 255.f;
-    cat.pawRotation = (target.position - cat.position).angle() + sf::degrees(45);
+    cat.pawRotation = (target.position - cat.position).angle() + za::degrees(45);
 
     // Advance to the Travel phase. Subsequent phase transitions
     // (Travel → Hold → Return → reset) happen in the per-frame paw update.
@@ -1509,7 +1512,7 @@ void Main::resolveWardenBonkStrike(Cat& cat)
 ////////////////////////////////////////////////////////////
 [[nodiscard]] bool Main::anyCatHexedOrCopyHexed() const
 {
-    return sf::base::anyOf(pt->cats.begin(), pt->cats.end(), [](const Cat& cat) { return cat.isHexedOrCopyHexed(); });
+    return za::anyOf(pt->cats.begin(), pt->cats.end(), [](const Cat& cat) { return cat.isHexedOrCopyHexed(); });
 }
 
 
@@ -1687,9 +1690,9 @@ void Main::gameLoopUpdateNapScheduler(const float deltaTimeMs)
 
 
 void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
-                                            Cat&                          cat,
-                                            sf::base::Vector<HexSession>& sessionsToUse,
-                                            const SizeT                   nCatsToHex)
+                                            Cat&                    cat,
+                                            za::Vector<HexSession>& sessionsToUse,
+                                            const SizeT             nCatsToHex)
 {
     const auto maxCooldown = getComputedCooldownByCatTypeOrCopyCat(cat.type);
     const auto range       = getComputedRangeByCatTypeOrCopyCat(cat.type);
@@ -1697,7 +1700,7 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
     const bool copy = &sessionsToUse == &pt->copyHexSessions;
 
     // Collect all eligible candidates in range.
-    sf::base::Vector<SizeT> candidateIndices;
+    za::Vector<SizeT> candidateIndices;
 
     for (SizeT i = 0u; i < pt->cats.size(); ++i)
     {
@@ -1731,7 +1734,7 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
     }
 
     // Partial Fisher-Yates shuffle to pick `nToHex` distinct random indices.
-    const SizeT nToHex = sf::base::min(nCatsToHex, otherCatCount);
+    const SizeT nToHex = za::min(nCatsToHex, otherCatCount);
 
     for (SizeT i = 0u; i < nToHex; ++i)
     {
@@ -1747,7 +1750,7 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
     float buffPower = pt->psvPPWitchCatBuffDuration.currentValue();
 
     if (pt->perm.witchCatBuffPowerScalesWithNCats)
-        buffPower += sf::base::ceil(sf::base::pow(static_cast<float>(otherCatCount), 0.9f)) * 0.5f;
+        buffPower += za::ceil(za::pow(static_cast<float>(otherCatCount), 0.9f)) * 0.5f;
 
     if (pt->perm.witchCatBuffPowerScalesWithMapSize)
     {
@@ -1756,11 +1759,10 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
         buffPower += static_cast<float>(nMapExtensions) * 0.75f;
     }
 
-    const auto nDollsToSpawn = sf::base::max(SizeT{2u},
-                                             static_cast<SizeT>(
-                                                 buffPower * (pt->perm.witchCatBuffFewerDolls ? 1.f : 2.f) / 4.f));
+    const auto nDollsToSpawn = za::max(SizeT{2u},
+                                       static_cast<SizeT>(buffPower * (pt->perm.witchCatBuffFewerDolls ? 1.f : 2.f) / 4.f));
 
-    const auto isPositionFarFromOtherDolls = [&](const sf::Vec2f position) -> bool
+    const auto isPositionFarFromOtherDolls = [&](const za::Vec2f position) -> bool
     {
         for (const HexSession& s : sessionsToUse)
             for (const Doll& d : s.dolls)
@@ -1770,7 +1772,7 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
         return true;
     };
 
-    const auto isOnTopOfAnyCat = [&](const sf::Vec2f position) -> bool
+    const auto isOnTopOfAnyCat = [&](const za::Vec2f position) -> bool
     {
         for (const Cat& c : pt->cats)
             if ((c.position - position).lengthSquared() < c.getRadiusSquared())
@@ -1779,7 +1781,7 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
         return false;
     };
 
-    const auto isOnTopOfAnyShrine = [&](const sf::Vec2f position) -> bool
+    const auto isOnTopOfAnyShrine = [&](const za::Vec2f position) -> bool
     {
         for (const Shrine& s : pt->shrines)
             if ((s.position - position).lengthSquared() < s.getRadiusSquared())
@@ -1822,7 +1824,7 @@ void Main::gameLoopUpdateCatActionWitchImpl(const float /* deltaTimeMs */,
         {
             auto& d = session.dolls.emplaceBack(
                 Doll{.position      = pickDollPosition(),
-                     .wobbleRadians = rng.getF(0.f, sf::base::tau),
+                     .wobbleRadians = rng.getF(0.f, za::tau),
                      .buffPower     = buffPower,
                      .catType       = selected.type == CatType::Copy ? pt->copycatCopiedCatType : selected.type,
                      .tcActivation  = {.duration = rng.getF(300.f, 600.f) * static_cast<float>(i + 1)},
@@ -1852,7 +1854,7 @@ void Main::gameLoopUpdateCatActionWitch(const float deltaTimeMs, Cat& cat)
 {
     SFEX_PROFILE_SCOPE_AUTOLABEL();
 
-    SFML_BASE_ASSERT(canHexMore());
+    ZA_ASSERT(canHexMore());
     gameLoopUpdateCatActionWitchImpl(deltaTimeMs, cat, pt->hexSessions, /* nCatsToHex */ 1u); // TODO P1: add PP for more cats to hex at once
 }
 
@@ -1872,16 +1874,17 @@ void Main::gameLoopUpdateCatActionWizard(const float deltaTimeMs, Cat& cat)
 
     Bubble* starBubble = nullptr;
 
-    const auto findRotatedStarBubble = [&](Bubble& bubble) // TODO P0: change this to something sensible
+    // Prefer finishing a star that is already being absorbed
+    const auto findStarBubbleBeingAbsorbed = [&](Bubble& bubble)
     {
-        if ((bubble.type != BubbleType::Star && bubble.type != BubbleType::Nova) || bubble.rotation == 0.f)
+        if ((bubble.type != BubbleType::Star && bubble.type != BubbleType::Nova) || bubble.absorptionProgress == 0.f)
             return ControlFlow::Continue;
 
         starBubble = &bubble;
         return ControlFlow::Break;
     };
 
-    forEachBubbleInRadius({cx, cy}, range, findRotatedStarBubble);
+    forEachBubbleInRadius({cx, cy}, range, findStarBubbleBeingAbsorbed);
 
     if (starBubble == nullptr)
         starBubble = pickRandomBubbleInRadiusMatching({cx, cy}, range, [&](Bubble& bubble) {
@@ -1895,12 +1898,13 @@ void Main::gameLoopUpdateCatActionWizard(const float deltaTimeMs, Cat& cat)
 
     cat.pawPosition = bubble.position;
     cat.pawOpacity  = 255.f;
-    cat.pawRotation = (bubble.position - cat.position).angle() + sf::degrees(45);
+    cat.pawRotation = (bubble.position - cat.position).angle() + za::degrees(45);
 
-    bubble.rotation += deltaTimeMs * 0.025f; // TODO P0: change this to something sensible
+    bubble.rotation += deltaTimeMs * 0.025f; // Visual: spin the star up while it is being absorbed
+    bubble.absorptionProgress += deltaTimeMs * 0.025f;
     spawnParticlesWithHue(230.f, 1, bubble.position, ParticleType::Star, 0.5f, 0.35f);
 
-    if (bubble.rotation >= sf::base::tau)
+    if (bubble.absorptionProgress >= za::tau)
     {
         const auto wisdomReward = pt->getComputedRewardByBubbleType(bubble.type);
 
@@ -1945,7 +1949,7 @@ void Main::gameLoopUpdateCatActionMouse(const float /* deltaTimeMs */, Cat& cat)
     cat.pawOpacity  = 255.f;
 
     addCombo(pt->mouseCatCombo, pt->mouseCatComboCountdown);
-    pt->mouseCatCombo = sf::base::min(pt->mouseCatCombo, 999); // cap at 999x
+    pt->mouseCatCombo = za::min(pt->mouseCatCombo, 999); // cap at 999x
 
     const auto savedBubblePos = bubble.position;
 
@@ -2025,7 +2029,7 @@ void Main::gameLoopUpdateCatActionEngi(const float /* deltaTimeMs */, Cat& cat)
     if (nCatsHit > 0)
     {
         cat.textStatusShakeEffect.bump(rngFast, 1.5f);
-        cat.hits += static_cast<sf::base::U32>(nCatsHit);
+        cat.hits += static_cast<za::U32>(nCatsHit);
 
         statMaintenance(nCatsHit);
         statHighestSimultaneousMaintenances(nCatsHit);
@@ -2084,7 +2088,7 @@ void Main::gameLoopUpdateCatActionCopy(const float deltaTimeMs, Cat& cat)
 
     if (pt->copycatCopiedCatType == CatType::Witch)
     {
-        SFML_BASE_ASSERT(canCopyHexMore());
+        ZA_ASSERT(canCopyHexMore());
         gameLoopUpdateCatActionWitchImpl(deltaTimeMs, cat, pt->copyHexSessions, /* nCatsToHex */ 1u);
     }
     else if (pt->copycatCopiedCatType == CatType::Wizard)
@@ -2128,7 +2132,7 @@ void Main::gameLoopUpdateCatActionDuck(const float deltaTimeMs, Cat& cat)
 
 ////////////////////////////////////////////////////////////
 auto Main::makeMagnetAction(
-    const sf::Vec2f    position,
+    const za::Vec2f    position,
     const CatType      catType,
     const float        deltaTimeMs,
     auto               countdownPm,
@@ -2156,7 +2160,7 @@ auto Main::makeMagnetAction(
         const auto strength = (getComputedRangeByCatTypeOrCopyCat(catType) - bcDiff.length()) * 0.000017f;
         bubble.velocity += (bcDiff.normalized() * strength * strengthMult) * direction * deltaTimeMs;
 
-        (bubble.*countdownPm).time = sf::base::max((bubble.*countdownPm).time, countdownTime);
+        (bubble.*countdownPm).time = za::max((bubble.*countdownPm).time, countdownTime);
         return ControlFlow::Continue;
     };
 }
@@ -2218,7 +2222,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
         const auto drawPosition = cat.getDrawPosition(profile.enableCatBobbing);
 
         if (cat.bonkImpactMs > 0.f)
-            cat.bonkImpactMs = sf::base::max(0.f, cat.bonkImpactMs - deltaTimeMs);
+            cat.bonkImpactMs = za::max(0.f, cat.bonkImpactMs - deltaTimeMs);
 
         // Wardencat baton sequence: tick the current phase's countdown; on
         // expiry, advance to the next phase (Windup → Travel → Hold →
@@ -2230,11 +2234,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
             using Phase = Cat::WardenBonkState::Phase;
 
             // Self-healing: clear any inconsistent state so a single bad
-            // frame can't softlock the cat forever. Two known shapes:
-            //   1. Non-warden cat carrying bonk state (data corruption /
-            //      cat type changed under us / loaded from old save).
-            //   2. Stuck Windup -- pendingTargetIdx already consumed but
-            //      the strike never advanced the phase.
+            // frame can't softlock the cat forever
             const bool stuck = cat.type != CatType::Warden ||
                                (cat.wardenBonk->phase == Phase::Windup && !cat.wardenBonk->pendingTargetIdx.hasValue());
             if (stuck)
@@ -2245,7 +2245,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
             auto& bonk = *cat.wardenBonk;
 
-            bonk.phaseMs = sf::base::max(0.f, bonk.phaseMs - deltaTimeMs);
+            bonk.phaseMs = za::max(0.f, bonk.phaseMs - deltaTimeMs);
 
             if (bonk.phaseMs <= 0.f)
             {
@@ -2277,9 +2277,9 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
         }
         else
         {
-            auto diff = cat.pawPosition - drawPosition - sf::Vec2f{-30.f, 30.f};
+            auto diff = cat.pawPosition - drawPosition - za::Vec2f{-30.f, 30.f};
             cat.pawPosition -= diff * 0.01f * deltaTimeMs;
-            cat.pawRotation = cat.pawRotation.rotatedTowards(sf::degrees(-45.f), deltaTimeMs * 0.005f);
+            cat.pawRotation = cat.pawRotation.rotatedTowards(za::degrees(-45.f), deltaTimeMs * 0.005f);
 
             if (isCatBeingDragged(cat) && (cat.pawPosition - drawPosition).length() > 16.f)
                 cat.pawPosition = drawPosition + (cat.pawPosition - drawPosition).normalized() * 16.f;
@@ -2287,7 +2287,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
             if (cat.cooldown.time == 0.f && cat.pawOpacity > 10.f)
             {
                 cat.pawOpacity -= 0.5f * deltaTimeMs;
-                cat.pawOpacity = sf::base::max(cat.pawOpacity, 0.f);
+                cat.pawOpacity = za::max(cat.pawOpacity, 0.f);
             }
         }
 
@@ -2306,7 +2306,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
         // Per-frame kinematics derived from the change in position this frame.
         // Dragging runs before this pass, so `frameDelta.x` here is the drag
         // velocity when the cat is being dragged.
-        const sf::Vec2f frameDelta = cat.position - cat.lastFramePosition;
+        const za::Vec2f frameDelta = cat.position - cat.lastFramePosition;
         cat.lastFramePosition      = cat.position;
 
         // Velocity-based body tilt: positive vx tilts the body over, easing
@@ -2317,8 +2317,8 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
             if (isCatBeingDragged(cat))
             {
-                const float vx      = frameDelta.x / sf::base::max(deltaTimeMs, 0.001f);
-                const float target  = sf::base::clamp(vx * tiltPerVelocity, -maxTilt, maxTilt);
+                const float vx      = frameDelta.x / za::max(deltaTimeMs, 0.001f);
+                const float target  = za::clamp(vx * tiltPerVelocity, -maxTilt, maxTilt);
                 cat.dragTiltRadians = exponentialApproach(cat.dragTiltRadians, target, deltaTimeMs, 40.f);
             }
             else
@@ -2359,13 +2359,13 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
             if (isCatBeingDragged(cat))
             {
-                const float moved = sf::base::min(frameDelta.length(), perFrameDeltaCap);
+                const float moved = za::min(frameDelta.length(), perFrameDeltaCap);
 
-                cat.napShakeProgress = sf::base::clamp(cat.napShakeProgress + moved / requiredShakeDistance, 0.f, 1.f);
+                cat.napShakeProgress = za::clamp(cat.napShakeProgress + moved / requiredShakeDistance, 0.f, 1.f);
 
                 // Motion-driven wobble feedback.
                 if (moved > 2.f)
-                    cat.napWakeWobble = rngFast.getF(-0.35f, 0.35f) * sf::base::min(moved / 20.f, 1.f);
+                    cat.napWakeWobble = rngFast.getF(-0.35f, 0.35f) * za::min(moved / 20.f, 1.f);
 
                 if (cat.napShakeProgress >= 1.f && fullyAsleep)
                 {
@@ -2382,11 +2382,11 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
             }
             else
             {
-                cat.napShakeProgress = sf::base::max(0.f, cat.napShakeProgress - idleDrainPerMs * deltaTimeMs);
+                cat.napShakeProgress = za::max(0.f, cat.napShakeProgress - idleDrainPerMs * deltaTimeMs);
             }
 
             // Wobble decays back to zero.
-            cat.napWakeWobble *= sf::base::pow(0.001f, deltaTimeMs * 0.001f);
+            cat.napWakeWobble *= za::pow(0.001f, deltaTimeMs * 0.001f);
 
             if (t.reversed && t.value <= 0.f)
             {
@@ -2469,9 +2469,9 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
                         continue;
 
                     if (&otherCat == &cat)
-                        cat.hue = sf::base::sin(sf::base::remainder(cat.cooldown.time /
-                                                                        remap(cat.cooldown.time, 0.f, 10'000.f, 15.f, 150.f),
-                                                                    sf::base::tau)) *
+                        cat.hue = za::sin(za::truncatedRemainder(cat.cooldown.time /
+                                                                     remap(cat.cooldown.time, 0.f, 10'000.f, 15.f, 150.f),
+                                                                 za::tau)) *
                                   50.f * intensity;
 
                     const auto diff2 = otherCat.position - cat.position;
@@ -2481,14 +2481,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
                     if (rngFast.getF(0.f, 1.f) < intensity)
                         spawnParticle({.position   = otherCat.getDrawPosition(profile.enableCatBobbing) +
-                                                     sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 9.f},
+                                                     za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 9.f},
                                        .velocity   = rngFast.getVec2f({-0.05f, -0.05f}, {0.05f, 0.05f}),
                                        .scale      = rngFast.getF(0.08f, 0.27f) * 0.5f,
                                        .scaleDecay = 0.f,
                                        .accelerationY = -0.0017f,
                                        .opacity       = 1.f,
                                        .opacityDecay  = rngFast.getF(0.00035f, 0.0025f),
-                                       .rotation      = rngFast.getF(0.f, sf::base::tau),
+                                       .rotation      = rngFast.getF(0.f, za::tau),
                                        .torque        = rngFast.getF(-0.002f, 0.002f)},
                                       /* hue */ wrapHue(rngFast.getF(-50.f, 50.f) + hueMod),
                                       ParticleType::Hex);
@@ -2509,14 +2509,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
         if (cat.hexedTimer.hasValue() || (cat.type == CatType::Witch && !pt->hexSessions.empty()))
         {
             if (rngFast.getI(0, 10) > 5)
-                spawnParticle({.position = drawPosition + sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 9.f},
+                spawnParticle({.position = drawPosition + za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 9.f},
                                .velocity      = rngFast.getVec2f({-0.05f, -0.05f}, {0.05f, 0.05f}),
                                .scale         = rngFast.getF(0.08f, 0.27f) * 0.5f,
                                .scaleDecay    = 0.f,
                                .accelerationY = -0.0017f,
                                .opacity       = 0.5f,
                                .opacityDecay  = rngFast.getF(0.00035f, 0.0025f) * 0.6f,
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                               /* hue */ wrapHue(rngFast.getF(-50.f, 50.f)),
                               ParticleType::Hex);
@@ -2528,14 +2528,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
             (cat.type == CatType::Copy && pt->copycatCopiedCatType == CatType::Witch && !pt->copyHexSessions.empty()))
         {
             if (rngFast.getI(0, 10) > 5)
-                spawnParticle({.position = drawPosition + sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 9.f},
+                spawnParticle({.position = drawPosition + za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 9.f},
                                .velocity      = rngFast.getVec2f({-0.05f, -0.05f}, {0.05f, 0.05f}),
                                .scale         = rngFast.getF(0.08f, 0.27f) * 0.5f,
                                .scaleDecay    = 0.f,
                                .accelerationY = -0.0017f,
                                .opacity       = 0.5f,
                                .opacityDecay  = rngFast.getF(0.00035f, 0.0025f) * 0.6f,
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                               /* hue */ wrapHue(rngFast.getF(-50.f, 50.f) + 180.f),
                               ParticleType::Hex);
@@ -2552,7 +2552,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
                            .accelerationY = 0.f,
                            .opacity       = 1.f,
                            .opacityDecay  = rngFast.getF(0.00025f, 0.0015f) * 1.5f,
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.002f, 0.002f)},
                           /* hue */ 0.f,
                           ParticleType::Star);
@@ -2563,14 +2563,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
         if (cat.inspiredCountdown.time > 0.f && rngFast.getF(0.f, 1.f) > 0.5f)
         {
-            spawnParticle({.position      = drawPosition + sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius},
+            spawnParticle({.position      = drawPosition + za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius},
                            .velocity      = rngFast.getVec2f({-0.05f, -0.05f}, {0.05f, 0.05f}),
                            .scale         = rngFast.getF(0.08f, 0.27f) * 0.2f,
                            .scaleDecay    = 0.f,
                            .accelerationY = -0.002f,
                            .opacity       = 1.f,
                            .opacityDecay  = rngFast.getF(0.00025f, 0.0015f),
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.002f, 0.002f)},
                           /* hue */ 0.f,
                           ParticleType::Star);
@@ -2579,14 +2579,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
         const float globalBoost = pt->buffCountdownsPerType[asIdx(CatType::Engi)].time;
         if ((globalBoost > 0.f || cat.boostCountdown.time > 0.f) && rngFast.getF(0.f, 1.f) > 0.75f)
         {
-            spawnParticle({.position = drawPosition + sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 25.f},
+            spawnParticle({.position = drawPosition + za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 25.f},
                            .velocity = rngFast.getVec2f({-0.025f, -0.015f}, {0.025f, 0.015f}),
                            .scale    = rngFast.getF(0.08f, 0.27f) * 0.15f,
                            .scaleDecay    = 0.f,
                            .accelerationY = -0.0015f,
                            .opacity       = 1.f,
                            .opacityDecay  = rngFast.getF(0.00055f, 0.0045f),
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.002f, 0.002f)},
                           /* hue */ 180.f,
                           ParticleType::Cog);
@@ -2598,14 +2598,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
         // particle type once that asset exists.
         if (cat.napBoostCountdown.time > 0.f && rngFast.getF(0.f, 1.f) > 0.75f)
         {
-            spawnParticle({.position = drawPosition + sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 25.f},
+            spawnParticle({.position = drawPosition + za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 25.f},
                            .velocity = rngFast.getVec2f({-0.025f, -0.015f}, {0.025f, 0.015f}),
                            .scale    = rngFast.getF(0.08f, 0.27f) * 0.2f,
                            .scaleDecay    = 0.f,
                            .accelerationY = -0.0015f,
                            .opacity       = 1.f,
                            .opacityDecay  = rngFast.getF(0.00055f, 0.0045f),
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.002f, 0.002f)},
                           /* hue */ 210.f,
                           ParticleType::Star);
@@ -2619,38 +2619,38 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
             if (rngFast.getF(0.f, 1.f) > 0.75f)
             {
                 spawnParticle({.position = drawPosition +
-                                           sf::Vec2f{rngFast.getF(-catRadius + 15.f, +catRadius - 5.f), catRadius - 20.f},
+                                           za::Vec2f{rngFast.getF(-catRadius + 15.f, +catRadius - 5.f), catRadius - 20.f},
                                .velocity      = rngFast.getVec2f({-0.025f, -0.015f}, {0.025f, 0.015f}),
                                .scale         = rngFast.getF(0.08f, 0.27f) * 0.55f,
                                .scaleDecay    = -0.00025f,
                                .accelerationY = -0.0015f,
                                .opacity       = 1.f,
                                .opacityDecay  = rngFast.getF(0.00055f, 0.0045f),
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                               /* hue */ 0.f,
                               ParticleType::Fire2);
 
-                spawnParticle({.position      = drawPosition + sf::Vec2f{-52.f * 0.2f, -85.f * 0.2f},
+                spawnParticle({.position      = drawPosition + za::Vec2f{-52.f * 0.2f, -85.f * 0.2f},
                                .velocity      = rngFast.getVec2f({-0.025f, -0.015f}, {0.025f, 0.015f}),
                                .scale         = rngFast.getF(0.08f, 0.27f) * 0.55f,
                                .scaleDecay    = -0.00025f,
                                .accelerationY = -0.0015f,
                                .opacity       = 1.f,
                                .opacityDecay  = rngFast.getF(0.00055f, 0.0045f) * 2.f,
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                               /* hue */ 0.f,
                               ParticleType::Fire2);
 
-                spawnParticle({.position      = drawPosition + sf::Vec2f{-140.f * 0.2f, -90.f * 0.2f},
+                spawnParticle({.position      = drawPosition + za::Vec2f{-140.f * 0.2f, -90.f * 0.2f},
                                .velocity      = rngFast.getVec2f({-0.025f, -0.015f}, {0.025f, 0.015f}),
                                .scale         = rngFast.getF(0.08f, 0.27f) * 0.55f,
                                .scaleDecay    = -0.00025f,
                                .accelerationY = -0.0015f,
                                .opacity       = 1.f,
                                .opacityDecay  = rngFast.getF(0.00055f, 0.0045f) * 2.f,
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                               /* hue */ 0.f,
                               ParticleType::Fire2);
@@ -2668,17 +2668,17 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
                 sounds.rocket.settings.position = {cx, cy};
                 playSound(sounds.rocket, /* maxOverlap */ 1u);
 
-                spawnParticles(1, drawPosition + sf::Vec2f{46.f, 55.f}, ParticleType::Fire, 1.6f, 0.25f, 0.65f);
+                spawnParticles(1, drawPosition + za::Vec2f{46.f, 55.f}, ParticleType::Fire, 1.6f, 0.25f, 0.65f);
 
                 if (rngFast.getI(0, 10) > 5)
-                    spawnParticle(ParticleData{.position      = drawPosition + sf::Vec2f{46.f, 55.f},
+                    spawnParticle(ParticleData{.position      = drawPosition + za::Vec2f{46.f, 55.f},
                                                .velocity      = {rngFast.getF(-0.15f, 0.15f), rngFast.getF(0.f, 0.1f)},
                                                .scale         = rngFast.getF(0.75f, 1.f) * 0.4f,
                                                .scaleDecay    = -0.00025f,
                                                .accelerationY = -0.00017f,
                                                .opacity       = 0.5f,
                                                .opacityDecay  = rngFast.getF(0.00065f, 0.00075f),
-                                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                                               .rotation      = rngFast.getF(0.f, za::tau),
                                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                                   0.f,
                                   ParticleType::Smoke);
@@ -2751,7 +2751,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
                 static float absorbSin = 0.f;
                 absorbSin += deltaTimeMs * 0.002f;
 
-                cat.hue = wrapHue(sf::base::sin(sf::base::remainder(absorbSin, sf::base::tau)) * 25.f);
+                cat.hue = wrapHue(za::sin(za::truncatedRemainder(absorbSin, za::tau)) * 25.f);
 
                 if (wizardcatAbsorptionRotation < 0.15f)
                     wizardcatAbsorptionRotation += deltaTimeMs * 0.0005f;
@@ -2766,14 +2766,14 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
             if (isWizardBusy() && rngFast.getF(0.f, 1.f) > 0.5f)
             {
-                spawnParticle({.position   = drawPosition + sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius},
+                spawnParticle({.position   = drawPosition + za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius},
                                .velocity   = rngFast.getVec2f({-0.05f, -0.05f}, {0.05f, 0.05f}),
                                .scale      = rngFast.getF(0.08f, 0.27f) * 0.2f,
                                .scaleDecay = 0.f,
                                .accelerationY = -0.002f,
                                .opacity       = 1.f,
                                .opacityDecay  = rngFast.getF(0.00025f, 0.0015f),
-                               .rotation      = rngFast.getF(0.f, sf::base::tau),
+                               .rotation      = rngFast.getF(0.f, za::tau),
                                .torque        = rngFast.getF(-0.002f, 0.002f)},
                               /* hue */ 225.f,
                               ParticleType::Star);
@@ -2792,7 +2792,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
                 if (rngFast.getF(0.f, 1.f) > 0.95f)
                     spawnParticle({.position      = otherCat.getDrawPosition(profile.enableCatBobbing) +
-                                                    sf::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 25.f},
+                                                    za::Vec2f{rngFast.getF(-catRadius, +catRadius), catRadius - 25.f},
                                    .velocity      = rngFast.getVec2f({-0.01f, -0.05f}, {0.01f, 0.05f}),
                                    .scale         = rngFast.getF(0.08f, 0.27f) * 0.4f,
                                    .scaleDecay    = 0.f,
@@ -2856,7 +2856,7 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
             &Main::gameLoopUpdateCatActionDuck,
         };
 
-        static_assert(sf::base::getArraySize(fnPtrs) == nCatTypes);
+        static_assert(za::getArraySize(fnPtrs) == nCatTypes);
 
         (this->*fnPtrs[asIdx(cat.type)])(deltaTimeMs, cat);
     }
@@ -2890,13 +2890,13 @@ void Main::gameLoopUpdateCatActions(const float deltaTimeMs)
 
 [[nodiscard]] bool Main::isAOESelecting() const
 {
-    return (keyDown(sf::Keyboard::Key::LShift) || keyDown(sf::Keyboard::Key::LControl)) &&
+    return (keyDown(za::Keyboard::Key::LShift) || keyDown(za::Keyboard::Key::LControl)) &&
            mBtnDown(getLMB(), /* penetrateUI */ true);
 }
 
 
 ////////////////////////////////////////////////////////////
-void Main::gameLoopUpdateCatDragging(const float deltaTimeMs, const SizeT countFingersDown, const sf::Vec2f mousePos)
+void Main::gameLoopUpdateCatDragging(const float deltaTimeMs, const SizeT countFingersDown, const za::Vec2f mousePos)
 {
     const bool dragInputHeld = mBtnDown(getLMB(), /* penetrateUI */ true) || countFingersDown == 1u;
 
@@ -2986,16 +2986,16 @@ void Main::gameLoopUpdateCatDragging(const float deltaTimeMs, const SizeT countF
             const auto pivotCatIdx = pickDragPivotCatIndex();
             Cat&       pivotCat    = *playerInputState.draggedCats[pivotCatIdx];
 
-            static thread_local sf::base::Vector<sf::Vec2f> relativeCatPositions;
+            static thread_local za::Vector<za::Vec2f> relativeCatPositions;
             relativeCatPositions.clear();
             relativeCatPositions.reserve(playerInputState.draggedCats.size());
 
             for (const Cat* cat : playerInputState.draggedCats)
                 relativeCatPositions.pushBack(cat->position - pivotCat.position);
 
-            pivotCat.position = exponentialApproach(pivotCat.position, mousePos + sf::Vec2f{-10.f, 13.f}, deltaTimeMs, 25.f);
+            pivotCat.position = exponentialApproach(pivotCat.position, mousePos + za::Vec2f{-10.f, 13.f}, deltaTimeMs, 25.f);
 
-            for (sf::base::SizeT i = 0u; i < playerInputState.draggedCats.size(); ++i)
+            for (za::SizeT i = 0u; i < playerInputState.draggedCats.size(); ++i)
             {
                 if (i == pivotCatIdx)
                     continue;
@@ -3154,9 +3154,10 @@ void Main::gameLoopUpdateShrines(const float deltaTimeMs)
                     if (rngFast.getF(0.f, 1.f) > 0.85f)
                         spawnParticlesWithHue(230.f, 1, bubble.position, ParticleType::Star, 0.5f, 0.35f);
 
-                    bubble.rotation += deltaTimeMs * 0.025f;
+                    bubble.rotation += deltaTimeMs * 0.025f; // Visual: spin the star up while it is being absorbed
+                    bubble.absorptionProgress += deltaTimeMs * 0.025f;
 
-                    if (bubble.rotation >= sf::base::tau)
+                    if (bubble.absorptionProgress >= za::tau)
                     {
                         sounds.absorb.settings.position = {bubble.position.x, bubble.position.y};
                         playSound(sounds.absorb, /* maxOverlap */ 1u);
@@ -3327,7 +3328,7 @@ void Main::gameLoopUpdateShrines(const float deltaTimeMs)
                     updateSelectedBackgroundSelectorIndex();
                     updateSelectedBGMSelectorIndex();
 
-                    switchToBGM(static_cast<sf::base::SizeT>(profile.selectedBGM), /* force */ false);
+                    switchToBGM(static_cast<za::SizeT>(profile.selectedBGM), /* force */ false);
                 }
                 else if (cdStatus == TickResult::Running)
                 {
@@ -3335,28 +3336,28 @@ void Main::gameLoopUpdateShrines(const float deltaTimeMs)
                                           static_cast<SizeT>(1 + 12 * shrine.getDeathProgress()),
                                           shrine.getDrawPosition() + rngFast.getVec2f({-1.f, -1.f}, {1.f, 1.f}) * 32.f,
                                           ParticleType::Fire,
-                                          sf::base::max(0.25f, 1.f - shrine.getDeathProgress()),
+                                          za::max(0.25f, 1.f - shrine.getDeathProgress()),
                                           0.75f);
 
                     spawnParticlesWithHue(shrine.getHue(),
                                           static_cast<SizeT>(4 + 36 * shrine.getDeathProgress()),
                                           shrine.getDrawPosition() + rngFast.getVec2f({-1.f, -1.f}, {1.f, 1.f}) * 32.f,
                                           ParticleType::Shrine,
-                                          sf::base::max(0.35f, 1.2f - shrine.getDeathProgress()),
+                                          za::max(0.35f, 1.2f - shrine.getDeathProgress()),
                                           0.5f);
                 }
             }
         }
     }
 
-    sf::base::vectorEraseIf(pt->shrines, [](const Shrine& shrine) { return shrine.getDeathProgress() >= 1.f; });
+    za::vectorEraseIf(pt->shrines, [](const Shrine& shrine) { return shrine.getDeathProgress() >= 1.f; });
 }
 
 
 ////////////////////////////////////////////////////////////
 void Main::collectDollImpl(Doll& d, HexSession& session, const bool copy)
 {
-    SFML_BASE_ASSERT(!d.tcDeath.hasValue());
+    ZA_ASSERT(!d.tcDeath.hasValue());
 
     statDollCollected();
 
@@ -3374,7 +3375,7 @@ void Main::collectDollImpl(Doll& d, HexSession& session, const bool copy)
     d.tcDeath.emplace(TimedCountdown{.duration = 750.f});
     d.tcDeath->restart();
 
-    const bool allDollsCollected = sf::base::allOf(session.dolls.begin(), session.dolls.end(), [&](const Doll& otherDoll) {
+    const bool allDollsCollected = za::allOf(session.dolls.begin(), session.dolls.end(), [&](const Doll& otherDoll) {
         return otherDoll.tcDeath.hasValue();
     });
 
@@ -3399,7 +3400,7 @@ void Main::collectDollImpl(Doll& d, HexSession& session, const bool copy)
             1.f, // Duck
         };
 
-        static_assert(sf::base::getArraySize(buffDurationMult) == nCatTypes);
+        static_assert(za::getArraySize(buffDurationMult) == nCatTypes);
 
         // Apply some diminishing returns if the same buff type is chosen over and over
         constexpr float buffDurationSoftCap = 60'000.f;
@@ -3408,13 +3409,13 @@ void Main::collectDollImpl(Doll& d, HexSession& session, const bool copy)
         const float currentBuff = pt->buffCountdownsPerType[asIdx(d.catType)].time;
 
         const float factor = (currentBuff < buffDurationSoftCap)
-                                 ? sf::base::pow((buffDurationSoftCap - currentBuff) / buffDurationSoftCap, 0.15f)
+                                 ? za::pow((buffDurationSoftCap - currentBuff) / buffDurationSoftCap, 0.15f)
                                  : 0.1f;
 
         pt->buffCountdownsPerType[asIdx(d.catType)].time += buffDuration * factor;
 
         Cat* const hexedCat = getSessionTargetCat(session);
-        SFML_BASE_ASSERT(hexedCat != nullptr);
+        ZA_ASSERT(hexedCat != nullptr);
 
         spawnParticle({.position = d.getDrawPosition(),
                        .velocity = (hexedCat->getDrawPosition(profile.enableCatBobbing) - d.getDrawPosition()).normalized() * 1.f,
@@ -3454,10 +3455,10 @@ void Main::collectCopyDoll(Doll& d, HexSession& session)
 
 
 ////////////////////////////////////////////////////////////
-void Main::gameLoopUpdateDollsImpl(const float                   deltaTimeMs,
-                                   const sf::Vec2f               mousePos,
-                                   sf::base::Vector<HexSession>& sessionsToUse,
-                                   const bool                    copy)
+void Main::gameLoopUpdateDollsImpl(const float             deltaTimeMs,
+                                   const za::Vec2f         mousePos,
+                                   za::Vector<HexSession>& sessionsToUse,
+                                   const bool              copy)
 {
     for (HexSession& session : sessionsToUse)
     {
@@ -3488,14 +3489,14 @@ void Main::gameLoopUpdateDollsImpl(const float                   deltaTimeMs,
             if (!d.tcDeath.hasValue())
             {
                 if (rngFast.getF(0.f, 1.f) > 0.8f)
-                    spawnParticle({.position      = d.getDrawPosition() + sf::Vec2f{rngFast.getF(-32.f, +32.f), 32.f},
+                    spawnParticle({.position      = d.getDrawPosition() + za::Vec2f{rngFast.getF(-32.f, +32.f), 32.f},
                                    .velocity      = rngFast.getVec2f({-0.05f, -0.05f}, {0.05f, 0.05f}),
                                    .scale         = rngFast.getF(0.08f, 0.27f) * 0.5f,
                                    .scaleDecay    = 0.f,
                                    .accelerationY = -0.002f,
                                    .opacity       = 1.f,
                                    .opacityDecay  = rngFast.getF(0.00025f, 0.0015f),
-                                   .rotation      = rngFast.getF(0.f, sf::base::tau),
+                                   .rotation      = rngFast.getF(0.f, za::tau),
                                    .torque        = rngFast.getF(-0.002f, 0.002f)},
                                   /* hue */ wrapHue(rngFast.getF(-50.f, 50.f) + (copy ? 180.f : 0.f)),
                                   ParticleType::Hex);
@@ -3519,21 +3520,21 @@ void Main::gameLoopUpdateDollsImpl(const float                   deltaTimeMs,
                                       static_cast<SizeT>(1 + 12 * d.getDeathProgress()),
                                       d.getDrawPosition() + rngFast.getVec2f({-1.f, -1.f}, {1.f, 1.f}) * 32.f,
                                       ParticleType::Hex,
-                                      sf::base::max(0.25f, 1.f - d.getDeathProgress()),
+                                      za::max(0.25f, 1.f - d.getDeathProgress()),
                                       0.75f);
             }
         }
 
-        sf::base::vectorEraseIf(session.dolls, [](const Doll& d) { return d.getDeathProgress() >= 1.f; });
+        za::vectorEraseIf(session.dolls, [](const Doll& d) { return d.getDeathProgress() >= 1.f; });
     }
 
     // Drop sessions whose cat has since gone away (e.g. prestige transition).
-    sf::base::vectorEraseIf(sessionsToUse, [&](const HexSession& s) { return getSessionTargetCat(s) == nullptr; });
+    za::vectorEraseIf(sessionsToUse, [&](const HexSession& s) { return getSessionTargetCat(s) == nullptr; });
 }
 
 
 ////////////////////////////////////////////////////////////
-void Main::gameLoopUpdateDolls(const float deltaTimeMs, const sf::Vec2f mousePos)
+void Main::gameLoopUpdateDolls(const float deltaTimeMs, const za::Vec2f mousePos)
 {
     if (getWitchCat() == nullptr)
         return;
@@ -3543,7 +3544,7 @@ void Main::gameLoopUpdateDolls(const float deltaTimeMs, const sf::Vec2f mousePos
 
 
 ////////////////////////////////////////////////////////////
-void Main::gameLoopUpdateCopyDolls(const float deltaTimeMs, const sf::Vec2f mousePos)
+void Main::gameLoopUpdateCopyDolls(const float deltaTimeMs, const za::Vec2f mousePos)
 {
     if (getCopyCat() == nullptr || pt->copycatCopiedCatType != CatType::Witch)
         return;
@@ -3565,7 +3566,7 @@ void Main::gameLoopUpdateHellPortals(const float deltaTimeMs)
             playSound(sounds.portaloff);
         }
 
-        for (sf::base::SizeT iP = 0u; iP < 2u; ++iP)
+        for (za::SizeT iP = 0u; iP < 2u; ++iP)
             spawnParticle({.position = hp.getDrawPosition() +
                                        rngFast.getDirVec2f() * rngFast.getF(hellPortalRadius * 0.95f, hellPortalRadius * 1.15f),
                            .velocity      = rngFast.getVec2f({-0.025f, -0.025f}, {0.025f, 0.025f}),
@@ -3574,13 +3575,13 @@ void Main::gameLoopUpdateHellPortals(const float deltaTimeMs)
                            .accelerationY = 0.f,
                            .opacity       = 1.f,
                            .opacityDecay  = rngFast.getF(0.00155f, 0.0145f),
-                           .rotation      = rngFast.getF(0.f, sf::base::tau),
+                           .rotation      = rngFast.getF(0.f, za::tau),
                            .torque        = rngFast.getF(-0.002f, 0.002f)},
                           /* hue */ 0.f,
                           ParticleType::Fire2);
     }
 
-    sf::base::vectorEraseIf(pt->hellPortals, [](const HellPortal& hp) { return hp.life.isDone(); });
+    za::vectorEraseIf(pt->hellPortals, [](const HellPortal& hp) { return hp.life.isDone(); });
 }
 
 
@@ -3627,7 +3628,7 @@ void Main::addEventInvincibleBubble()
     // away from either horizontal boundary (capped so we never invert the
     // range on a tiny / unbought map).
     const float mapLimit = pt->getMapLimit();
-    const float margin   = sf::base::min(cfg.spawnEdgeMarginPx, sf::base::max(0.f, mapLimit * 0.5f - bubble.radius));
+    const float margin   = za::min(cfg.spawnEdgeMarginPx, za::max(0.f, mapLimit * 0.5f - bubble.radius));
     bubble.position.x    = rng.getF(margin, mapLimit - margin);
     bubble.position.y    = -bubble.radius * rng.getF(cfg.spawnYOffsetTopMin, cfg.spawnYOffsetTopMax);
     bubble.velocity.x    = rng.getF(-cfg.velocityJitterX, cfg.velocityJitterX);
@@ -3686,7 +3687,7 @@ void Main::gameLoopUpdateEvents(const float deltaTimeMs)
 
     // Per-kind update: advance the event's own timers and (if positional)
     // drive its spawner. Returns the remaining duration -- <= 0 means expire.
-    const auto tickEvent = sf::base::OverloadSet{
+    const auto tickEvent = za::OverloadSet{
         // Invincible bubble events are fire-and-forget: the bubble itself is
         // the manifestation, so the entry expires on the very next frame.
         [&](EInvincibleBubble& e) -> float { return e.remainingMs; },
@@ -3701,16 +3702,16 @@ void Main::gameLoopUpdateEvents(const float deltaTimeMs)
         // `deltaTimeMs * intensity` scales the effective spawn frequency
         // without changing the total event length.
         const float duration    = bfCfg.durationMs <= 0.f ? 1.f : bfCfg.durationMs;
-        const float elapsedNorm = sf::base::clamp(1.f - (e.remainingMs / duration), 0.f, 1.f);
+        const float elapsedNorm = za::clamp(1.f - (e.remainingMs / duration), 0.f, 1.f);
 
-        const float attack  = sf::base::clamp(bfCfg.attackRatio, 0.f, 0.5f);
-        const float release = sf::base::clamp(bfCfg.releaseRatio, 0.f, 0.5f);
+        const float attack  = za::clamp(bfCfg.attackRatio, 0.f, 0.5f);
+        const float release = za::clamp(bfCfg.releaseRatio, 0.f, 0.5f);
 
         float intensity = 1.f;
         if (attack > 0.f && elapsedNorm < attack)
-            intensity = easeInOutCubic(sf::base::clamp(elapsedNorm / attack, 0.f, 1.f));
+            intensity = easeInOutCubic(za::clamp(elapsedNorm / attack, 0.f, 1.f));
         else if (release > 0.f && elapsedNorm > 1.f - release)
-            intensity = easeInOutCubic(sf::base::clamp((1.f - elapsedNorm) / release, 0.f, 1.f));
+            intensity = easeInOutCubic(za::clamp((1.f - elapsedNorm) / release, 0.f, 1.f));
 
         e.subTickMs += deltaTimeMs * intensity;
 
@@ -3748,10 +3749,10 @@ void Main::gameLoopUpdateEvents(const float deltaTimeMs)
     for (GameEvent& ev : pt->activeEvents)
         (void)ev.linearVisit(tickEvent);
 
-    sf::base::vectorEraseIf(pt->activeEvents,
-                            [&](GameEvent& ev)
+    za::vectorEraseIf(pt->activeEvents,
+                      [&](GameEvent& ev)
     {
-        return ev.linearVisit(sf::base::OverloadSet{
+        return ev.linearVisit(za::OverloadSet{
             [](const EBubblefall& e) { return e.remainingMs <= 0.f; },
             [](const EInvincibleBubble& e) { return e.remainingMs <= 0.f; },
         });
@@ -3794,7 +3795,7 @@ void Main::gameLoopUpdateMana(const float deltaTimeMs)
     if (pt->mewltiplierAuraTimer > 0.f)
     {
         pt->mewltiplierAuraTimer -= deltaTimeMs;
-        pt->mewltiplierAuraTimer = sf::base::max(pt->mewltiplierAuraTimer, 0.f);
+        pt->mewltiplierAuraTimer = za::max(pt->mewltiplierAuraTimer, 0.f);
 
         const float wizardRange = pt->getComputedRangeByCatType(CatType::Wizard);
 
@@ -3823,7 +3824,7 @@ void Main::gameLoopUpdateMana(const float deltaTimeMs)
     if (pt->stasisFieldTimer > 0.f)
     {
         pt->stasisFieldTimer -= deltaTimeMs;
-        pt->stasisFieldTimer = sf::base::max(pt->stasisFieldTimer, 0.f);
+        pt->stasisFieldTimer = za::max(pt->stasisFieldTimer, 0.f);
 
         const float wizardRange = pt->getComputedRangeByCatType(CatType::Wizard);
 
@@ -3859,7 +3860,7 @@ void Main::gameLoopUpdateAutocast()
 
     const auto spellIndex = pt->perm.autocastIndex - 1u;
 
-    if (static_cast<sf::base::SizeT>(spellIndex) > pt->psvSpellCount.nPurchases)
+    if (static_cast<za::SizeT>(spellIndex) > pt->psvSpellCount.nPurchases)
         return;
 
     if (pt->mana >= spellManaCostByIndex[spellIndex])

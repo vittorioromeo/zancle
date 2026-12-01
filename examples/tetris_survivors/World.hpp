@@ -14,12 +14,15 @@
 #include "Tetramino.hpp"
 #include "TetraminoShapes.hpp"
 
-#include "SFML/Base/Array.hpp"
-#include "SFML/Base/IntTypes.hpp"
-#include "SFML/Base/Math/Pow.hpp"
-#include "SFML/Base/Optional.hpp"
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Array.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Math/Pow.hpp"
+
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 namespace tsurv
@@ -33,48 +36,44 @@ struct [[nodiscard]] TaggedBlockMatrix // NOLINT(cppcoreguidelines-pro-type-memb
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline sf::base::U64 getXPNeededForLevelUp(const sf::base::U32 level)
+[[nodiscard]] inline za::U64 getXPNeededForLevelUp(const za::U32 level)
 {
     constexpr double baseXP   = 30.0;
     constexpr double exponent = 1.035;
 
-    return static_cast<sf::base::U64>(baseXP * sf::base::pow(static_cast<double>(level), exponent));
+    return static_cast<za::U64>(baseXP * za::pow(static_cast<double>(level), exponent));
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline sf::base::U64 getElapsedSeconds(const sf::base::U64 ticks)
+[[nodiscard]] inline za::U64 getElapsedSeconds(const za::U64 ticks)
 {
-    return static_cast<sf::base::U64>(static_cast<float>(ticks) / ticksPerSecond);
+    return static_cast<za::U64>(static_cast<float>(ticks) / ticksPerSecond);
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline sf::base::U64 getDifficultyFactor(const sf::base::U64 ticks)
+[[nodiscard]] inline za::U64 getDifficultyFactor(const za::U64 ticks)
 {
-    constexpr sf::base::U64 baseDifficulty = 800u;
+    constexpr za::U64 baseDifficulty = 800u;
     return baseDifficulty + getElapsedSeconds(ticks) * 5u;
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::base::Array<sf::base::U64, 4> generateTetraminoHealthDistribution(sf::base::U64 difficultyFactor, auto&& rng)
+[[nodiscard]] za::Array<za::U64, 4> generateTetraminoHealthDistribution(za::U64 difficultyFactor, auto&& rng)
 {
     const auto minHealth = 1;
     const auto maxHealth = 4;
 
-    // 1. Start with all blocks at minimum health.
-    sf::base::Array<sf::base::U64, 4> healths{minHealth, minHealth, minHealth, minHealth};
+    za::Array<za::U64, 4> healths{minHealth, minHealth, minHealth, minHealth};
 
-    // 2. Iterate through each of the 4 block "slots" and attempt to upgrade them.
-    for (sf::base::SizeT i = 0u; i < healths.size(); ++i)
+    for (za::SizeT i = 0u; i < healths.size(); ++i)
     {
         // A block can try to upgrade multiple times in a row.
         while (healths[i] < maxHealth)
         {
-            const sf::base::U64 targetHealth = healths[i] + 1;
-
-            // --- Calculate the chance to upgrade to the targetHealth ---
+            const za::U64 targetHealth = healths[i] + 1;
 
             // a) Base chance decreases sharply for higher health values.
             //    Chance to get to HP 2 is 50%, HP 3 is 20%, HP 4 is 10%.
@@ -104,7 +103,7 @@ struct [[nodiscard]] TaggedBlockMatrix // NOLINT(cppcoreguidelines-pro-type-memb
             // c) Intra-tetramino penalty makes multiple high-HP blocks on one piece rare.
             //    Each existing block with >= targetHealth reduces the chance by 30%.
             int highHpBlocksCount = 0;
-            for (sf::base::SizeT j = 0u; j < healths.size(); ++j)
+            for (za::SizeT j = 0u; j < healths.size(); ++j)
             {
                 if (i == j)
                     continue; // Don't count the block we are currently upgrading
@@ -115,7 +114,6 @@ struct [[nodiscard]] TaggedBlockMatrix // NOLINT(cppcoreguidelines-pro-type-memb
 
             const float penalty = static_cast<float>(highHpBlocksCount) * 0.4f; // 40% penalty per block
 
-            // --- Final Calculation and Roll ---
             const float finalChance = (baseUpgradeChance + difficultyModifier) - penalty;
 
             if (rng.getF(0.f, 1.f) < finalChance)
@@ -131,7 +129,6 @@ struct [[nodiscard]] TaggedBlockMatrix // NOLINT(cppcoreguidelines-pro-type-memb
         }
     }
 
-    // 4. Shuffle the results so the high HP block isn't always in the first slot.
     shuffleBag(healths, rng);
 
     return healths;
@@ -146,31 +143,31 @@ struct [[nodiscard]] World
 
     BlockGrid blockGrid{10u, 20u + gridGraceY};
 
-    sf::base::Vector<TaggedBlockMatrix> blockMatrixBag;
+    za::Vector<TaggedBlockMatrix> blockMatrixBag;
 
-    sf::base::Optional<Tetramino> currentTetramino;
-    sf::base::Optional<Tetramino> heldTetramino;
+    za::Optional<Tetramino> currentTetramino;
+    za::Optional<Tetramino> heldTetramino;
 
     bool holdUsedThisTurn = false;
 
-    sf::base::SizeT rerollsPerLevel      = 3u;
-    sf::base::SizeT nPerkChoicesPerLevel = 3u;
+    za::SizeT rerollsPerLevel      = 3u;
+    za::SizeT nPerkChoicesPerLevel = 3u;
 
-    sf::base::U64 tick = 0u;
+    za::U64 tick = 0u;
 
-    sf::base::U64 dropTickAccumulator = 0u;
-    sf::base::U64 dropTickTarget      = 60u;
+    za::U64 dropTickAccumulator = 0u;
+    za::U64 dropTickTarget      = 60u;
 
-    sf::base::U64 graceDropMoves      = 0u;
-    sf::base::U64 maxGraceDropMoves   = 2u;
-    bool          lastMoveWasRotation = false;
+    za::U64 graceDropMoves      = 0u;
+    za::U64 maxGraceDropMoves   = 2u;
+    bool    lastMoveWasRotation = false;
 
-    sf::base::U32 playerLevel          = 1u;
-    sf::base::U32 committedPlayerLevel = 1u;
-    sf::base::U64 currentXP            = 0u;
+    za::U32 playerLevel          = 1u;
+    za::U32 committedPlayerLevel = 1u;
+    za::U64 currentXP            = 0u;
 
-    sf::base::U64 linesCleared    = 0u;
-    sf::base::U64 tetaminosPlaced = 0u;
+    za::U64 linesCleared    = 0u;
+    za::U64 tetaminosPlaced = 0u;
 
     int perkRndHitOnClear = 0;
 
@@ -184,7 +181,7 @@ struct [[nodiscard]] World
         int tetraminosPlacedCount = 0;
     };
 
-    sf::base::Optional<DeleteFloorPerNTetraminos> perkDeleteFloorPerNTetraminos;
+    za::Optional<DeleteFloorPerNTetraminos> perkDeleteFloorPerNTetraminos;
 
     int perkExtraLinePiecesInPool = 0;
 
@@ -194,10 +191,10 @@ struct [[nodiscard]] World
         int maxPenetration = 1;
     };
 
-    sf::base::Optional<DrillData> perkDrill[drillDirectionCount]{
-        // sf::base::Optional<DrillData>{DrillData{}},
-        // sf::base::Optional<DrillData>{DrillData{}},
-        // sf::base::Optional<DrillData>{DrillData{}},
+    za::Optional<DrillData> perkDrill[drillDirectionCount]{
+        // za::Optional<DrillData>{DrillData{}},
+        // za::Optional<DrillData>{DrillData{}},
+        // za::Optional<DrillData>{DrillData{}},
     };
 
     int perkNPeek = 1;
@@ -208,7 +205,7 @@ struct [[nodiscard]] World
         int tetraminosPlacedCount = 0;
     };
 
-    sf::base::Optional<RndHitPerNTetraminos> perkRndHitPerNTetraminos;
+    za::Optional<RndHitPerNTetraminos> perkRndHitPerNTetraminos;
 
     int perkChainLightning = 0;
 
@@ -218,9 +215,9 @@ struct [[nodiscard]] World
         bool bounce         = false;
     };
 
-    sf::base::Optional<LaserData> perkLaser[laserDirectionCount]{
-        // sf::base::Optional<LaserData>{LaserData{}},
-        // sf::base::Optional<LaserData>{LaserData{}},
+    za::Optional<LaserData> perkLaser[laserDirectionCount]{
+        // za::Optional<LaserData>{LaserData{}},
+        // za::Optional<LaserData>{LaserData{}},
     };
 };
 

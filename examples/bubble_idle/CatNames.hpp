@@ -3,12 +3,15 @@
 #include "CatType.hpp"
 #include "ExactArray.hpp"
 
-#include "ExampleUtils/RNGFast.hpp"
+#include "Zancle/String/StringView.hpp"
 
-#include "SFML/Base/GetArraySize.hpp"
-#include "SFML/Base/Span.hpp"
-#include "SFML/Base/StringView.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Random/FastNonCryptoRng.hpp"
+
+#include "Zancle/Vocabulary/Span.hpp"
+
+#include "Zancle/Base/GetArraySize.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -191,26 +194,26 @@ inline constexpr const char* duckCatNames[] = {
 
 ////////////////////////////////////////////////////////////
 inline constexpr EXACT_ARRAY(
-    sf::base::Span<const char* const>,
+    za::Span<const char* const>,
     catNamesPerType,
     nCatTypes,
     {
-        {normalCatNames, sf::base::getArraySize(normalCatNames)}, // Normal
-        {uniCatNames, sf::base::getArraySize(uniCatNames)},       // Uni
-        {devilCatNames, sf::base::getArraySize(devilCatNames)},   // Devil
-        {astroCatNames, sf::base::getArraySize(astroCatNames)},   // Astro
-        {wardenCatNames, sf::base::getArraySize(wardenCatNames)}, // Warden
+        {normalCatNames, za::getArraySize(normalCatNames)}, // Normal
+        {uniCatNames, za::getArraySize(uniCatNames)},       // Uni
+        {devilCatNames, za::getArraySize(devilCatNames)},   // Devil
+        {astroCatNames, za::getArraySize(astroCatNames)},   // Astro
+        {wardenCatNames, za::getArraySize(wardenCatNames)}, // Warden
 
-        {witchCatNames, sf::base::getArraySize(witchCatNames)},       // Witch
-        {wizardCatNames, sf::base::getArraySize(wizardCatNames)},     // Wizard
-        {mouseCatNames, sf::base::getArraySize(mouseCatNames)},       // Mouse
-        {engiCatNames, sf::base::getArraySize(engiCatNames)},         // Engi
-        {repulsoCatNames, sf::base::getArraySize(repulsoCatNames)},   // Repulso
-        {attractoCatNames, sf::base::getArraySize(attractoCatNames)}, // Attracto
-        {copyCatNames, sf::base::getArraySize(copyCatNames)},         // Copy
-        {duckCatNames, sf::base::getArraySize(duckCatNames)},         // Duck
+        {witchCatNames, za::getArraySize(witchCatNames)},       // Witch
+        {wizardCatNames, za::getArraySize(wizardCatNames)},     // Wizard
+        {mouseCatNames, za::getArraySize(mouseCatNames)},       // Mouse
+        {engiCatNames, za::getArraySize(engiCatNames)},         // Engi
+        {repulsoCatNames, za::getArraySize(repulsoCatNames)},   // Repulso
+        {attractoCatNames, za::getArraySize(attractoCatNames)}, // Attracto
+        {copyCatNames, za::getArraySize(copyCatNames)},         // Copy
+        {duckCatNames, za::getArraySize(duckCatNames)},         // Duck
     });
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] sf::base::Vector<sf::base::StringView> getShuffledCatNames(CatType catType, RNGFast& rng);
+[[nodiscard]] za::Vector<za::StringView> getShuffledCatNames(CatType catType, za::FastNonCryptoRng& rng);

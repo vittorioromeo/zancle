@@ -1,8 +1,8 @@
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] static sf::Vec2f findClosestPoint(const sf::Vec2f target, const sf::base::Vector<sf::Vec2f>& points)
+    [[nodiscard]] static za::Vec2f findClosestPoint(const za::Vec2f target, const zb::Vector<za::Vec2f>& points)
     {
-        sf::Vec2f closestPoint  = target;
-        float     minDistanceSq = SFML_BASE_FLOAT_MAX;
+        za::Vec2f closestPoint  = target;
+        float     minDistanceSq = ZA_FLOAT_MAX;
 
         for (const auto& p : points)
         {

@@ -1,7 +1,8 @@
 #pragma once
 
-#include "SFML/Base/SizeT.hpp"
-#include "SFML/Base/Vector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 
 struct Doll;
@@ -12,7 +13,7 @@ struct Doll;
 // a witchcat) can keep hexed simultaneously. Bumping this constant is
 // sufficient for the underlying systems to support more concurrent hexes;
 // an upgrade that raises the effective limit can be layered on top later.
-inline constexpr sf::base::SizeT maxConcurrentHexes = 2u;
+inline constexpr za::SizeT maxConcurrentHexes = 2u;
 
 
 ////////////////////////////////////////////////////////////
@@ -21,8 +22,8 @@ inline constexpr sf::base::SizeT maxConcurrentHexes = 2u;
 // `Playthrough::cats`.
 struct [[nodiscard]] HexSession
 {
-    sf::base::SizeT        catIdx{0u};
-    sf::base::Vector<Doll> dolls;
+    za::SizeT        catIdx{0u};
+    za::Vector<Doll> dolls;
 
     HexSession();
     ~HexSession();
