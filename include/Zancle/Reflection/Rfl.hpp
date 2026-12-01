@@ -41,6 +41,8 @@ SOFTWARE.
 */
 ////////////////////////////////////////////////////////////
 
+#include "Zancle/HasBuiltin.hpp"
+
 #include "Zancle/Base/IndexSequence.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/MakeIndexSequence.hpp"
@@ -153,6 +155,26 @@ struct Tuple : TupleBase<ZA_INDEX_SEQUENCE_FOR(Ts), Ts...>
 };
 
 
+#if ZA_HAS_BUILTIN(__builtin_structured_binding_size)
+
+////////////////////////////////////////////////////////////
+/// \brief Number of fields of `T`, as the compiler counts them for a structured binding
+///
+/// Unlike the fallback below, this takes no template instantiation per
+/// field, and it counts exactly what `tieAsTuple` binds: C-style array
+/// members and fields inherited from a single base class are supported
+/// too.
+///
+////////////////////////////////////////////////////////////
+template <typename T>
+[[nodiscard]] consteval SizeT countFields()
+{
+    static_assert(!ZA_IS_UNION(T), "union reflection is forbidden");
+    return __builtin_structured_binding_size(T);
+}
+
+#else
+
 ////////////////////////////////////////////////////////////
 struct Anything
 {
@@ -228,6 +250,8 @@ template <typename T>
     static_assert(!ZA_IS_UNION(T), "union reflection is forbidden");
     return countFieldsFrom<T, 0u>();
 }
+
+#endif // ZA_HAS_BUILTIN(__builtin_structured_binding_size)
 
 
 ////////////////////////////////////////////////////////////
@@ -467,10 +491,20 @@ template <typename T>
 /// Not supported:
 ///
 /// - Unions: rejected at compile time.
-/// - C-style array members: fields are counted per element (brace
-///   elision), so reflection fails to compile.
 /// - Bit-field members: references cannot bind to them, so reflection
 ///   fails to compile.
+///
+/// Where the compiler provides `__builtin_structured_binding_size`
+/// (Clang 21+, GCC 16+), fields are counted by it, which is cheaper to
+/// compile and counts exactly what a structured binding binds. Elsewhere
+/// they are counted by probing how many initializers the type accepts,
+/// which additionally does not support:
+///
+/// - C-style array members: they are counted per element (brace
+///   elision), so reflection fails to compile.
+/// - Types whose fields are all inherited from a base class, unless
+///   that base has a single field.
+/// - Members that can be neither copied nor moved.
 ///
 /// `tieAsTuple` and `getField` only accept lvalues, as they return
 /// references into the object. `forEachField` also accepts temporaries.
