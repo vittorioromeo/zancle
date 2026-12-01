@@ -315,7 +315,6 @@ set(UTILITY_MODULES
     Base
     Trait
     Math
-    Diagnostic
     Vocabulary
     Random
     Container
@@ -326,6 +325,7 @@ set(UTILITY_MODULES
     Concurrency
     Fmt
     IO
+    Reflection
     Scn
     Err
     Lifetime
@@ -341,6 +341,14 @@ set(MULTIMEDIA_MODULES
     ImGui
     Audio
 )
+
+# Only listed modules get their headers installed: fail on an unlisted module directory.
+file(GLOB _zancle_unlisted_modules LIST_DIRECTORIES true RELATIVE "${PROJECT_SOURCE_DIR}/include/Zancle" "${PROJECT_SOURCE_DIR}/include/Zancle/*")
+list(FILTER _zancle_unlisted_modules EXCLUDE REGEX "\\.") # files
+list(REMOVE_ITEM _zancle_unlisted_modules ${UTILITY_MODULES} ${MULTIMEDIA_MODULES})
+if(_zancle_unlisted_modules)
+    message(FATAL_ERROR "Module directories missing from UTILITY_MODULES or MULTIMEDIA_MODULES: ${_zancle_unlisted_modules}")
+endif()
 
 
 # Platform libraries + Zancle subdirectory
