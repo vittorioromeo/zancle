@@ -388,7 +388,7 @@ public:
     /// \brief Default constructor, holds the first alternative default-constructed
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline]] explicit Variant() noexcept : Variant{inPlaceIndex<0>}
+    [[nodiscard, gnu::always_inline]] Variant() noexcept : Variant{inPlaceIndex<0>}
     {
     }
 

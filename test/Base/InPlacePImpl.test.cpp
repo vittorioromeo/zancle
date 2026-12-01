@@ -35,6 +35,29 @@ struct Impl
     Impl& operator=(Impl&&)      = default;
 };
 
+
+////////////////////////////////////////////////////////////
+struct DefaultImpl
+{
+    int value;
+};
+
+
+////////////////////////////////////////////////////////////
+// Value-initializable with `{}` only if `InPlacePImpl`'s default constructor is not `explicit`
+struct WithPImplMember
+{
+    za::InPlacePImpl<DefaultImpl, sizeof(DefaultImpl)> pImpl;
+    int                                                value;
+};
+
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] WithPImplMember makeEmpty()
+{
+    return {};
+}
+
 } // namespace InPlacePImplTest
 } // namespace
 
@@ -54,6 +77,18 @@ TEST_CASE("[Base] Base/InPlacePImpl.hpp")
 
         const TightPImpl p{3};
         CHECK(p->value == 3);
+    }
+
+    SECTION("Implicit default construction value-initializes the implementation")
+    {
+        const za::InPlacePImpl<DefaultImpl, sizeof(DefaultImpl)> fromBraces = {};
+        CHECK(fromBraces->value == 0);
+
+        const WithPImplMember aggregate{};
+        CHECK(aggregate.pImpl->value == 0);
+        CHECK(aggregate.value == 0);
+
+        CHECK(makeEmpty().pImpl->value == 0);
     }
 
     SECTION("Construction forwards arguments to the implementation")

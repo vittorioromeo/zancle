@@ -196,12 +196,41 @@ template <za::SizeT N>
     }(za::MakeIndexSequence<N>{});
 }
 
+
+////////////////////////////////////////////////////////////
+// Value-initializable with `{}` only if `Variant`'s default constructor is not `explicit`
+struct WithVariantMember
+{
+    za::Variant<int, OtherAlt> variant;
+    int                        value;
+};
+
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] WithVariantMember makeEmpty()
+{
+    return {};
+}
+
 } // namespace VariantTest
 } // namespace
 
 
 TEST_CASE("[Base] Base/Variant.hpp")
 {
+    SECTION("Implicit default construction")
+    {
+        const za::Variant<int, VariantTest::OtherAlt> fromBraces = {};
+        CHECK(fromBraces.is<int>());
+        CHECK(fromBraces.as<int>() == 0);
+
+        const VariantTest::WithVariantMember aggregate{};
+        CHECK(aggregate.variant.is<int>());
+        CHECK(aggregate.value == 0);
+
+        CHECK(VariantTest::makeEmpty().variant.is<int>());
+    }
+
     SECTION("Type traits")
     {
         using namespace VariantTest;
