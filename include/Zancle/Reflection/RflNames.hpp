@@ -29,11 +29,11 @@ namespace za::rfl::priv
 //   Clang: `... Refs = <wImpl.value.f0, wImpl.value.f1, ...>]`
 //   GCC:   `... Refs = {wImpl<T>.Wrap<T>::value.T::f0, wImpl<T>.Wrap<T>::value.T::f1, ...}]`
 //
-// On GCC the type T is rendered inline (e.g. `Members<0, int>`, or
-// `{anonymous}::Foo` for types in an unnamed namespace) so segments may
-// contain `,`, `<`, `>`, `{`, and `}` at depth > 0. The parser counts both
-// `<>` and `{}` as balanced bracket pairs and only treats those characters
-// as separators or close markers at depth 0.
+// On GCC the type T is rendered inline (e.g. `Members<0, int>`, `{anonymous}::Foo`
+// for types in an unnamed namespace, or `f(int, int)::Foo` for types local to a
+// function) so segments may contain `,`, `<`, `>`, `{`, `}`, `(`, and `)` at depth > 0.
+// The parser counts `<>`, `{}`, and `()` as balanced bracket pairs and only treats
+// those characters as separators or close markers at depth 0.
 //
 // On Clang the type and the `<...>` template arguments are elided from the NTTP printout, so
 // segments are simple identifier chains -- the bracket tracking is harmless there. A field
@@ -112,11 +112,12 @@ template <auto&... Refs>
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Skip a balanced `<...>` or `{...}` group, returning the position past it
+/// \brief Skip a balanced `<...>`, `{...}`, or `(...)` group, returning the position past it
 ///
-/// Both pairs are tracked because GCC may emit either inside a segment
-/// (e.g. `<TmplArgs>` or `{anonymous}` for unnamed-namespace types).
 /// Quoted literals are skipped as a whole, as they may contain brackets.
+///
+/// Known limitation: a type local to an operator with an unmatched `<` (e.g.
+/// `operator<`, `operator<<`) unbalances the count, and GCC fails to compile it.
 ///
 ////////////////////////////////////////////////////////////
 [[nodiscard]] consteval const char* skipBracketed(const char* p) noexcept
@@ -133,9 +134,9 @@ template <auto&... Refs>
             continue;
         }
 
-        if (c == '<' || c == '{')
+        if (c == '<' || c == '{' || c == '(')
             ++depth;
-        else if (c == '>' || c == '}')
+        else if (c == '>' || c == '}' || c == ')')
             --depth;
 
         ++p;
@@ -195,7 +196,7 @@ struct NameRange
         {
             nameStart = ++p;
         }
-        else if (c == '<' || c == '{')
+        else if (c == '<' || c == '{' || c == '(')
         {
             p = skipBracketed(p);
         }

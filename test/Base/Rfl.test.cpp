@@ -173,6 +173,19 @@ struct SCharTmpl
 };
 
 ////////////////////////////////////////////////////////////
+// GCC prints a local type with its enclosing function, e.g. `fieldNamesOfLocalType(int, float)::Local::alpha`
+[[nodiscard]] constexpr auto fieldNamesOfLocalType(int, float)
+{
+    struct Local
+    {
+        int  alpha;
+        char beta;
+    };
+
+    return za::rfl::tieAsFieldNamesTuple<Local>();
+}
+
+////////////////////////////////////////////////////////////
 // Constraint probes (invalid calls yield `false` instead of a hard error)
 template <typename T>
 concept CanCountFields = requires { za::rfl::numFields<T>; };
@@ -300,6 +313,10 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp")
 
         STATIC_CHECK(za::rfl::getFieldName<TestNames, 0>() == "hello");
         STATIC_CHECK(za::rfl::getFieldName<TestNames, 1>() == "world");
+
+        constexpr auto localNames = fieldNamesOfLocalType(0, 0.f);
+        STATIC_CHECK(localNames.get<0>() == "alpha");
+        STATIC_CHECK(localNames.get<1>() == "beta");
     }
 
     SECTION("ForEachField")
