@@ -163,6 +163,14 @@ function(_zancle_create_module_target target module)
     # the install/export set is unaffected.
     target_link_libraries(${target} PUBLIC $<BUILD_INTERFACE:zancle-build-options>)
 
+    # What installed consumers still need: C++23 and the toggles that public
+    # headers branch on (mismatching `ZA_ENABLE_LIFETIME_TRACKING` fails the
+    # ABI check in `Config.hpp` at link time).
+    target_compile_features(${target} PUBLIC cxx_std_23)
+    target_compile_definitions(${target} INTERFACE
+        $<INSTALL_INTERFACE:$<$<BOOL:${ZA_ENABLE_LIFETIME_TRACKING}>:ZA_ENABLE_LIFETIME_TRACKING>>
+        $<INSTALL_INTERFACE:$<$<BOOL:${ZA_OPENGL_ES}>:ZA_OPENGL_ES>>)
+
     # GCC/Clang coverage flags
     if(ZA_ENABLE_COVERAGE AND (ZA_COMPILER_GCC OR ZA_COMPILER_CLANG))
         target_compile_options(${target} PUBLIC
