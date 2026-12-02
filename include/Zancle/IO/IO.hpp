@@ -41,10 +41,12 @@ namespace za
 /// \brief Replace the contents of a file (creating it if needed) with `contents`, atomically
 ///
 /// The data is written to a new temporary file next to `filename` (same
-/// name, plus a unique `.za-tmp-*` suffix), which then replaces `filename`
-/// via a rename. Readers (and a crash, or a full disk) therefore never
-/// observe a partially-written file: `filename` holds either its old
-/// contents or the new ones. Every write, flush, and close error is detected.
+/// name, plus a unique `.za-tmp-*` suffix), synced to the storage device,
+/// and then renamed over `filename`. Readers (and a crash, a power loss, or
+/// a full disk) therefore never observe a partially-written file: `filename`
+/// holds either its old contents or the new ones. Every write, sync, and
+/// close error is detected. The sync can take tens of milliseconds on slow
+/// storage (e.g. SD cards).
 ///
 /// As the file is replaced, a symbolic link at `filename` is replaced by a
 /// regular file, and the new file has default permissions. Concurrent

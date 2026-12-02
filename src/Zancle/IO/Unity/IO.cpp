@@ -42,6 +42,8 @@
 #if defined(ZA_SYSTEM_WINDOWS)
     #include "Zancle/Base/WindowsHeader.hpp"
 
+    #include <io.h> // `_commit`, `_fileno`
+
     #define ZA_PRIV_IO_NATIVE_BACKEND 1 // Windows
 #elif __has_include(<fcntl.h>) && __has_include(<unistd.h>) && __has_include(<sys/stat.h>)
     #include <fcntl.h>
@@ -458,6 +460,21 @@ bool readFromFileImpl(const Filename& filename, T& target, const bool isAppend)
 #endif
 }
 
+
+////////////////////////////////////////////////////////////
+// Flush the data written to `file` from the OS cache to the storage device
+[[nodiscard]] bool syncFileToDisk(std::FILE* const file)
+{
+#if ZA_PRIV_IO_NATIVE_BACKEND == 1
+    return ::_commit(::_fileno(file)) == 0;
+#elif ZA_PRIV_IO_NATIVE_BACKEND == 2
+    return ::fsync(::fileno(file)) == 0;
+#else
+    (void)file;
+    return true; // not available in ISO C
+#endif
+}
+
 } // namespace
 
 
@@ -504,8 +521,10 @@ bool writeToFile(const Path& filename, za::StringView contents)
         return false;
     };
 
-    // Always close (before removing the file, which Windows forbids while it is open)
-    const bool written = std::fwrite(contents.data(), 1u, contents.size(), file) == contents.size();
+    // Sync before the rename, which could otherwise reach the disk before the data (e.g. on a power loss).
+    // Always close (before removing the file, which Windows forbids while it is open).
+    const bool written = std::fwrite(contents.data(), 1u, contents.size(), file) == contents.size() &&
+                         std::fflush(file) == 0 && syncFileToDisk(file);
     const bool closed  = std::fclose(file) == 0;
 
     if (!written || !closed)
