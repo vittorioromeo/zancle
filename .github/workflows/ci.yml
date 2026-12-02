@@ -34,6 +34,7 @@ jobs:
           - vrdev_gcc_rel
           - vrdev_clang_egl_no_time_trace
           - vrdev_clang_egl_rel_no_time_trace
+          - vrdev_clang_libcpp_no_time_trace
 
     defaults:
       run:
@@ -51,7 +52,7 @@ jobs:
           pacman -Sy --noconfirm archlinux-keyring
           pacman -Syu --noconfirm --needed \
             base-devel git cmake ninja ccache pkgconf \
-            gcc clang lld llvm \
+            gcc clang lld llvm libc++ \
             nodejs \
             mesa libglvnd glu \
             libx11 libxrandr libxi libxcursor libxinerama libxext libxfixes \

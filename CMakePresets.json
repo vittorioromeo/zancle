@@ -193,6 +193,11 @@
       "environment": { "TIME_TRACE": "" }
     },
     {
+      "name": "vrdev_clang_libcpp_no_time_trace",
+      "inherits": "vrdev_clang_libcpp",
+      "environment": { "TIME_TRACE": "" }
+    },
+    {
       "name": "vrdev_emcc_rel",
       "inherits": "build_base_release",
       "cacheVariables": {
