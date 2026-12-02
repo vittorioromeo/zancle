@@ -9,6 +9,7 @@
 #include "Zancle/Base/PtrDiffT.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/RemoveCV.hpp"
 #include "Zancle/Trait/RemoveReference.hpp"
 
@@ -39,6 +40,17 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard, gnu::always_inline]] constexpr explicit ReverseIterator(T* const base) noexcept : m_base{base}
+    {
+    }
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Conversion from an iterator over non-`const` elements
+    ///
+    ////////////////////////////////////////////////////////////
+    template <typename U>
+        requires(ZA_IS_SAME(const U, T))
+    [[nodiscard, gnu::always_inline]] constexpr ReverseIterator(const ReverseIterator<U> other) noexcept :
+        m_base{other.base()}
     {
     }
 
