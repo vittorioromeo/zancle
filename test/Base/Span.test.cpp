@@ -130,6 +130,20 @@ TEST_CASE("[Base] Base/Span.hpp")
         CHECK(cspan.size() == 3u);
     }
 
+    SECTION("valueEquals accepts mutable and read-only spans")
+    {
+        int       array[]{1, 2, 3};
+        const int same[]{1, 2, 3};
+        const int other[]{1, 2, 4};
+
+        const za::Span<int>       span{array};
+        const za::Span<const int> cspan{same};
+
+        CHECK(span.valueEquals(cspan));
+        CHECK(cspan.valueEquals(span));
+        CHECK(!span.valueEquals(za::Span<const int>{other}));
+    }
+
     SECTION("Swap")
     {
         int array0[]{1, 2};
