@@ -1,3 +1,4 @@
+#include "AbortUtil.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/Container/InPlaceVector.hpp"
@@ -474,7 +475,7 @@ TEST_CASE("[Base] Vector family: traits")
 ////////////////////////////////////////////////////////////
 TEST_CASE("[Base] InPlaceVector: checked operations accept exactly full capacity")
 {
-    // Exceeding the capacity aborts (even in release builds), so only the boundary is tested here
+    // Exceeding the capacity aborts (even in release builds): see the test below
 
     SECTION("Constructors")
     {
@@ -514,6 +515,30 @@ TEST_CASE("[Base] InPlaceVector: checked operations accept exactly full capacity
         CHECK(v.back() == 8);
     }
 }
+
+
+#ifdef ABORT_UTIL_AVAILABLE
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] InPlaceVector: checked operations abort past full capacity")
+{
+    using Vec = za::InPlaceVector<int, 4>;
+
+    CHECK(abortsProgram(+[] { [[maybe_unused]] const Vec v(5u); }));
+    CHECK(abortsProgram(+[] { Vec{}.reserve(5u); }));
+    CHECK(abortsProgram(+[] { Vec{}.resize(5u); }));
+    CHECK(abortsProgram(+[] { Vec{1, 2, 3, 4}.pushBack(5); }));
+    CHECK(abortsProgram(+[] { Vec{1, 2, 3, 4}.reserveMore(1u); }));
+    CHECK(abortsProgram(+[] { Vec{1, 2, 3, 4}.pushBackMultiple(5); }));
+
+    CHECK(abortsProgram(+[]
+    {
+        Vec v{1, 2, 3, 4};
+        v.emplaceBackRange(v.data(), 1u);
+    }));
+}
+
+#endif
 
 
 ////////////////////////////////////////////////////////////
