@@ -129,6 +129,16 @@ TEST_CASE("[Base] Fmt.hpp - format() basics")
         CHECK(za::fmtToString("{}", za::String{"abc"}) == za::String{"abc"});
     }
 
+    SECTION("Char array arg stops at the null terminator")
+    {
+        char partial[16] = "abc";
+        CHECK(za::fmtToString("[{}]", partial) == za::String{"[abc]"});
+        CHECK(za::fmtToString("[{:>5}]", partial) == za::String{"[  abc]"});
+
+        char buf[512];
+        CHECK(formatToView(buf, "[{}|{}]", partial, "de") == za::StringView{"[abc|de]"});
+    }
+
     SECTION("Multiple mixed args")
     {
         CHECK(za::fmtToString("{} = {}", "x", 42) == za::String{"x = 42"});
