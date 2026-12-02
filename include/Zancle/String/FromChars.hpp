@@ -20,7 +20,7 @@
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline constexpr bool isDigit(const char c)
+[[nodiscard]] inline constexpr bool isDigit(const char c) noexcept
 {
     return c >= '0' && c <= '9';
 }
@@ -71,7 +71,7 @@ namespace za
 ///
 ////////////////////////////////////////////////////////////
 template <typename T>
-[[nodiscard]] FromCharsResult fromChars(const char* const first, const char* const last, T& value)
+[[nodiscard]] constexpr FromCharsResult fromChars(const char* const first, const char* const last, T& value)
     requires(isIntegral<T> && !isSame<T, bool>)
 {
     const char* p = first;
@@ -176,6 +176,7 @@ template <typename T>
 ///
 /// `long double` values are parsed as `double`.
 ///
+
 ////////////////////////////////////////////////////////////
 template <typename T>
 [[nodiscard]] FromCharsResult fromChars(const char* const first, const char* const last, T& value)
