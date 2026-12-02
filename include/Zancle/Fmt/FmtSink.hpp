@@ -42,7 +42,8 @@ public:
     [[gnu::always_inline]] constexpr FmtSink(char* const begin, char* const end) noexcept :
         m_begin{begin},
         m_pos{begin},
-        m_end{end}
+        m_end{end},
+        m_overflowed{false}
     {
     }
 
@@ -91,12 +92,23 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline]] constexpr FmtResult ensureRoom(const SizeT n) const noexcept
+    [[nodiscard, gnu::always_inline]] constexpr FmtResult ensureRoom(const SizeT n) noexcept
     {
         if (static_cast<SizeT>(m_end - m_pos) >= n) [[likely]]
             return FmtResult::Ok;
 
+        m_overflowed = true;
         return FmtResult::Overflow;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Whether a write ran out of room in *this* sink, as opposed
+    /// to an `Overflow` that a formatter propagated from a nested sink.
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline]] constexpr bool overflowed() const noexcept
+    {
+        return m_overflowed;
     }
 
 
@@ -143,6 +155,7 @@ private:
     char* m_begin;
     char* m_pos;
     char* m_end;
+    bool  m_overflowed; //!< Set by `ensureRoom` on overflow
 };
 
 } // namespace za

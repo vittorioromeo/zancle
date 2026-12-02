@@ -809,6 +809,26 @@ struct RetryTag
 
 
 ////////////////////////////////////////////////////////////
+// Propagates `Overflow` from a nested fixed-size sink, which no outer capacity can fix.
+////////////////////////////////////////////////////////////
+struct NestedOverflowTag
+{
+    int* attemptCount;
+};
+
+[[nodiscard]] inline za::FmtResult fmtArg(za::FmtSink& sink, const NestedOverflowTag& t, const za::FmtSpec&) noexcept
+{
+    ++*t.attemptCount;
+
+    char        tmp[4];
+    za::FmtSink local{tmp, sizeof(tmp)};
+    ZA_FMT_TRY(local.fmt("{}", 123'456));
+
+    return sink.append(tmp, local.size());
+}
+
+
+////////////////////////////////////////////////////////////
 struct CountingSink
 {
     za::String out;
@@ -1292,6 +1312,22 @@ TEST_CASE("[Base] Fmt.hpp - printLn into a sink is a single append")
         za::printLn(sink, "{}", customtypes::FailTag{});
         CHECK(sink.appendCount == 0);
     }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - overflow from a nested sink is not retried")
+{
+    int        attemptCount = 0;
+    za::String out          = "prefix";
+
+    CHECK(za::fmtTo(out, "{}", customtypes::NestedOverflowTag{&attemptCount}) == za::FmtResult::Failed);
+    CHECK(attemptCount == 2); // scratch buffer, then one heap attempt
+    CHECK(out == za::String{"prefix"});
+
+    attemptCount = 0;
+    CHECK(za::fmtArgTo(out, customtypes::NestedOverflowTag{&attemptCount}) == za::FmtResult::Failed);
+    CHECK(attemptCount == 2);
 }
 
 
