@@ -420,18 +420,18 @@ struct hash<StringLike> {
 };
 
 // Strong-typedef-like wrappers: any type that exposes `T::UnderlyingType` and a
-// `toUnderlying()` accessor returning something convertible to `za::U64` is hashed
-// by running the underlying value through wyhash. Tagged avalanching to skip the
-// second-stage mix.
+// `toUnderlying()` accessor whose result has an avalanching hasher (integers, enums,
+// floating-point types, ...) is hashed with that hasher. Tagged avalanching to skip
+// the second-stage mix.
 template <typename StrongTypedef>
     requires requires (const StrongTypedef& s) {
         typename StrongTypedef::UnderlyingType;
-        { static_cast<za::U64>(s.toUnderlying()) };
+        typename hash<ZA_REMOVE_CVREF(decltype(s.toUnderlying()))>::is_avalanching;
     }
 struct hash<StrongTypedef> {
     using is_avalanching = void;
     [[nodiscard, gnu::always_inline]] auto operator()(const StrongTypedef& value) const noexcept -> za::U64 {
-        return detail::wyhash::hash(static_cast<za::U64>(value.toUnderlying()));
+        return hash<ZA_REMOVE_CVREF(decltype(value.toUnderlying()))>{}(value.toUnderlying());
     }
 };
 
