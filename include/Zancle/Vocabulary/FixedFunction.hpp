@@ -85,7 +85,7 @@ private:
         ZA_PLACEMENT_NEW(objStorage) StoredType(ZA_FORWARD(f));
 
         // NOLINTNEXTLINE(readability-non-const-parameter)
-        m_invokerPtr = [](char* s, Ts&&... xs) -> RetType
+        m_invokerPtr = [](char* s, Ts&&... xs) static -> RetType
         {
             if constexpr (ZA_IS_SAME(RetType, void))
                 (*ZA_LAUNDER_CAST(StoredType*, s))(ZA_FORWARD(xs)...); // Discard any result
@@ -105,7 +105,7 @@ private:
     [[nodiscard, gnu::always_inline]] static ManagerType makeManager() noexcept
     {
         // NOLINTNEXTLINE(readability-non-const-parameter)
-        return [](char* target, char* source, const Operation operation)
+        return [](char* target, char* source, const Operation operation) static
         {
             ZA_ASSERT(target != nullptr);
 
