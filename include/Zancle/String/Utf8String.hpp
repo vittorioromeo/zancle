@@ -16,6 +16,8 @@
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Swap.hpp"
 
+#include "Zancle/Trait/EnableTrivialRelocation.hpp"
+
 
 namespace za
 {
@@ -39,6 +41,10 @@ namespace za
 class [[nodiscard]] ZA_GSL_OWNER(char) Utf8String : public za::FmtAppendMixin
 {
 public:
+    ////////////////////////////////////////////////////////////
+    ZA_ENABLE_TRIVIAL_RELOCATION; // like its only member, `za::String`
+
+
     ////////////////////////////////////////////////////////////
     /// \brief Type of the stored UTF-8 code units (e.g. for `Utf<X>::toUtf8` via `za::BackInserter`)
     ///
