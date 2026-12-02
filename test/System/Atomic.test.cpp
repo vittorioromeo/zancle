@@ -642,7 +642,8 @@ TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 64-bit waits on values diffe
     // `1.0` to `2.0`) racing with the wait was a lost wakeup: a stall of seconds (Linux), or forever
     constexpr za::U64 roundTrips = 20'000u;
 
-    za::Atomic<za::U64> value{0u};
+    // Not a handoff target: pong must not pass its first handoff before the main thread's first store
+    za::Atomic<za::U64> value{~za::U64{0u}};
     za::Atomic<int>     stalls{0};
 
     const auto handoff = [&](const za::U64 target)
