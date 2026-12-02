@@ -170,14 +170,12 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard, gnu::always_inline, gnu::pure]] constexpr StringView substrByPosLen(const SizeT startPos = 0u,
-                                                                                     const SizeT len      = nPos) const
+                                                                                     const SizeT len = nPos) const noexcept
     {
         ZA_ASSERT(startPos <= theSize);
 
-        const SizeT maxPossibleLength = startPos > theSize ? 0 : theSize - startPos;
-        const SizeT lengthToUse       = ZA_MIN(len, maxPossibleLength);
-
-        return {theData + startPos, lengthToUse};
+        const SizeT available = theSize - startPos;
+        return {theData + startPos, ZA_MIN(len, available)};
     }
 
 
@@ -546,12 +544,7 @@ public:
     ////////////////////////////////////////////////////////////
     [[nodiscard, gnu::always_inline, gnu::pure]] constexpr const char& operator[](const SizeT i) const noexcept
     {
-        if !consteval // see `constexprStrLen`
-        {
-            ZA_ASSERT(theData != nullptr);
-        }
-
-        ZA_ASSERT(i < theSize);
+        ZA_ASSERT(i < theSize); // implies `theData != nullptr`, as only empty views may have no storage
 
         return theData[i];
     }

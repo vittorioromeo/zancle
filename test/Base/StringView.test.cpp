@@ -187,7 +187,11 @@ TEST_CASE("[Base] Base/StringView.hpp")
         const char*    str  = "Hello World";
         za::StringView view = str;
 
-        REQUIRE(view.data() == str);
+        CHECK(view[0] == 'H');
+        CHECK(view[4] == 'o');
+        CHECK(&view[10] == str + 10);
+
+        STATIC_CHECK(za::StringView{"abc"}[2] == 'c');
     }
 
     SECTION("Substring method")
@@ -198,6 +202,34 @@ TEST_CASE("[Base] Base/StringView.hpp")
         REQUIRE(view.substrByPosLen(6) == "Fghil");
         REQUIRE(view.substrByPosLen(6, 1) == "F");
         REQUIRE(view.substrByPosLen(6, 10) == "Fghil");
+        REQUIRE(view.substrByPosLen(11).empty());
+        REQUIRE(view.substrByPosLen(11, 5).data() == view.data() + 11);
+
+        STATIC_CHECK(noexcept(view.substrByPosLen(6)));
+    }
+
+    SECTION("Character overloads of rfind, findLastOf, findFirstNotOf, and findLastNotOf")
+    {
+        constexpr za::StringView sv   = "aabcab";
+        constexpr auto           nPos = za::StringView::nPos;
+
+        STATIC_CHECK(sv.rfind('a') == 4u);
+        STATIC_CHECK(sv.rfind('a', 3u) == 1u);
+        STATIC_CHECK(sv.rfind('a', 0u) == 0u);
+        STATIC_CHECK(sv.rfind('z') == nPos);
+        STATIC_CHECK(za::StringView{}.rfind('a') == nPos);
+
+        STATIC_CHECK(sv.findLastOf('b') == 5u);
+        STATIC_CHECK(sv.findLastOf('b', 4u) == 2u);
+        STATIC_CHECK(sv.findLastOf('c', 2u) == nPos);
+
+        STATIC_CHECK(sv.findFirstNotOf('a') == 2u);
+        STATIC_CHECK(sv.findFirstNotOf('b', 2u) == 3u);
+        STATIC_CHECK(sv.findFirstNotOf('b', 6u) == nPos);
+        STATIC_CHECK(za::StringView{"aaa"}.findFirstNotOf('a') == nPos);
+
+        STATIC_CHECK(sv.findLastNotOf('b') == 4u);
+        STATIC_CHECK(sv.findLastNotOf('a', 1u) == nPos);
     }
 
     SECTION("Prefix removal method")
