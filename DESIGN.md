@@ -28,8 +28,8 @@
 
     while (true)
     {
-        // `zb::Optional` is a drop-in replacement for `std::optional`
-        while (const zb::Optional event = window.pollEvent())
+        // `za::Optional` replaces `std::optional`
+        while (const za::Optional event = window.pollEvent())
         {
             imGuiContext.processEvent(window, *event);
 
@@ -246,7 +246,7 @@ TODO P0: update
 
 - ➡️ **New `Zancle::Base` module:**
     - New module containing abstractions and utilities generally useful in any C++ project.
-    - Significantly decreases reliance on the Standard Library, providing drop-in replacements that are much faster to compile and much more performant at run-time even with optimizations disabled.
+    - Significantly decreases reliance on the Standard Library, providing replacements that are much faster to compile and much more performant at run-time even with optimizations disabled.
     - All components of `Zancle::Base` have been carefully crafted to maximize compile-time thoughput, debug performance, and ease of use.
 
     <details>
@@ -254,20 +254,20 @@ TODO P0: update
     <summary>📜 Code example</summary>
 
     ```cpp
-    // Drop-in replacement for `std::unique_ptr`:
-    zb::UniquePtr<T> uPtr = zb::makeUnique<T>(/* ...`T` constructor args... */);
+    // Replacement for `std::unique_ptr`:
+    za::UniquePtr<T> uPtr = za::makeUnique<T>(/* ...`T` constructor args... */);
 
     // Fast PImpl idiom (zero allocation):
-    zb::InPlacePImpl<T, 128 /* buffer size */> pImpl(/* ...`T` constructor args... */);
+    za::InPlacePImpl<T, 128 /* buffer size */> pImpl(/* ...`T` constructor args... */);
 
     // Fast traits (zero instantiation via compiler built-ins, does not virally include expensive `<type_traits>`)
     static_assert(ZA_IS_TRIVIALLY_COPYABLE(T));
 
     // Fast math (uses compiler built-in if available)
-    constexpr auto result = zb::cos(3.14f);
+    const auto result = za::cos(3.14f);
 
     // Fast index sequences (uses compiler built-in if available)
-    constexpr auto indexSequence = ZA_MAKE_INDEX_SEQUENCE(32);
+    constexpr auto indexSequence = za::MakeIndexSequence<32>{};
 
     // ...and much more...
     ```
@@ -293,13 +293,13 @@ TODO P0: update
 
         while (true) // `window.isOpen()` does not exist anymore
         {
-            while (const zb::Optional event = window.pollEvent())
+            while (const za::Optional event = window.pollEvent())
                 if (za::EventUtils::isClosedOrEscapeKeyPressed(*event))
                     return 0; // `window.close()` does not exist anymore, just return
         }
     }
 
-    // Need an empty state? Use `zb::Optional<za::RenderWindow>`.
+    // Need an empty state? Use `za::Optional<za::RenderWindow>`.
     ```
 
     </details>

@@ -50,7 +50,7 @@ body:
               #include "Zancle/Window/Event.hpp"
               #include "Zancle/Window/WindowSettings.hpp"
 
-              #include "ZancleBase/Optional.hpp"
+              #include "Zancle/Vocabulary/Optional.hpp"
 
               int main()
               {
@@ -59,7 +59,7 @@ body:
 
                   while (true)
                   {
-                      while (const zb::Optional event = window.pollEvent())
+                      while (const za::Optional event = window.pollEvent())
                       {
                           if (event->is<za::Event::Closed>())
                               return 0;

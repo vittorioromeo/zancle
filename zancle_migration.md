@@ -82,7 +82,7 @@ za::CircleShape ball{{.origin           = {ballRadius / 2.f, ballRadius / 2.f},
 ## Standard Library Replacements
 
 - To optimize compilation speed and debug run-time performance, Zancle uses custom types instead of Standard Library ones.
-    - Check out the `ZancleBase` module to see all of them.
+    - Check out the `Base`, `Container`, `String` and `Vocabulary` modules to see them.
 
 - Zancle types use the `pascalCase` convention, and some APIs might be very different (or missing).
 
@@ -93,19 +93,19 @@ Non-exhaustive table:
 
 | Standard Library   | Zancle                  |
 |--------------------|-------------------------|
-| `std::optional`    | `zb::Optional`    |
-| `std::unique_ptr`  | `zb::UniquePtr`   |
-| `std::string_view` | `zb::StringView`  |
-| `std::array`       | `zb::Array`       |
-| `std::span`        | `zb::Span`        |
+| `std::optional`    | `za::Optional`    |
+| `std::unique_ptr`  | `za::UniquePtr`   |
+| `std::string_view` | `za::StringView`  |
+| `std::array`       | `za::Array`       |
+| `std::span`        | `za::Span`        |
 | `assert(...)`      | `ZA_ASSERT(...)` |
-| `std::uint8_t`     | `zb::U8`          |
-| `std::uint16_t`    | `zb::U16`         |
-| `std::uint32_t`    | `zb::U32`         |
-| `std::int8_t`      | `zb::I8`          |
-| `std::int16_t`     | `zb::I16`         |
-| `std::int32_t`     | `zb::I32`         |
-| `std::size_t`      | `zb::SizeT`       |
+| `std::uint8_t`     | `za::U8`          |
+| `std::uint16_t`    | `za::U16`         |
+| `std::uint32_t`    | `za::U32`         |
+| `std::int8_t`      | `za::I8`          |
+| `std::int16_t`     | `za::I16`         |
+| `std::int32_t`     | `za::I32`         |
+| `std::size_t`      | `za::SizeT`       |
 
 Differences that are easy to miss:
 
@@ -118,6 +118,12 @@ Differences that are easy to miss:
 - The math wrappers (`za::sqrt`, `za::sin`, `za::pow`, ...) take exactly `float`, `double`, or `long double`, and the two-argument ones take two arguments of the same type.
     - Unlike `<cmath>`, integers are not converted to `double`, and mixed `float`/`double` arguments are not promoted: convert explicitly (e.g. `za::sqrt(static_cast<float>(n))`), so that every conversion is visible.
     - `za::abs` also accepts signed integers, like `std::abs`.
+
+- `za::Optional<T>` is not constructed or assigned implicitly from a `T`: write `return za::makeOptional(value);` instead of `return value;`, and `opt.emplace(value);` instead of `opt = value;`.
+    - `valueOr` returns a reference, not a copy: `const auto& x = opt.valueOr(T{});` dangles once the statement ends.
+
+- `za::Variant` is not constructed implicitly from an alternative either: write `za::Variant<int, float> v{1};`, not `za::Variant<int, float> v = 1;`.
+    - Use `is<T>()`, `getIf<T>()`, `as<T>()` and `linearVisit` instead of `std::holds_alternative`, `std::get_if`, `std::get` and `std::visit`. There is no `index()` or `emplace`.
 
 
 
@@ -196,7 +202,7 @@ int main()
 
 ## Optional-Based Factory Functions
 
-- Creation of objects/resources that can fail is done through factory functions returning an `zb::Optional`.
+- Creation of objects/resources that can fail is done through factory functions returning an `za::Optional`.
     - This ensures that the user decides how to handle the failure case.
 
 ```cpp
@@ -298,7 +304,7 @@ shader.setUniform(ulPixelThreshold, (x + y) / 30);
 
 ## Network Module Factory API
 
-- Socket classes (`za::TcpSocket`, `za::UdpSocket`, `za::TcpListener`) are now constructed through static factory functions returning `zb::Optional<T>`.
+- Socket classes (`za::TcpSocket`, `za::UdpSocket`, `za::TcpListener`) are now constructed through static factory functions returning `za::Optional<T>`.
     - A socket instance always owns a valid OS handle (or is moved-from): the "created but not initialized" intermediate state is no longer representable.
     - Blocking mode must be specified at creation time.
 
@@ -632,7 +638,7 @@ const float displayScale = za::VideoModeUtils::getPrimaryDisplayContentScale();
 ## Windows Are Not Closable Anymore
 
 - `za::Window::isOpen()` has been removed. A window object's lifetime dictates its existence.
-    - If you need to represent a window that might be closed or destroyed, wrap it in an `zb::Optional<za::RenderWindow>`.
+    - If you need to represent a window that might be closed or destroyed, wrap it in an `za::Optional<za::RenderWindow>`.
 
 ```cpp
 //
@@ -681,14 +687,14 @@ while (true)
 
 | Upstream SFML | Zancle          |
 |---------------|-----------------|
-| `za::Int8`    | `zb::I8`  |
-| `za::Uint8`   | `zb::U8`  |
-| `za::Int16`   | `zb::I16` |
-| `za::Uint16`  | `zb::U16` |
-| `za::Int32`   | `zb::I32` |
-| `za::Uint32`  | `zb::U32` |
-| `za::Int64`   | `zb::I64` |
-| `za::Uint64`  | `zb::U64` |
+| `za::Int8`    | `za::I8`  |
+| `za::Uint8`   | `za::U8`  |
+| `za::Int16`   | `za::I16` |
+| `za::Uint16`  | `za::U16` |
+| `za::Int32`   | `za::I32` |
+| `za::Uint32`  | `za::U32` |
+| `za::Int64`   | `za::I64` |
+| `za::Uint64`  | `za::U64` |
 
 
 
@@ -697,25 +703,25 @@ while (true)
 - `za::Sound` is neither copyable nor movable.
     - It maintains internal references to a `PlaybackDevice` and a `SoundBuffer`, and contains embedded miniaudio state that must remain at a stable memory address.
 
-- To manage collections of sounds, use `zb::InPlaceVector` with `reEmplaceByIterator` to reuse slots:
+- To manage collections of sounds, use `za::InPlaceVector` with `reEmplaceByIterator` to reuse slots:
 
 ```cpp
 //
 // Pool of up to 256 concurrent sounds
-zb::InPlaceVector<za::Sound, 256> sounds;
+za::InPlaceVector<za::Sound, 256> sounds;
 
 // Play a new sound by emplacing it at the end
 sounds.emplaceBack(playbackDevice, buffer).play();
 
 // Reuse a stopped slot for a new sound
-auto* it = zb::findIf(sounds.begin(), sounds.end(),
+auto* it = za::findIf(sounds.begin(), sounds.end(),
     [](const za::Sound& s) { return !s.isPlaying(); });
 
 if (it != sounds.end())
     sounds.reEmplaceByIterator(it, playbackDevice, buffer).play();
 ```
 
-- For a single optional sound, use `zb::Optional<za::Sound>` with `.emplace(...)` to reconstruct in-place.
+- For a single optional sound, use `za::Optional<za::Sound>` with `.emplace(...)` to reconstruct in-place.
 
 
 
@@ -723,10 +729,10 @@ if (it != sounds.end())
 
 - `za::Music` is neither copyable nor movable for the same reasons as `za::Sound` (stable references, streaming thread).
 
-- The same patterns apply: use `zb::Optional<za::Music>` for single instances, or `zb::InPlaceVector` for collections.
+- The same patterns apply: use `za::Optional<za::Music>` for single instances, or `za::InPlaceVector` for collections.
 
 ```cpp
-zb::Optional<za::Music> bgMusic;
+za::Optional<za::Music> bgMusic;
 
 // Start playing
 bgMusic.emplace(playbackDevice, musicReader);
@@ -772,9 +778,9 @@ music.play();
 - The hooks (invoked on the audio thread):
 
 ```cpp
-bool onGetData(zb::Vector<zb::I16>& outBuffer); // required
+bool onGetData(za::Vector<za::I16>& outBuffer); // required
 void onSeek(za::Time timeOffset);                           // optional
-zb::Optional<zb::U64> onLoop();                 // optional
+za::Optional<za::U64> onLoop();                 // optional
 ```
 
 - `onSeek` and `onLoop` are detected via `requires`. Omit `onSeek` if your generator can't seek; omit `onLoop` if it never loops.
@@ -809,7 +815,7 @@ stream.play();
 // AFTER (Zancle)
 struct MyState
 {
-    bool onGetData(zb::Vector<zb::I16>& outBuffer)
+    bool onGetData(za::Vector<za::I16>& outBuffer)
     {
         outBuffer.resize(1024); // fill into the base-owned buffer
         // ...fill `outBuffer` with 1024 samples...
@@ -834,11 +840,11 @@ stream.play();
 struct MyState
 {
     std::mutex mutex;
-    zb::Vector<zb::I16> samples;
+    za::Vector<za::I16> samples;
 
     MyState(int seed) : samples(seed) {}
 
-    bool onGetData(zb::Vector<zb::I16>& outBuffer) { /* ... */ }
+    bool onGetData(za::Vector<za::I16>& outBuffer) { /* ... */ }
 };
 
 za::SoundStream<MyState> stream(playbackDevice, channelMap, sampleRate,
@@ -847,7 +853,7 @@ za::SoundStream<MyState> stream(playbackDevice, channelMap, sampleRate,
 
 - Destruction is safe by construction. `~SoundStream<State>` drains the audio thread **before** `State` is destroyed, so the audio callback can never touch freed memory.
 
-- Looping is controlled via the standard `setLooping(bool)` inherited from `MiniaudioSoundSource`. When streaming reaches EOF and looping is enabled, the base calls `state.onLoop()`; returning `zb::nullOpt` stops playback, returning a sample offset resumes from there.
+- Looping is controlled via the standard `setLooping(bool)` inherited from `MiniaudioSoundSource`. When streaming reaches EOF and looping is enabled, the base calls `state.onLoop()`; returning `za::nullOpt` stops playback, returning a sample offset resumes from there.
 
 
 
@@ -934,7 +940,7 @@ za::Vec2f screenPos = gameView.worldToScreen(entityPos, window.getSize().toVec2f
 
 - The event system has been completely redesigned from a C-style union to a **type-safe tagged variant**.
 
-- `pollEvent()` now returns `zb::Optional<za::Event>` instead of taking an output parameter.
+- `pollEvent()` now returns `za::Optional<za::Event>` instead of taking an output parameter.
 
 ```cpp
 //
@@ -1079,7 +1085,7 @@ za::Color darker      = color.withLightness(0.3f);
 
 ## Font And Text API Changes
 
-- `za::Font` uses `openFromFile` (not `loadFromFile`) and returns `zb::Optional<za::Font>`.
+- `za::Font` uses `openFromFile` (not `loadFromFile`) and returns `za::Optional<za::Font>`.
     - Fonts optionally accept a `za::TextureAtlas*` for shared atlas packing:
 
 ```cpp
