@@ -32,7 +32,7 @@ template <typename RandomIt, typename RngFunc>
         const auto j = rngFunc(SizeT{0u}, static_cast<SizeT>(i));
         ZA_ASSERT(j <= static_cast<SizeT>(i));
 
-        iterSwap(rangeBegin + i, rangeBegin + j);
+        ::za::iterSwap(rangeBegin + i, rangeBegin + j);
     }
 }
 
