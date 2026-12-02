@@ -47,6 +47,11 @@ void jumpingHandler(const char*, const char*, int)
     {
         if (setjmp(jumpBuffer) == 0)
         {
+#if defined(_MSC_VER) && defined(_WIN64)
+            // The MSVC ABI's `longjmp` unwinds the stack like an exception, and unwinding out of the `noexcept`
+            // remainder functions terminates the program: a null `Frame` makes it jump without unwinding
+            reinterpret_cast<_JUMP_BUFFER*>(&jumpBuffer)->Frame = 0;
+#endif
             sink   = remainderFn(a, b);
             failed = false;
         }
