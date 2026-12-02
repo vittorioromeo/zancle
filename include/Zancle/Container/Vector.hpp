@@ -39,7 +39,8 @@ namespace za
 ///   Constructors and assignments allocate exactly.
 /// - Growing operations construct the new elements before releasing the
 ///   old storage, so their arguments may reference existing elements
-///   (e.g. `v.pushBack(v[0])`, `v.emplaceBackRange(v.data(), v.size())`).
+///   (e.g. `v.pushBack(v[0])`, `v.resize(n, v[0])`,
+///   `v.emplaceBackRange(v.data(), v.size())`).
 /// - `Vector` is itself trivially relocatable.
 /// - Trivially relocatable element types are moved with `memcpy` rather
 ///   than per-element move constructors.
@@ -285,26 +286,22 @@ public:
     /// When growing, new elements are constructed from `args...` (intentionally
     /// not perfect-forwarded, so the same args can be reused for every new
     /// element). When shrinking, trailing elements are destroyed; capacity is
-    /// unchanged.
-    ///
-    /// \warning When growing, `args...` must not reference an element of
-    ///          `*this`: the growth reallocates and frees the current
-    ///          buffer before constructing the new elements, so such a
-    ///          reference would dangle (e.g. `v.resize(v.size() * 2, v[0])`
-    ///          is undefined). Debug-asserted.
+    /// unchanged. `args...` may reference elements of `*this` (e.g.
+    /// `v.resize(v.size() * 2, v[0])`).
     ///
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] void resize(const SizeT newSize, auto&&... args)
     {
+        if (newSize > capacity()) [[unlikely]]
+        {
+            growAndResize(newSize, args...);
+            return;
+        }
+
         const auto oldSize = size();
 
         if (newSize > oldSize)
         {
-            // See \warning above: fill args must not alias existing elements.
-            ZA_ASSERT((priv::VectorUtils::isOutsideStorage(m_data, m_endSize, &args) && ...));
-
-            reserve(newSize);
-
             for (auto* p = m_data + oldSize; p != m_data + newSize; ++p)
                 ZA_PLACEMENT_NEW(p) TItem(args...); // intentionally not forwarding
         }
