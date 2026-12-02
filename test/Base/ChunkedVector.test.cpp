@@ -1,3 +1,4 @@
+#include "AbortUtil.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/Container/ChunkedVector.hpp"
@@ -1177,6 +1178,25 @@ TEST_CASE("[Base] Base/ChunkedVector.hpp")
     }
 #endif
 }
+
+
+#ifdef ABORT_UTIL_AVAILABLE
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] ChunkedVector: element counts that overflow abort in all builds")
+{
+    CHECK(abortsProgram(+[] { za::ChunkedVector<int>{}.resize(static_cast<za::SizeT>(-1)); }));
+
+    // `size() + n` wraps around
+    CHECK(abortsProgram(+[]
+    {
+        za::ChunkedVector<int> v;
+        v.pushBack(1);
+        v.reserveMore(static_cast<za::SizeT>(-1));
+    }));
+}
+
+#endif
 
 } // namespace ChunkedVectorTest
 } // namespace

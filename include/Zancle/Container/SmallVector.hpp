@@ -34,8 +34,9 @@ namespace za
 /// `size() <= N`.
 ///
 /// Growth follows the same policy as `Vector` (geometric, floored at 4,
-/// constructors and assignments allocate exactly), and growing
-/// operations accept arguments referencing existing elements.
+/// constructors and assignments allocate exactly), growing operations
+/// accept arguments referencing existing elements, and element counts
+/// too large to store abort the program in all builds.
 ///
 /// Implementation note: `m_heapData == nullptr` encodes "currently
 /// inline" -- after a `memcpy`, the recomputed inline-storage pointer
@@ -432,7 +433,8 @@ public:
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline, gnu::flatten]] void reserveMore(const SizeT n)
     {
-        reserve(m_size + n);
+        if (n > m_capacity - m_size) [[unlikely]] // cannot wrap around, unlike `m_size + n > m_capacity`
+            reserveImpl(priv::VectorUtils::checkedSizeSum(m_size, n));
     }
 
 

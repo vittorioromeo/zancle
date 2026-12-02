@@ -538,6 +538,39 @@ TEST_CASE("[Base] InPlaceVector: checked operations abort past full capacity")
     }));
 }
 
+
+////////////////////////////////////////////////////////////
+TEMPLATE_TEST_CASE("[Base] Vector family: element counts that overflow abort in all builds",
+                   "",
+                   VectorCommonTest::IntVector,
+                   VectorCommonTest::IntSmallVector,
+                   VectorCommonTest::IntInPlaceVector)
+{
+    // The size in bytes of more than `maxCount` ints wraps around
+    static constexpr za::SizeT maxCount = static_cast<za::SizeT>(-1) / sizeof(int);
+
+    CHECK(abortsProgram(+[] { [[maybe_unused]] const TestType v(maxCount + 1u); }));
+    CHECK(abortsProgram(+[] { TestType{}.reserve(maxCount + 1u); }));
+    CHECK(abortsProgram(+[] { TestType{}.resize(maxCount + 1u); }));
+
+    // `size() + count` wraps around
+    CHECK(abortsProgram(+[]
+    {
+        TestType v;
+        v.pushBackMultiple(1, 2);
+        v.reserveMore(static_cast<za::SizeT>(-1));
+    }));
+
+    CHECK(abortsProgram(+[]
+    {
+        TestType v;
+        v.pushBackMultiple(1, 2);
+
+        volatile za::SizeT count = static_cast<za::SizeT>(-1); // hidden from GCC's `-Wstringop-overflow`
+        v.emplaceBackRange(v.data(), count);
+    }));
+}
+
 #endif
 
 

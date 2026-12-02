@@ -43,6 +43,7 @@ namespace za
 ///   old storage, so their arguments may reference existing elements
 ///   (e.g. `v.pushBack(v[0])`, `v.resize(n, v[0])`,
 ///   `v.emplaceBackRange(v.data(), v.size())`).
+/// - Element counts too large to store abort the program in all builds.
 /// - `Vector` is itself trivially relocatable.
 /// - Trivially relocatable element types are moved with `memcpy` rather
 ///   than per-element move constructors.
@@ -585,7 +586,10 @@ public:
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline, gnu::flatten]] TItem*& reserveMore(const SizeT n)
     {
-        return reserve(size() + n);
+        if (n > capacity() - size()) [[unlikely]] // cannot wrap around, unlike `size() + n > capacity()`
+            reserveImpl(priv::VectorUtils::checkedSizeSum(size(), n));
+
+        return m_endSize;
     }
 
 
