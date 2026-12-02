@@ -417,14 +417,15 @@ inline constexpr ErasedDispatchFn erasedDispatcher<char[N]> = &dispatchFmtArgEra
 ////////////////////////////////////////////////////////////
 /// \brief Heap-fallback for `fmtTo` / `print`. Allocates a doubling
 /// `za::String` until the format succeeds, then flushes once
-/// through `userSink`.
+/// through `userSink`. `newline` appends a '\n' to the formatted text.
 ////////////////////////////////////////////////////////////
 [[nodiscard]] ZA_SYSTEM_API FmtResult fmtToHeapFallback(
     FmtSinkRef              userSink,
     FmtSpan                 fmtStr,
     const void* const*      args,
     const ErasedDispatchFn* dispatchers,
-    SizeT                   argCount);
+    SizeT                   argCount,
+    bool                    newline);
 
 
 ////////////////////////////////////////////////////////////
@@ -438,11 +439,11 @@ inline constexpr ErasedDispatchFn erasedDispatcher<char[N]> = &dispatchFmtArgEra
 
 ////////////////////////////////////////////////////////////
 ZA_SYSTEM_API void fmtWriteStdout(const char* data, SizeT size);
-ZA_SYSTEM_API void fmtWriteStdoutNewline();
+ZA_SYSTEM_API void fmtWriteStdoutLine(const char* data, SizeT size);
 ZA_SYSTEM_API void fmtFlushStdout();
 
 ZA_SYSTEM_API void fmtWriteStderr(const char* data, SizeT size);
-ZA_SYSTEM_API void fmtWriteStderrNewline();
+ZA_SYSTEM_API void fmtWriteStderrLine(const char* data, SizeT size);
 ZA_SYSTEM_API void fmtFlushStderr();
 
 
@@ -606,6 +607,27 @@ template <AppendSink Sink, typename ScratchFn, typename HeapFn>
     return heapFn(FmtSinkRef{userSink});
 }
 
+
+////////////////////////////////////////////////////////////
+/// \brief `fmtTo` followed by a '\n' in the same `append` call, so that
+/// `printLn` lines do not interleave.
+////////////////////////////////////////////////////////////
+template <AppendSink Sink, typename... Args>
+FmtResult fmtLnTo(Sink& userSink, const FmtSpan fmtStr, const Args&... args)
+{
+    const void* const          erasedArgs[sizeof...(Args) + 1]  = {&args...};
+    constexpr ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {erasedDispatcher<Args>...};
+
+    return fmtViaScratchOrHeap(userSink,
+                               [&](FmtSink& sink)
+    {
+        ZA_FMT_TRY(fmtAssembleImpl(sink, fmtStr, erasedArgs, dispatchers, sizeof...(Args)));
+        return sink.appendChar('\n');
+    },
+                               [&](FmtSinkRef us)
+    { return fmtToHeapFallback(us, fmtStr, erasedArgs, dispatchers, sizeof...(Args), true); });
+}
+
 } // namespace za::priv
 
 
@@ -647,7 +669,9 @@ template <AppendSink Sink, typename... Args>
 
     return priv::fmtViaScratchOrHeap(userSink, [&](FmtSink& sink) {
         return priv::fmtAssembleImpl(sink, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args));
-    }, [&](FmtSinkRef us) { return priv::fmtToHeapFallback(us, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args)); });
+    }, [&](FmtSinkRef us) {
+        return priv::fmtToHeapFallback(us, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args), false);
+    });
 }
 
 
@@ -698,6 +722,8 @@ void print(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Arg
 
 ////////////////////////////////////////////////////////////
 /// \brief Format and write to stdout, followed by a newline.
+/// The line is written with a single `fwrite`, so concurrent lines do
+/// not interleave.
 /// No explicit flush -- on a TTY, '\n' triggers line-buffer flush;
 /// on a piped stream, block buffering is preserved for throughput.
 ////////////////////////////////////////////////////////////
@@ -708,15 +734,13 @@ void printLn(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const A
     {
         if (fmtStr.isPureLiteral) [[likely]]
         {
-            priv::fmtWriteStdout(fmtStr.str.data, fmtStr.str.size);
-            priv::fmtWriteStdoutNewline();
+            priv::fmtWriteStdoutLine(fmtStr.str.data, fmtStr.str.size);
             return;
         }
     }
 
     priv::StdoutSink sink;
-    if (fmtTo(sink, fmtStr, args...) == FmtResult::Ok)
-        priv::fmtWriteStdoutNewline();
+    (void)priv::fmtLnTo(sink, fmtStr.str, args...);
 }
 
 
@@ -745,6 +769,7 @@ void printErr(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const 
 
 ////////////////////////////////////////////////////////////
 /// \brief Format and write to stderr, followed by a newline + flush.
+/// Like `printLn`, the line is written with a single `fwrite`.
 ////////////////////////////////////////////////////////////
 template <typename... Args>
 void printErrLn(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
@@ -753,16 +778,14 @@ void printErrLn(typename NonDeduced<const FmtString<Args...>>::type fmtStr, cons
     {
         if (fmtStr.isPureLiteral) [[likely]]
         {
-            priv::fmtWriteStderr(fmtStr.str.data, fmtStr.str.size);
-            priv::fmtWriteStderrNewline();
+            priv::fmtWriteStderrLine(fmtStr.str.data, fmtStr.str.size);
             priv::fmtFlushStderr();
             return;
         }
     }
 
     priv::StderrSink sink;
-    if (fmtTo(sink, fmtStr, args...) == FmtResult::Ok)
-        priv::fmtWriteStderrNewline();
+    (void)priv::fmtLnTo(sink, fmtStr.str, args...);
     priv::fmtFlushStderr();
 }
 
@@ -782,17 +805,15 @@ void print(Sink& sink, typename NonDeduced<const FmtString<Args...>>::type fmtSt
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Format, append to a sink, then append a trailing '\n'.
+/// \brief Format and append to a sink, followed by a trailing '\n'.
 ///
-/// No flush; matches `std::println(FILE*, ...)` semantics. The newline
-/// is emitted via a single byte `append` -- block-buffered sinks like
-/// `FILE*` keep their throughput characteristics.
+/// No flush; matches `std::println(FILE*, ...)` semantics. The text and
+/// the newline reach the sink in a single `append` call.
 ////////////////////////////////////////////////////////////
 template <AppendSink Sink, typename... Args>
 void printLn(Sink& sink, typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
 {
-    if (fmtTo(sink, fmtStr, args...) == FmtResult::Ok)
-        sink.append("\n", 1u);
+    (void)priv::fmtLnTo(sink, fmtStr.str, args...);
 }
 
 } // namespace za

@@ -12,6 +12,7 @@
 #include "Zancle/String/String.hpp"
 
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 #include <cstdio>
@@ -152,6 +153,27 @@ template <typename FormatFn>
     return userSink.append(buf.data(), buf.size());
 }
 
+
+////////////////////////////////////////////////////////////
+/// \brief Writes `data` and a '\n' with a single `fwrite`, so that
+/// concurrent lines do not interleave.
+////////////////////////////////////////////////////////////
+void writeLine(std::FILE* const file, const char* const data, const SizeT size)
+{
+    if (size >= fmtScratchSize) [[unlikely]]
+    {
+        String line{data, size};
+        line += '\n';
+        std::fwrite(line.data(), 1, line.size(), file);
+        return;
+    }
+
+    char scratch[fmtScratchSize];
+    ZA_MEMCPY(scratch, data, size);
+    scratch[size] = '\n';
+    std::fwrite(scratch, 1, size + 1u, file);
+}
+
 } // namespace
 
 
@@ -160,10 +182,14 @@ FmtResult fmtToHeapFallback(const FmtSinkRef              userSink,
                             const FmtSpan                 fmtStr,
                             const void* const* const      args,
                             const ErasedDispatchFn* const dispatchers,
-                            const SizeT                   argCount)
+                            const SizeT                   argCount,
+                            const bool                    newline)
 {
-    return heapFallbackLoop(userSink, [&](FmtSink& sink) {
-        return fmtAssembleImpl(sink, fmtStr, args, dispatchers, argCount);
+    return heapFallbackLoop(userSink,
+                            [&](FmtSink& sink)
+    {
+        ZA_FMT_TRY(fmtAssembleImpl(sink, fmtStr, args, dispatchers, argCount));
+        return newline ? sink.appendChar('\n') : FmtResult::Ok;
     });
 }
 
@@ -183,9 +209,9 @@ void fmtWriteStdout(const char* const data, const SizeT size)
 
 
 ////////////////////////////////////////////////////////////
-void fmtWriteStdoutNewline()
+void fmtWriteStdoutLine(const char* const data, const SizeT size)
 {
-    std::fputc('\n', stdout);
+    writeLine(stdout, data, size);
 }
 
 
@@ -204,9 +230,9 @@ void fmtWriteStderr(const char* const data, const SizeT size)
 
 
 ////////////////////////////////////////////////////////////
-void fmtWriteStderrNewline()
+void fmtWriteStderrLine(const char* const data, const SizeT size)
 {
-    std::fputc('\n', stderr);
+    writeLine(stderr, data, size);
 }
 
 

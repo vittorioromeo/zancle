@@ -806,6 +806,20 @@ struct RetryTag
 
     return za::FmtResult::Ok;
 }
+
+
+////////////////////////////////////////////////////////////
+struct CountingSink
+{
+    za::String out;
+    int        appendCount = 0;
+
+    void append(const char* const data, const za::SizeT n)
+    {
+        out += za::StringView{data, n};
+        ++appendCount;
+    }
+};
 } // namespace customtypes
 } // anonymous namespace
 
@@ -1242,6 +1256,42 @@ TEST_CASE("[Base] Fmt.hpp - NaN and infinity")
     CHECK(za::fmtToString("{}", doubleFromBits(0xFF'F8'00'00'00'00'00'00ull)) == za::String{"nan"});
     CHECK(za::fmtToString("{}", doubleFromBits(0x7F'F0'00'00'00'00'00'00ull)) == za::String{"inf"});
     CHECK(za::fmtToString("[{:5}]", doubleFromBits(0xFF'F0'00'00'00'00'00'00ull)) == za::String{"[ -inf]"});
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - printLn into a sink is a single append")
+{
+    customtypes::CountingSink sink;
+
+    SECTION("Literal")
+    {
+        za::printLn(sink, "hello");
+        CHECK(sink.out == za::String{"hello\n"});
+        CHECK(sink.appendCount == 1);
+    }
+
+    SECTION("Formatted")
+    {
+        za::printLn(sink, "a{}b", 1);
+        CHECK(sink.out == za::String{"a1b\n"});
+        CHECK(sink.appendCount == 1);
+    }
+
+    SECTION("Heap fallback")
+    {
+        int attemptCount = 0;
+        za::printLn(sink, "{}", customtypes::RetryTag{&attemptCount});
+        CHECK(sink.out.size() == 601u);
+        CHECK(sink.out.data()[600] == '\n');
+        CHECK(sink.appendCount == 1);
+    }
+
+    SECTION("Formatter failure appends nothing")
+    {
+        za::printLn(sink, "{}", customtypes::FailTag{});
+        CHECK(sink.appendCount == 0);
+    }
 }
 
 
