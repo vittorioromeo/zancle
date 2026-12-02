@@ -55,7 +55,7 @@ struct GlobalAnchorPointMixin
 
 ////////////////////////////////////////////////////////////
 #define ZA_PRIV_DEFINE_MIXIN_GETTER(name, rectGetter)                                                            \
-    [[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] inline constexpr auto name(this auto const& self) \
+    [[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] inline constexpr auto name(this const auto& self) \
     {                                                                                                            \
         return self.getGlobalBounds().rectGetter();                                                              \
     }
@@ -64,55 +64,55 @@ struct GlobalAnchorPointMixin
     /// \brief Get the world position of the top-left anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalTopLeft, getTopLeft);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalTopLeft, getTopLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the top-center anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalTopCenter, getTopCenter);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalTopCenter, getTopCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the top-right anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalTopRight, getTopRight);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalTopRight, getTopRight)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the center-left anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalCenterLeft, getCenterLeft);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalCenterLeft, getCenterLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the center anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalCenter, getCenter);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalCenter, getCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the center-right anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalCenterRight, getCenterRight);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalCenterRight, getCenterRight)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the bottom-left anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalBottomLeft, getBottomLeft);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalBottomLeft, getBottomLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the bottom-center anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalBottomCenter, getBottomCenter);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalBottomCenter, getBottomCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the world position of the bottom-right anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalBottomRight, getBottomRight);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getGlobalBottomRight, getBottomRight)
 
 #undef ZA_PRIV_DEFINE_MIXIN_GETTER
 
@@ -231,55 +231,55 @@ struct GlobalAnchorPointMixin
     /// \brief Set the world position of the top-left anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalTopLeft, getTopLeft);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalTopLeft, getTopLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the top-center anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalTopCenter, getTopCenter);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalTopCenter, getTopCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the top-right anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalTopRight, getTopRight);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalTopRight, getTopRight)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the center-left anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalCenterLeft, getCenterLeft);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalCenterLeft, getCenterLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the center anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalCenter, getCenter);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalCenter, getCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the center-right anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalCenterRight, getCenterRight);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalCenterRight, getCenterRight)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the bottom-left anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalBottomLeft, getBottomLeft);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalBottomLeft, getBottomLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the bottom-center anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalBottomCenter, getBottomCenter);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalBottomCenter, getBottomCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Set the world position of the bottom-right anchor
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalBottomRight, getBottomRight);
+    ZA_PRIV_DEFINE_MIXIN_SETTER(setGlobalBottomRight, getBottomRight)
 
 #undef ZA_PRIV_DEFINE_MIXIN_SETTER
 
