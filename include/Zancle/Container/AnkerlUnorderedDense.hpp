@@ -1114,11 +1114,7 @@ public:
         {
             // `other` lives inside one of our values: take it over before destroying it
             if (!is_outside_values(other)) [[unlikely]]
-            {
-                table tmp(ZA_MOVE(other));
-                swap(tmp);
-                return *this;
-            }
+                return *this = table(ZA_MOVE(other));
 
             m_values              = ZA_MOVE(other.m_values);
             m_buckets             = ZA_MOVE(other.m_buckets);

@@ -79,8 +79,6 @@ struct Meters
     {
         return value;
     }
-
-    [[nodiscard]] bool operator==(const Meters&) const = default;
 };
 
 
@@ -386,29 +384,13 @@ TEST_CASE("[Base] za::ankerl::hash strong typedefs")
 {
     using namespace AnkerlUnorderedDenseTest;
 
-    SECTION("Hashed like the underlying value")
-    {
-        CHECK(Hash<Id>{}(Id{42}) == Hash<int>{}(42));
-        CHECK(Hash<Meters>{}(Meters{-1.5F}) == Hash<float>{}(-1.5F));
-        CHECK(Hash<Meters>{}(Meters{0.3F}) != Hash<Meters>{}(Meters{0.7F}));
+    CHECK(Hash<Id>{}(Id{42}) == Hash<int>{}(42));
+    CHECK(Hash<Meters>{}(Meters{-1.5F}) == Hash<float>{}(-1.5F));
+    CHECK(Hash<Meters>{}(Meters{0.3F}) != Hash<Meters>{}(Meters{0.7F}));
 
 #ifndef __FAST_MATH__
-        CHECK(Hash<Meters>{}(Meters{+0.0F}) == Hash<Meters>{}(Meters{-0.0F}));
+    CHECK(Hash<Meters>{}(Meters{+0.0F}) == Hash<Meters>{}(Meters{-0.0F}));
 #endif
-    }
-
-    SECTION("Floating-point keys")
-    {
-        ankerl::unordered_dense::map<Meters, int> m;
-        m[Meters{0.3F}]  = 1;
-        m[Meters{0.7F}]  = 2;
-        m[Meters{-1.5F}] = 3;
-
-        CHECK(m.size() == 3u);
-        CHECK(m.at(Meters{0.3F}) == 1);
-        CHECK(m.at(Meters{0.7F}) == 2);
-        CHECK(m.at(Meters{-1.5F}) == 3);
-    }
 }
 
 

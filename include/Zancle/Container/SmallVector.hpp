@@ -309,17 +309,16 @@ public:
             return;
         }
 
-        const auto oldSize = m_size;
+        const auto   oldSize = m_size;
+        TItem* const d       = data();
 
         if (newSize > oldSize)
         {
-            TItem* const d = data();
             for (auto* p = d + oldSize; p != d + newSize; ++p)
                 ZA_PLACEMENT_NEW(p) TItem(args...); // intentionally not forwarding
         }
         else
         {
-            TItem* const d = data();
             priv::VectorUtils::destroyRange(d + newSize, d + oldSize);
         }
 

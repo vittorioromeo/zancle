@@ -415,18 +415,13 @@ TEST_CASE("[System] Zancle/Concurrency/Thread.hpp - many threads each see distin
     for (int i = 0; i < threadCount; ++i)
         threads[i] = za::Thread{[&insideIds, i] { insideIds[i] = za::ThisThread::getId().value(); }};
 
-    za::U64 outsideIds[threadCount]{};
-
     for (int i = 0; i < threadCount; ++i)
     {
-        outsideIds[i] = threads[i].getId().value();
+        const za::U64 outsideId = threads[i].getId().value();
         threads[i].join();
-    }
 
-    for (int i = 0; i < threadCount; ++i)
-    {
         CHECK(insideIds[i] != 0u);
-        CHECK(insideIds[i] == outsideIds[i]);
+        CHECK(insideIds[i] == outsideId);
 
         for (int j = 0; j < i; ++j)
             CHECK(insideIds[i] != insideIds[j]);

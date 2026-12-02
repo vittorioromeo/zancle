@@ -617,9 +617,7 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    /// \brief Copy assignment
-    ///
-    /// `rhs` may be (part of) an element of `*this`.
+    /// \brief Copy assignment; `rhs` may be (part of) an element of `*this`
     ///
     ////////////////////////////////////////////////////////////
     ChunkedVector& operator=(const ChunkedVector& rhs)
@@ -657,34 +655,13 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    /// \brief Move assignment
-    ///
-    /// `rhs` may be (part of) an element of `*this`: its storage is taken
-    /// over before the existing elements are destroyed.
+    /// \brief Move assignment; `rhs` may be (part of) an element of `*this`
     ///
     ////////////////////////////////////////////////////////////
     ChunkedVector& operator=(ChunkedVector&& rhs) noexcept
     {
-        if (this == &rhs)
-            return *this;
-
-        TItem** const newDirectory         = rhs.m_directory;
-        const SizeT   newSize              = rhs.m_size;
-        const SizeT   newNumBlocks         = rhs.m_numBlocks;
-        const SizeT   newDirectoryCapacity = rhs.m_directoryCapacity;
-
-        rhs.m_directory         = nullptr;
-        rhs.m_size              = 0u;
-        rhs.m_numBlocks         = 0u;
-        rhs.m_directoryCapacity = 0u;
-
-        releaseStorage();
-
-        m_directory         = newDirectory;
-        m_size              = newSize;
-        m_numBlocks         = newNumBlocks;
-        m_directoryCapacity = newDirectoryCapacity;
-
+        ChunkedVector tmp{static_cast<ChunkedVector&&>(rhs)}; // taken over before our elements are destroyed
+        swap(tmp);
         return *this;
     }
 

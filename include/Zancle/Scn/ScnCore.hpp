@@ -17,22 +17,10 @@
 namespace za
 {
 ////////////////////////////////////////////////////////////
-/// \brief Default scratch buffer size for integer parsers. Comfortably
-/// covers any signed/unsigned 64-bit value in any radix.
-///
-////////////////////////////////////////////////////////////
-inline constexpr SizeT scnNumericScratchSize = 64u;
-
-
-////////////////////////////////////////////////////////////
 /// \brief Scratch buffer size for the float parser on non-contiguous
-/// sources (contiguous ones are parsed in place, with no limit).
-///
-/// Fits any `double` written in fixed notation with 17 significant
-/// digits (at most 343 bytes, for the smallest subnormal), and so
-/// anything `Fmt` prints. Any token longer than this is policy-
-/// rejected (consumed, then the parse fails) -- prevents pathological
-/// inputs from forcing a huge stack scratch.
+/// sources. Fits any `double` in fixed notation with 17 significant
+/// digits (at most 343 bytes), so anything `Fmt` prints; longer tokens
+/// are consumed and rejected.
 ///
 ////////////////////////////////////////////////////////////
 inline constexpr SizeT scnFloatScratchSize = 512u;

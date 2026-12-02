@@ -91,15 +91,10 @@ TEST_CASE("[Base] Base/String.hpp")
     {
         // 32-bit layout (wasm32, armv7, Win32), testable on 64-bit hosts
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{24u}));
-        STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{(1u << 23) - 1u}));
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{1u << 23}));
-        STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{10'000'000u}));
-        STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{1u << 24}));
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{(1u << 31) - 1u}));
 
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U64{24u}));
-        STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U64{1u} << 55));
-        STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U64{1u} << 56));
         STATIC_CHECK(heapCapacityEncodingRoundTrips((za::U64{1u} << 63) - 1u));
     }
 

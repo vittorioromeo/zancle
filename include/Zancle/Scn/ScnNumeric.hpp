@@ -155,7 +155,8 @@ template <typename T, ScnSource S>
     else
     {
         char  tmp[scnFloatScratchSize];
-        SizeT n = 0u; // keeps counting past the scratch, so that an overlong token fails
+        SizeT n        = 0u; // keeps counting past the scratch, so that an overlong token fails
+        bool  anyDigit = false;
 
         auto c = src.peek();
 
@@ -171,12 +172,11 @@ template <typename T, ScnSource S>
 
         const auto appendDigits = [&]
         {
-            const SizeT before = n;
-
             while (c && priv::isDigit(*c))
+            {
+                anyDigit = true;
                 append();
-
-            return n != before;
+            }
         };
 
         // Appends the longest matching prefix of `lowercaseWord`, ignoring case (`| 0x20` lowercases ASCII letters)
@@ -191,10 +191,7 @@ template <typename T, ScnSource S>
 
         if (c && (*c | 0x20) == 'i')
         {
-            appendWord("inf");
-
-            if (c && (*c | 0x20) == 'i')
-                appendWord("inity");
+            appendWord("infinity");
         }
         else if (c && (*c | 0x20) == 'n')
         {
@@ -213,12 +210,12 @@ template <typename T, ScnSource S>
         }
         else
         {
-            bool anyDigit = appendDigits();
+            appendDigits();
 
             if (c && *c == '.')
             {
                 append();
-                anyDigit = appendDigits() || anyDigit;
+                appendDigits();
             }
 
             if (anyDigit && c && (*c | 0x20) == 'e')
