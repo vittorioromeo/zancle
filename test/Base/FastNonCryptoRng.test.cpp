@@ -268,6 +268,17 @@ TEST_CASE("[Base] FastNonCryptoRng")
         }
     }
 
+    SECTION("getF reaches exactly `min` and `max`")
+    {
+        // Seeds whose first output has the top 24 bits all zeros and all ones. Not constant-folded, so that
+        // `-ffast-math` applies; compared by representation (see above)
+        volatile za::U64 seed = 13'566'141u;
+        CHECK(ZA_BIT_CAST(za::U32, za::FastNonCryptoRng{seed}.getF(0.f, 1.f)) == ZA_BIT_CAST(za::U32, 0.f));
+
+        seed = 11'625'028u;
+        CHECK(ZA_BIT_CAST(za::U32, za::FastNonCryptoRng{seed}.getF(0.f, 1.f)) == ZA_BIT_CAST(za::U32, 1.f));
+    }
+
     SECTION("getSignF")
     {
         za::FastNonCryptoRng rng{5u};
