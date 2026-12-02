@@ -498,6 +498,20 @@ TEST_CASE("[Base] Base/Variant.hpp")
         CHECK(&cr == &v.as<OtherAlt>().x);
     }
 
+    SECTION("getIf")
+    {
+        using namespace VariantTest;
+
+        za::Variant<int, OtherAlt> v{OtherAlt{3}};
+        CHECK(v.getIf<int>() == nullptr);
+        REQUIRE(v.getIf<OtherAlt>() != nullptr);
+        CHECK(v.getIf<OtherAlt>()->x == 3);
+
+        const auto& cv = v;
+        STATIC_CHECK(ZA_IS_SAME(decltype(cv.getIf<OtherAlt>()), const OtherAlt*));
+        CHECK(cv.getIf<OtherAlt>() == &v.as<OtherAlt>());
+    }
+
     SECTION("Construction and assignment only accept exact alternatives")
     {
         using namespace VariantTest;
