@@ -59,10 +59,10 @@ template <typename ForwardIt, typename T>
             if (element != target)
                 return rangeEnd;
 
-            const auto* const match = static_cast<const unsigned char*>(
+            const auto match = static_cast<ForwardIt>(
                 ZA_MEMCHR(rangeBegin, static_cast<unsigned char>(element), static_cast<SizeT>(rangeEnd - rangeBegin)));
 
-            return match == nullptr ? rangeEnd : rangeBegin + (match - reinterpret_cast<const unsigned char*>(rangeBegin));
+            return match == nullptr ? rangeEnd : match;
         }
     }
 
