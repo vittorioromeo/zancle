@@ -54,42 +54,48 @@
 namespace
 {
 ////////////////////////////////////////////////////////////
-// Make room for `size` bytes in `target` (after its current contents if `isAppend`, otherwise
-// replacing them), and fill them via `fFillBuffer(char* buffer, SizeT size) -> bool`, skipping
-// the zero-initialization a plain `resize` would do. On failure, `target` is left empty (or
-// with its original contents if `isAppend`) instead of exposing uninitialized bytes.
+// Append the contents of a file to `target` via `fReadSome(char* buffer, SizeT size) -> PtrDiffT` (a single read:
+// the number of bytes read, 0 at EOF, negative on error), skipping the zero-initialization a plain `resize` would
+// do. A nonzero `sizeHint` (the size reported by the filesystem) is read once, ending early at EOF (sysfs files
+// report 4096 bytes). A zero one may be wrong (`/proc` files, pipes), so the file is read until EOF in doubling
+// chunks. On failure, `target` keeps its original contents instead of exposing partial data.
 template <typename T>
-[[nodiscard]] bool fillTargetWithFileContents(T& target, const za::SizeT size, const bool isAppend, auto&& fFillBuffer)
+[[nodiscard]] bool appendFileContents(T& target, const za::SizeT sizeHint, auto&& fReadSome)
 {
-    if constexpr (ZA_IS_SAME(T, za::String))
-    {
-        ZA_ASSERT(!isAppend);
-        target.clear(); // no need to preserve the old contents when growing
+    const za::SizeT origin = target.size();
+    za::SizeT       read   = 0u;
+    za::PtrDiffT    got    = 0;
 
-        bool filled = false;
-        target.resizeAndOverwrite(size,
-                                  [&](char* const buffer, const za::SizeT n)
+    // Read into `buffer` (the storage after `origin`) until `capacity` bytes or EOF, and return the size to keep
+    const auto fill = [&](char* const buffer, const za::SizeT capacity)
+    {
+        while (read < capacity && (got = fReadSome(buffer + read, capacity - read)) > 0)
+            read += static_cast<za::SizeT>(got);
+
+        return got < 0 ? origin : origin + read;
+    };
+
+    for (za::SizeT capacity = sizeHint != 0u ? sizeHint : 4096u;; capacity *= 2u)
+    {
+        if constexpr (ZA_IS_SAME(T, za::String))
         {
-            filled = fFillBuffer(buffer, n);
-            return filled ? n : za::SizeT{0};
-        });
+            target.resizeAndOverwrite(origin + capacity, [&](char* const buffer, za::SizeT) {
+                return fill(buffer + origin, capacity);
+            });
+        }
+        else
+        {
+            static_assert(ZA_IS_SAME(T, za::Vector<char>));
 
-        return filled;
-    }
-    else
-    {
-        static_assert(ZA_IS_SAME(T, za::Vector<char>));
+            target.reserve(origin + capacity);
+            target.unsafeSetSize(fill(target.data() + origin, capacity));
+        }
 
-        if (!isAppend)
-            target.clear(); // no need to preserve the old contents when growing
+        if (got < 0)
+            return false;
 
-        const za::SizeT origin = target.size();
-        target.reserve(origin + size);
-
-        const bool filled = fFillBuffer(target.data() + origin, size);
-        target.unsafeSetSize(filled ? origin + size : origin);
-
-        return filled;
+        if (read < capacity || sizeHint != 0u)
+            return true;
     }
 }
 
@@ -151,18 +157,15 @@ bool readFromFileFallback(const Filename& filename, T& target, const bool isAppe
     if (rawSize < 0 || std::fseek(file, 0, SEEK_SET) != 0)
         return fail();
 
-    if (rawSize == 0)
+    if (!isAppend)
+        target.clear();
+
+    if (!appendFileContents(target,
+                            static_cast<za::SizeT>(rawSize),
+                            [&](char* const buffer, const za::SizeT n)
     {
-        if (!isAppend)
-            target.clear();
-
-        return true;
-    }
-
-    const auto size = static_cast<za::SizeT>(rawSize);
-
-    if (!fillTargetWithFileContents(target, size, isAppend, [&](char* const buffer, const za::SizeT n) {
-        return std::fread(buffer, 1u, n, file) == n;
+        const za::SizeT got = std::fread(buffer, 1u, n, file);
+        return got == 0u && std::ferror(file) != 0 ? za::PtrDiffT{-1} : static_cast<za::PtrDiffT>(got);
     }))
         return fail();
 
@@ -271,22 +274,14 @@ bool readFromFileFallback(const Filename& filename, T& target, const bool isAppe
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool nativeReadFully(::HANDLE handle, char* buffer, za::SizeT size)
+[[nodiscard]] za::PtrDiffT nativeReadSome(::HANDLE handle, char* const buffer, const za::SizeT size)
 {
-    while (size > 0u)
-    {
-        // `ReadFile` takes a DWORD; cap each call at a safe chunk size.
-        constexpr za::SizeT maxChunk = static_cast<za::SizeT>(0x7f'ff'ff'ffu);
-        const ::DWORD       chunk    = static_cast<::DWORD>(size > maxChunk ? maxChunk : size);
+    // `ReadFile` takes a DWORD; cap each call at a safe chunk size.
+    constexpr za::SizeT maxChunk = static_cast<za::SizeT>(0x7f'ff'ff'ffu);
+    const ::DWORD       chunk    = static_cast<::DWORD>(size > maxChunk ? maxChunk : size);
 
-        ::DWORD bytesRead = 0u;
-        if (!::ReadFile(handle, buffer, chunk, &bytesRead, nullptr) || bytesRead == 0u)
-            return false;
-
-        buffer += bytesRead;
-        size -= static_cast<za::SizeT>(bytesRead);
-    }
-    return true;
+    ::DWORD bytesRead = 0u;
+    return ::ReadFile(handle, buffer, chunk, &bytesRead, nullptr) ? static_cast<za::PtrDiffT>(bytesRead) : -1;
 }
 
 
@@ -317,7 +312,8 @@ inline void nativeClose(::HANDLE handle)
         return false;
     }
 
-    outSize = static_cast<za::SizeT>(st.st_size);
+    // The size of anything but a regular file (e.g. a pipe) is meaningless: 0 means "read until EOF"
+    outSize = S_ISREG(st.st_mode) ? static_cast<za::SizeT>(st.st_size) : za::SizeT{0};
     return true;
 }
 
@@ -375,28 +371,16 @@ inline void nativeClose(::HANDLE handle)
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool nativeReadFully(int fd, char* buffer, za::SizeT size)
+[[nodiscard]] za::PtrDiffT nativeReadSome(const int fd, char* const buffer, const za::SizeT size)
 {
-    while (size > 0u)
+    ::ssize_t got = -1;
+
+    do
     {
-        const ::ssize_t got = ::read(fd, buffer, size);
+        got = ::read(fd, buffer, size);
+    } while (got < 0 && errno == EINTR);
 
-        if (got < 0)
-        {
-            if (errno == EINTR)
-                continue;
-
-            return false;
-        }
-
-        if (got == 0)
-            return false; // unexpected EOF: file shrank between fstat and read
-
-        buffer += got;
-        size -= static_cast<za::SizeT>(got);
-    }
-
-    return true;
+    return static_cast<za::PtrDiffT>(got);
 }
 
 
@@ -433,28 +417,20 @@ bool readFromFileImpl(const Filename& filename, T& target, const bool isAppend)
     int handle = -1;
     #endif
 
+    if (!isAppend)
+        target.clear();
+
     za::SizeT size = 0u;
     if (!nativeOpenAndStat(filename, handle, size))
     {
-        if (!isAppend)
-            target.clear();
-
         za::priv::errMsg("Failed to read from file '{}'", filename);
         return false;
     }
 
     ZA_SCOPE_GUARD({ nativeClose(handle); });
 
-    if (size == 0u)
-    {
-        if (!isAppend)
-            target.clear();
-
-        return true;
-    }
-
-    if (!fillTargetWithFileContents(target, size, isAppend, [&](char* const buffer, const za::SizeT n) {
-        return nativeReadFully(handle, buffer, n);
+    if (!appendFileContents(target, size, [&](char* const buffer, const za::SizeT n) {
+        return nativeReadSome(handle, buffer, n);
     }))
     {
         za::priv::errMsg("Failed to read the full contents of file '{}'", filename);
@@ -464,6 +440,7 @@ bool readFromFileImpl(const Filename& filename, T& target, const bool isAppend)
     return true;
 #endif
 }
+
 
 } // namespace
 

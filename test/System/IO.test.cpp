@@ -30,6 +30,10 @@
 
 #include <string>
 
+#ifdef ZA_SYSTEM_LINUX
+    #include <unistd.h>
+#endif
+
 
 using za::testing::TemporaryFile;
 
@@ -1021,3 +1025,59 @@ TEST_CASE("[System] File names are UTF-8 in every API")
 
     CHECK(path.removeFromDisk());
 }
+
+
+#ifdef ZA_SYSTEM_LINUX
+TEST_CASE("[System] za::readFromFile of files whose size is not known up front")
+{
+    using namespace za::literals;
+
+    SECTION("/proc file (reported size 0)")
+    {
+        za::String contents;
+        CHECK(za::readFromFile(za::Path{"/proc/self/status"}, contents));
+        CHECK(za::StringView{contents}.startsWith("Name:"_sv));
+    }
+
+    SECTION("sysfs file (reported size 4096, shorter contents)")
+    {
+        const za::Path path{"/sys/devices/system/cpu/online"};
+
+        if (path.exists())
+        {
+            za::Vector<char> contents;
+            CHECK(za::readFromFile(path, contents));
+            CHECK(!contents.empty());
+            CHECK(contents.size() < 4096u);
+        }
+    }
+
+    SECTION("Pipes holding more than one read chunk")
+    {
+        std::string payload;
+        for (int i = 0; i < 10'000; ++i)
+            payload += static_cast<char>('a' + i % 26);
+
+        // `/dev/fd` path of a pipe holding `payload`, which fits in the pipe buffer (64 KiB), so nothing blocks
+        int        fds[2]{};
+        const auto makeFilledPipe = [&]
+        {
+            REQUIRE(::pipe(fds) == 0);
+            REQUIRE(::write(fds[1], payload.data(), payload.size()) == static_cast<::ssize_t>(payload.size()));
+            ::close(fds[1]);
+            return za::Path{"/dev/fd/" + std::to_string(fds[0])};
+        };
+
+        za::String string;
+        CHECK(za::readFromFile(makeFilledPipe(), string));
+        CHECK(za::StringView{string} == za::StringView{payload});
+        ::close(fds[0]);
+
+        za::Vector<char> vector;
+        vector.pushBack('>');
+        CHECK(za::appendFromFile(makeFilledPipe(), vector));
+        CHECK(za::StringView{vector} == za::StringView{">" + payload});
+        ::close(fds[0]);
+    }
+}
+#endif

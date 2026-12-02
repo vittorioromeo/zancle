@@ -62,6 +62,9 @@ namespace za
 ////////////////////////////////////////////////////////////
 /// \brief Replace `target` with the contents of a file
 ///
+/// Files whose reported size is zero or meaningless (e.g. `/proc` files,
+/// pipes) are read until EOF.
+///
 /// `za::StringView` file names are interpreted as UTF-8.
 ///
 /// \return `true` on success; on failure, `target` is left empty
