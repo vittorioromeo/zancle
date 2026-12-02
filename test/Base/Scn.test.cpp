@@ -62,6 +62,25 @@ static_assert(za::ContiguousScnSource<za::ScnStringSource>);
 
 
 ////////////////////////////////////////////////////////////
+// `remaining()` has `data()` and `size()`, but is not a `StringView`: the
+// built-in parsers could not use it, so the source is not contiguous
+struct ByteRange
+{
+    [[nodiscard]] const unsigned char* data() const noexcept;
+    [[nodiscard]] za::SizeT            size() const noexcept;
+};
+
+struct ByteRangeSource : NonContiguousSource
+{
+    [[nodiscard]] ByteRange remaining() const noexcept;
+    void                    advance(za::SizeT n) noexcept;
+};
+
+static_assert(za::ScnSource<ByteRangeSource>);
+static_assert(!za::ContiguousScnSource<ByteRangeSource>);
+
+
+////////////////////////////////////////////////////////////
 // Next `double` on `src`, or a sentinel if parsing fails
 template <typename Source>
 [[nodiscard]] double nextDouble(Source& src)

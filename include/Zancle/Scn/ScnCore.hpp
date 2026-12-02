@@ -10,6 +10,8 @@
 
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsConvertible.hpp"
+
 
 namespace za
 {
@@ -67,7 +69,8 @@ concept ScnSource = requires(T& src) {
 
 ////////////////////////////////////////////////////////////
 /// \brief Opt-in extension of `ScnSource`: source exposes a contiguous
-/// view of the remaining bytes plus a bulk `advance` primitive.
+/// view of the remaining bytes (convertible to `StringView`) plus a bulk
+/// `advance` primitive.
 ///
 /// Built-in parsers branch on this via `if constexpr` -- on a contiguous
 /// source they scan + bulk-append in a single shot; on a non-contiguous
@@ -76,8 +79,7 @@ concept ScnSource = requires(T& src) {
 ////////////////////////////////////////////////////////////
 template <typename T>
 concept ContiguousScnSource = ScnSource<T> && requires(T& src, SizeT n) {
-    { src.remaining().data() };
-    { src.remaining().size() };
+    requires ZA_IS_CONVERTIBLE(decltype(src.remaining()), StringView);
     src.advance(n);
 };
 

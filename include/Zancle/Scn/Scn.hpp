@@ -6,7 +6,7 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "Zancle/Scn/ScnChar.hpp"    // IWYU pragma: export -- char overload (noD ADL on `char`)
+#include "Zancle/Scn/ScnChar.hpp"    // IWYU pragma: export -- char overload (no ADL on `char`)
 #include "Zancle/Scn/ScnCore.hpp"    // IWYU pragma: export
 #include "Zancle/Scn/ScnNumeric.hpp" // IWYU pragma: export -- int / float / bool overloads (no ADL on built-ins)
 
@@ -89,8 +89,8 @@ template <typename T, ScnSource S>
 /// viable.
 ///
 /// Headers like `ScnString.hpp` are intentionally not transitively
-/// included: the target type (`za::String`) brings `za::base` in
-/// via ADL, so its overload is reachable as long as that body header is
+/// included: the target type (`za::String`) brings `za` in via ADL,
+/// so its overload is reachable as long as that body header is
 /// included somewhere in the TU.
 ///
 ////////////////////////////////////////////////////////////
