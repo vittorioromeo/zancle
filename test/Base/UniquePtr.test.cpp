@@ -273,4 +273,28 @@ TEST_CASE("[Base] Base/UniquePtr.hpp")
         CHECK(a->i == 1);
         CHECK(a->f == 2.f);
     }
+
+    SECTION("Conversion to a pointer to const")
+    {
+        auto             p   = za::makeUnique<int>(5);
+        const int* const raw = p.get();
+
+        za::UniquePtr<const int> c{static_cast<za::UniquePtr<int>&&>(p)};
+        CHECK(p.get() == nullptr);
+        CHECK(c.get() == raw);
+
+        c = za::makeUnique<int>(6);
+        CHECK(*c == 6);
+    }
+
+    SECTION("Assigning nullptr destroys the held object")
+    {
+        CountingDeleter::calls = 0;
+
+        za::UniquePtr<int, CountingDeleter> p{new int{1}};
+        p = nullptr;
+
+        CHECK(p == nullptr);
+        CHECK(CountingDeleter::calls == 1);
+    }
 }
