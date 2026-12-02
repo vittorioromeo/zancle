@@ -348,9 +348,9 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_ATOMIC_LOAD_ALIAS(Relaxed);
-    ZA_PRIV_ATOMIC_LOAD_ALIAS(Acquire);
-    ZA_PRIV_ATOMIC_LOAD_ALIAS(SeqCst);
+    ZA_PRIV_ATOMIC_LOAD_ALIAS(Relaxed)
+    ZA_PRIV_ATOMIC_LOAD_ALIAS(Acquire)
+    ZA_PRIV_ATOMIC_LOAD_ALIAS(SeqCst)
 
 
     ////////////////////////////////////////////////////////////
