@@ -39,14 +39,14 @@ struct [[nodiscard]] Pair
     /// \brief Member-wise equality comparison
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr bool operator==(const Pair& rhs) const = default;
+    [[nodiscard, gnu::always_inline]] constexpr bool operator==(const Pair& rhs) const = default;
 
 
     ////////////////////////////////////////////////////////////
     /// \brief Lexicographic ordering: by `first`, then by `second`
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr bool operator<(const Pair& rhs) const
+    [[nodiscard, gnu::always_inline]] constexpr bool operator<(const Pair& rhs) const
     {
         return first < rhs.first || (!(rhs.first < first) && second < rhs.second);
     }
