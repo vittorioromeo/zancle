@@ -556,20 +556,9 @@ SizeT String::replaceAllOccurrences(const StringView target, const StringView re
 ////////////////////////////////////////////////////////////
 void String::swap(String& other) noexcept
 {
-#if defined(__GNUC__) && !defined(__clang__) // (GCC's warning; clang knows no -Wclass-memaccess)
-    #pragma GCC diagnostic push
-    #pragma GCC diagnostic ignored "-Wclass-memaccess"
-#endif
-
-    alignas(String::RepUnion) char temp[sizeof(String::RepUnion)];
-
-    ZA_MEMCPY(&temp, &m_rep, sizeof(String::RepUnion));
-    ZA_MEMCPY(&m_rep, &other.m_rep, sizeof(String::RepUnion));
-    ZA_MEMCPY(&other.m_rep, &temp, sizeof(String::RepUnion));
-
-#if defined(__GNUC__) && !defined(__clang__)
-    #pragma GCC diagnostic pop
-#endif
+    const RepUnion temp = m_rep;
+    m_rep               = other.m_rep;
+    other.m_rep         = temp;
 }
 
 
