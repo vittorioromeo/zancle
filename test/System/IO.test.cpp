@@ -31,6 +31,9 @@
 #include <string>
 
 #ifdef ZA_SYSTEM_LINUX
+    #include "Zancle/IO/FileInputStream.hpp"
+
+    #include <fcntl.h>
     #include <unistd.h>
 #endif
 
@@ -1078,6 +1081,35 @@ TEST_CASE("[System] za::readFromFile of files whose size is not known up front")
         CHECK(za::appendFromFile(makeFilledPipe(), vector));
         CHECK(za::StringView{vector} == za::StringView{">" + payload});
         ::close(fds[0]);
+    }
+}
+
+
+TEST_CASE("[System] Files are opened with close-on-exec")
+{
+    const TemporaryFile temporaryFile("data");
+    const za::Path&     path = temporaryFile.getPath();
+
+    // `open` returns the lowest free descriptor, so each file below gets `fd`
+    const int fd = ::dup(STDERR_FILENO);
+    ::close(fd);
+
+    {
+        auto optFile = za::OutFile::open(path, za::FileOpenMode::bin | za::FileOpenMode::app);
+        REQUIRE(optFile.hasValue());
+        CHECK(::fcntl(fd, F_GETFD) == FD_CLOEXEC);
+    }
+
+    {
+        auto optFile = za::InFile::open(path, za::FileOpenMode::bin);
+        REQUIRE(optFile.hasValue());
+        CHECK(::fcntl(fd, F_GETFD) == FD_CLOEXEC);
+    }
+
+    {
+        auto optStream = za::FileInputStream::open(path);
+        REQUIRE(optStream.hasValue());
+        CHECK(::fcntl(fd, F_GETFD) == FD_CLOEXEC);
     }
 }
 #endif
