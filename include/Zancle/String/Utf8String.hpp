@@ -160,7 +160,7 @@ public:
     /// \brief Implicit conversion to a `za::StringView` over the UTF-8 bytes
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] /* implicit */ operator za::StringView() const noexcept ZA_LIFETIMEBOUND
+    [[nodiscard, gnu::always_inline]] /* implicit */ operator za::StringView() const noexcept ZA_LIFETIMEBOUND
     {
         return m_bytes;
     }
@@ -170,7 +170,7 @@ public:
     /// \brief Number of bytes in the underlying UTF-8 buffer
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] za::SizeT byteSize() const noexcept
+    [[nodiscard, gnu::always_inline, gnu::pure]] za::SizeT byteSize() const noexcept
     {
         return m_bytes.size();
     }
@@ -180,7 +180,7 @@ public:
     /// \brief `true` if the underlying UTF-8 buffer holds zero bytes
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool empty() const noexcept
+    [[nodiscard, gnu::always_inline, gnu::pure]] bool empty() const noexcept
     {
         return m_bytes.empty();
     }
@@ -190,7 +190,7 @@ public:
     /// \brief Pointer to a null-terminated UTF-8 C string
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] const char* cStr() const noexcept ZA_LIFETIMEBOUND
+    [[nodiscard, gnu::always_inline, gnu::pure]] const char* cStr() const noexcept ZA_LIFETIMEBOUND
     {
         return m_bytes.cStr();
     }
@@ -200,7 +200,7 @@ public:
     /// \brief Pointer to the first byte of the UTF-8 buffer (not necessarily null-terminated)
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] const char* data() const noexcept ZA_LIFETIMEBOUND
+    [[nodiscard, gnu::always_inline, gnu::pure]] const char* data() const noexcept ZA_LIFETIMEBOUND
     {
         return m_bytes.data();
     }
@@ -393,28 +393,28 @@ public:
     ///         if not found.
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] za::SizeT find(za::StringView needle, za::SizeT startByte = 0u) const noexcept
+    [[nodiscard, gnu::always_inline, gnu::pure]] za::SizeT find(za::StringView needle, za::SizeT startByte = 0u) const noexcept
     {
         return m_bytes.find(needle, startByte);
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool startsWith(za::StringView prefix) const noexcept
+    [[nodiscard, gnu::always_inline, gnu::pure]] bool startsWith(za::StringView prefix) const noexcept
     {
         return m_bytes.startsWith(prefix);
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool endsWith(za::StringView suffix) const noexcept
+    [[nodiscard, gnu::always_inline, gnu::pure]] bool endsWith(za::StringView suffix) const noexcept
     {
         return m_bytes.endsWith(suffix);
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool contains(za::StringView needle) const noexcept
+    [[nodiscard, gnu::always_inline, gnu::pure]] bool contains(za::StringView needle) const noexcept
     {
         return m_bytes.contains(needle);
     }
@@ -458,7 +458,7 @@ public:
     /// \brief Read-only access to the underlying byte storage
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] const za::String& asBytes() const& noexcept ZA_LIFETIMEBOUND
+    [[nodiscard, gnu::always_inline]] const za::String& asBytes() const& noexcept ZA_LIFETIMEBOUND
     {
         return m_bytes;
     }
@@ -496,21 +496,21 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator==(const Utf8String& lhs, const Utf8String& rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator==(const Utf8String& lhs, const Utf8String& rhs) noexcept
     {
         return lhs.m_bytes == rhs.m_bytes;
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator==(const Utf8String& lhs, za::StringView rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator==(const Utf8String& lhs, za::StringView rhs) noexcept
     {
         return lhs.m_bytes == rhs;
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator==(const Utf8String& lhs, const char* rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator==(const Utf8String& lhs, const char* rhs) noexcept
     {
         return lhs.m_bytes == rhs;
     }
@@ -523,7 +523,7 @@ public:
     /// temporary `Utf8String` just to compare against a UTF-8 literal.
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator==(const Utf8String& lhs, const char8_t* rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator==(const Utf8String& lhs, const char8_t* rhs) noexcept
     {
         return lhs.m_bytes == reinterpret_cast<const char*>(rhs);
     }
@@ -537,28 +537,28 @@ public:
     /// equivalent to comparing codepoints, without decoding.
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator<(const Utf8String& lhs, const Utf8String& rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator<(const Utf8String& lhs, const Utf8String& rhs) noexcept
     {
         return lhs.m_bytes < rhs.m_bytes;
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator>(const Utf8String& lhs, const Utf8String& rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator>(const Utf8String& lhs, const Utf8String& rhs) noexcept
     {
         return lhs.m_bytes > rhs.m_bytes;
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator<=(const Utf8String& lhs, const Utf8String& rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator<=(const Utf8String& lhs, const Utf8String& rhs) noexcept
     {
         return lhs.m_bytes <= rhs.m_bytes;
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator>=(const Utf8String& lhs, const Utf8String& rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator>=(const Utf8String& lhs, const Utf8String& rhs) noexcept
     {
         return lhs.m_bytes >= rhs.m_bytes;
     }
@@ -571,7 +571,7 @@ public:
     /// both to `Utf8String` and to `za::StringView`.
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] friend bool operator==(const Utf8String& lhs, const za::String& rhs) noexcept
+    [[nodiscard, gnu::always_inline]] friend bool operator==(const Utf8String& lhs, const za::String& rhs) noexcept
     {
         return lhs.m_bytes == rhs;
     }
@@ -582,15 +582,15 @@ public:
     // comparisons would be ambiguous (`za::String`) or construct a
     // temporary `Utf8String`, possibly allocating (C strings).
     ////////////////////////////////////////////////////////////
-#define ZA_PRIV_DEFINE_UTF8STRING_BYTES_ORDERING(op, BytesType)                          \
-    [[nodiscard]] friend bool operator op(const Utf8String& lhs, BytesType rhs) noexcept \
-    {                                                                                    \
-        return lhs.m_bytes.toStringView() op za::StringView{rhs};                        \
-    }                                                                                    \
-                                                                                         \
-    [[nodiscard]] friend bool operator op(BytesType lhs, const Utf8String& rhs) noexcept \
-    {                                                                                    \
-        return za::StringView{lhs} op rhs.m_bytes.toStringView();                        \
+#define ZA_PRIV_DEFINE_UTF8STRING_BYTES_ORDERING(op, BytesType)                                              \
+    [[nodiscard, gnu::always_inline]] friend bool operator op(const Utf8String& lhs, BytesType rhs) noexcept \
+    {                                                                                                        \
+        return lhs.m_bytes.toStringView() op za::StringView{rhs};                                            \
+    }                                                                                                        \
+                                                                                                             \
+    [[nodiscard, gnu::always_inline]] friend bool operator op(BytesType lhs, const Utf8String& rhs) noexcept \
+    {                                                                                                        \
+        return za::StringView{lhs} op rhs.m_bytes.toStringView();                                            \
     }
 
 #define ZA_PRIV_DEFINE_UTF8STRING_BYTES_ORDERINGS(BytesType) \
