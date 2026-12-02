@@ -220,6 +220,12 @@ struct Custom2
     }
 };
 
+struct NonMovable
+{
+    NonMovable()             = default;
+    NonMovable(NonMovable&&) = delete;
+};
+
 } // namespace TraitsTest
 } // namespace
 
@@ -436,6 +442,9 @@ static_assert(!za::isInvocableR<int (*)(), const int&>);   // would dangle
 static_assert(!za::isInvocableR<long& (*)(), const int&>); // would dangle (converted temporary)
 static_assert(!za::isInvocableR<int (*)(int), int>);       // wrong arguments
 static_assert(!za::isInvocableR<int, int>);                // not callable
+static_assert(za::isInvocableR<TraitsTest::NonMovable (*)(), TraitsTest::NonMovable>); // no move: guaranteed elision
+static_assert(za::isInvocableR<const TraitsTest::NonMovable (*)(), TraitsTest::NonMovable>);
+static_assert(!za::isInvocableR<TraitsTest::NonMovable& (*)(), TraitsTest::NonMovable>); // would copy
 
 static_assert(za::isMemberPointer<int TraitsTest::Custom0::*>);
 static_assert(za::isMemberPointer<int TraitsTest::Custom0::* const>);
