@@ -232,6 +232,20 @@ TEMPLATE_TEST_CASE("[Base] Vector family: aliasing arguments",
         CHECK(valuesAre(v, {2, 0, 3, 1, 2, 3}));
     }
 
+    SECTION("resize from an element of the vector itself (growing when possible)")
+    {
+        TestType v;
+        fillWithValues(v, 4);
+        v.shrinkToFit(); // full: growing reallocates (`SmallVector` leaves its inline buffer)
+
+        v.resize(7, v[3]);
+        CHECK(valuesAre(v, {0, 1, 2, 3, 3, 3, 3}));
+
+        v.erase(v.begin() + 2, v.end());
+        v.resize(5, v[1]); // within capacity
+        CHECK(valuesAre(v, {0, 1, 1, 1, 1}));
+    }
+
     SECTION("pushBack and emplaceBack of an element of the vector itself")
     {
         TestType v;

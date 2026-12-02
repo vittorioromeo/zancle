@@ -49,6 +49,28 @@ struct NoDefaultCtor
 
 
 ////////////////////////////////////////////////////////////
+struct SelfMoveCounter
+{
+    static inline int selfMoves = 0;
+
+    int value;
+
+    explicit SelfMoveCounter(const int v) : value{v}
+    {
+    }
+
+    SelfMoveCounter(SelfMoveCounter&&) noexcept = default;
+
+    SelfMoveCounter& operator=(SelfMoveCounter&& rhs) noexcept
+    {
+        selfMoves += this == &rhs;
+        value = rhs.value;
+        return *this;
+    }
+};
+
+
+////////////////////////////////////////////////////////////
 [[nodiscard]] constexpr int copyAtCompileTime()
 {
     const int values[]{1, 2, 3};
@@ -461,6 +483,21 @@ TEST_CASE("[Base] Base/Algorithm/*.hpp")
 
         for (const auto& x : v)
             CHECK(x.value % 3 != 0);
+    }
+
+    SECTION("VectorSwapAndPopIf: removing trailing elements does not self-move-assign")
+    {
+        za::Vector<AlgorithmTest::SelfMoveCounter> v;
+        for (int i = 0; i < 8; ++i)
+            v.emplaceBack(i);
+
+        AlgorithmTest::SelfMoveCounter::selfMoves = 0;
+
+        CHECK(za::vectorSwapAndPopIf(v, [](const auto& x) { return x.value == 7 || x.value == 6 || x.value == 2; }) == 3u);
+        CHECK(AlgorithmTest::SelfMoveCounter::selfMoves == 0);
+
+        REQUIRE(v.size() == 5u);
+        CHECK(v[2].value == 5);
     }
 
 

@@ -28,7 +28,8 @@ namespace za
 /// which must be in `[0, Count)` (asserted in debug builds).
 ///
 /// An aggregate (like `za::Array`), propagating trivial relocatability
-/// from `Value`. Zero-sized arrays are not allowed.
+/// from `Value`, with the same contiguous-range accessors (`size`, `data`,
+/// `begin`, `end`, ...). Zero-sized arrays are not allowed.
 ///
 /// Useful for tables keyed by an enum class, e.g. per-event-type or
 /// per-shader-channel state.
@@ -97,6 +98,103 @@ struct [[nodiscard]] ZA_GSL_OWNER(Value) EnumArray
         for (Value& value : elements)
             value = fillValue;
     }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Number of elements in the array (always `Count`)
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::const]] static constexpr SizeT size() noexcept
+    {
+        return Count;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Pointer to the underlying contiguous storage
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr Value* data() noexcept ZA_LIFETIMEBOUND
+    {
+        return elements;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Pointer to the underlying contiguous storage (const overload)
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr const Value* data() const noexcept ZA_LIFETIMEBOUND
+    {
+        return elements;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Iterator to the first element
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr Value* begin() noexcept ZA_LIFETIMEBOUND
+    {
+        return elements;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Iterator to the first element (const overload)
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr const Value* begin() const noexcept ZA_LIFETIMEBOUND
+    {
+        return elements;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Iterator one past the last element
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr Value* end() noexcept ZA_LIFETIMEBOUND
+    {
+        return elements + Count;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Iterator one past the last element (const overload)
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr const Value* end() const noexcept ZA_LIFETIMEBOUND
+    {
+        return elements + Count;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Constant iterator to the first element
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr const Value* cbegin() const noexcept ZA_LIFETIMEBOUND
+    {
+        return elements;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Constant iterator one past the last element
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard, gnu::always_inline, gnu::pure]] constexpr const Value* cend() const noexcept ZA_LIFETIMEBOUND
+    {
+        return elements + Count;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Element-wise equality comparison
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] constexpr bool operator==(const EnumArray& rhs) const = default;
 
 
     ////////////////////////////////////////////////////////////

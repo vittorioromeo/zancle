@@ -69,6 +69,49 @@ struct Padded
 
 
 ////////////////////////////////////////////////////////////
+struct Meters
+{
+    using UnderlyingType = float;
+
+    float value;
+
+    [[nodiscard]] float toUnderlying() const
+    {
+        return value;
+    }
+
+    [[nodiscard]] bool operator==(const Meters&) const = default;
+};
+
+
+////////////////////////////////////////////////////////////
+struct Id
+{
+    using UnderlyingType = int;
+
+    int value;
+
+    [[nodiscard]] const int& toUnderlying() const
+    {
+        return value;
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
+using Hash = ankerl::unordered_dense::hash<T>;
+
+
+////////////////////////////////////////////////////////////
+struct JsonNode
+{
+    int                                         value{};
+    ankerl::unordered_dense::map<int, JsonNode> children;
+};
+
+
+////////////////////////////////////////////////////////////
 template <typename Map, typename Arg>
 concept CanTryEmplace = requires(Map& m, Arg&& arg) { m.try_emplace(1, static_cast<Arg&&>(arg)); };
 
@@ -339,6 +382,36 @@ TEST_CASE("[Base] za::ankerl::hash byte-hashable ranges")
 }
 
 
+TEST_CASE("[Base] za::ankerl::hash strong typedefs")
+{
+    using namespace AnkerlUnorderedDenseTest;
+
+    SECTION("Hashed like the underlying value")
+    {
+        CHECK(Hash<Id>{}(Id{42}) == Hash<int>{}(42));
+        CHECK(Hash<Meters>{}(Meters{-1.5F}) == Hash<float>{}(-1.5F));
+        CHECK(Hash<Meters>{}(Meters{0.3F}) != Hash<Meters>{}(Meters{0.7F}));
+
+#ifndef __FAST_MATH__
+        CHECK(Hash<Meters>{}(Meters{+0.0F}) == Hash<Meters>{}(Meters{-0.0F}));
+#endif
+    }
+
+    SECTION("Floating-point keys")
+    {
+        ankerl::unordered_dense::map<Meters, int> m;
+        m[Meters{0.3F}]  = 1;
+        m[Meters{0.7F}]  = 2;
+        m[Meters{-1.5F}] = 3;
+
+        CHECK(m.size() == 3u);
+        CHECK(m.at(Meters{0.3F}) == 1);
+        CHECK(m.at(Meters{0.7F}) == 2);
+        CHECK(m.at(Meters{-1.5F}) == 3);
+    }
+}
+
+
 TEST_CASE("[Base] za::ankerl trivial relocation")
 {
     using namespace AnkerlUnorderedDenseTest;
@@ -426,4 +499,44 @@ TEST_CASE("[Base] za::ankerl::map copy and clear")
     CHECK(b.at(7) == 7);
     b.rehash(0);
     CHECK(b.at(7) == 7);
+}
+
+
+TEST_CASE("[Base] za::ankerl::map assigning from a map owned by a value")
+{
+    using namespace AnkerlUnorderedDenseTest;
+
+    const auto makeTree = []
+    {
+        JsonNode root;
+        root.children[1].value = 1;
+        root.children[2].value = 2;
+
+        for (int i = 0; i < 20; ++i)
+            root.children[1].children[i].value = 100 + i;
+
+        return root;
+    };
+
+    const auto checkReplacedByChild = [](const JsonNode& root)
+    {
+        REQUIRE(root.children.size() == 20u);
+        CHECK(root.children.at(0).value == 100);
+        CHECK(root.children.at(19).value == 119);
+        CHECK(!root.children.contains(20));
+    };
+
+    SECTION("Copy")
+    {
+        JsonNode root = makeTree();
+        root.children = root.children[1].children;
+        checkReplacedByChild(root);
+    }
+
+    SECTION("Move")
+    {
+        JsonNode root = makeTree();
+        root.children = ZA_MOVE(root.children[1].children);
+        checkReplacedByChild(root);
+    }
 }

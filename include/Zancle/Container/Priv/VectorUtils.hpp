@@ -559,6 +559,22 @@ private:                                                                        
         adoptGrownStorage(newData, newCapacity, oldSize, sizeof...(items));                                       \
     }                                                                                                             \
                                                                                                                   \
+    /* Same capacity as `reserve(newSize)`; constructs the new elements before the old storage is freed */        \
+    template <typename... Ts>                                                                                     \
+    [[gnu::cold, gnu::noinline]] void growAndResize(const SizeT newSize, Ts&&... args)                            \
+    {                                                                                                             \
+        const SizeT  oldSize         = size();                                                                    \
+        const SizeT  currentCapacity = capacity();                                                                \
+        const SizeT  newCapacity     = ZA_MAX(newSize, currentCapacity + (currentCapacity / 2u));                 \
+        TItem* const newData         = priv::VectorUtils::allocate<TItem>(newCapacity);                           \
+        ZA_ASSERT_AND_ASSUME(newData != nullptr);                                                                 \
+                                                                                                                  \
+        for (TItem* p = newData + oldSize; p != newData + newSize; ++p)                                           \
+            ZA_PLACEMENT_NEW(p) TItem(args...); /* intentionally not forwarding */                                \
+                                                                                                                  \
+        adoptGrownStorage(newData, newCapacity, oldSize, newSize - oldSize);                                      \
+    }                                                                                                             \
+                                                                                                                  \
     [[gnu::cold, gnu::noinline]] void growAndEmplaceBackRange(const TItem* const ptr, const SizeT count)          \
     {                                                                                                             \
         ZA_ASSERT(count > 0u && ptr != nullptr); /* only called when growing, i.e. when appending something */    \

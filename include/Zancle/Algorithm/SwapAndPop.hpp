@@ -28,7 +28,9 @@ template <typename Vector, typename Predicate>
             continue;
 
         --currentSize;
-        vector[i] = ZA_MOVE(vector[currentSize]);
+
+        if (i != currentSize) // Avoid self-move-assignment when removing the current last element
+            vector[i] = ZA_MOVE(vector[currentSize]);
     }
 
     vector.erase(vector.begin() + currentSize, vector.end());

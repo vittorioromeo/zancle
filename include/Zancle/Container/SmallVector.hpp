@@ -298,23 +298,21 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    /// \warning When growing, `args...` must not reference an element of
-    ///          `*this`: the growth may reallocate (and, when escaping the
-    ///          inline buffer, relocate) before constructing the new
-    ///          elements, leaving such a reference dangling. Debug-asserted.
+    /// \brief Resize to `newSize` elements, constructing new ones from `args...` (which may reference elements of `*this`)
     ///
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] void resize(const SizeT newSize, auto&&... args)
     {
+        if (newSize > m_capacity) [[unlikely]]
+        {
+            growAndResize(newSize, args...);
+            return;
+        }
+
         const auto oldSize = m_size;
 
         if (newSize > oldSize)
         {
-            // See \warning above: fill args must not alias existing elements.
-            ZA_ASSERT((priv::VectorUtils::isOutsideStorage(data(), data() + m_size, &args) && ...));
-
-            reserve(newSize);
-
             TItem* const d = data();
             for (auto* p = d + oldSize; p != d + newSize; ++p)
                 ZA_PLACEMENT_NEW(p) TItem(args...); // intentionally not forwarding
