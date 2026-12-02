@@ -44,6 +44,15 @@ inline constexpr char fmtArgDefaultAlign<char> = '<';
 
 
 ////////////////////////////////////////////////////////////
+// Enums format as their underlying type (see the enum `fmtArg` below), so
+// they align like it too.
+////////////////////////////////////////////////////////////
+template <typename T>
+    requires isEnum<T>
+inline constexpr char fmtArgDefaultAlign<T> = fmtArgDefaultAlign<UnderlyingType<T>>;
+
+
+////////////////////////////////////////////////////////////
 /// \brief Integer `fmtArg`. Body defined in `FmtNumeric.cpp`;
 /// explicit instantiations cover every standard integer type.
 ////////////////////////////////////////////////////////////

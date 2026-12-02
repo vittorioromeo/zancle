@@ -840,6 +840,18 @@ struct CountingSink
         ++appendCount;
     }
 };
+
+
+////////////////////////////////////////////////////////////
+enum class IntEnum : int
+{
+    One = 1
+};
+
+enum class CharEnum : char
+{
+    X = 'x'
+};
 } // namespace customtypes
 } // anonymous namespace
 
@@ -1345,4 +1357,19 @@ TEST_CASE("[Base] Fmt.hpp - fmtArgTo and appendArg")
     CHECK(za::fmtArgTo(out, customtypes::RetryTag{&attemptCount}) == za::FmtResult::Ok);
     CHECK(attemptCount == 2);
     CHECK(out.size() == 11u + 600u);
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - enums format as their underlying type")
+{
+    using customtypes::CharEnum;
+    using customtypes::IntEnum;
+
+    static_assert(za::fmtArgDefaultAlign<IntEnum> == '>');
+    static_assert(za::fmtArgDefaultAlign<CharEnum> == '<');
+
+    CHECK(za::fmtToString("{}", IntEnum::One) == za::String{"1"});
+    CHECK(za::fmtToString("[{:3}]", IntEnum::One) == za::String{"[  1]"});
+    CHECK(za::fmtToString("[{:3}]", CharEnum::X) == za::String{"[x  ]"});
 }
