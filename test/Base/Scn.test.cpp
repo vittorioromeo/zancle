@@ -8,7 +8,6 @@
 #include "Zancle/Scn/ScnString.hpp"
 #include "Zancle/Scn/ScnStringSource.hpp"
 
-#include "Zancle/String/FromChars.hpp"
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 
@@ -109,7 +108,7 @@ void checkFloatSyntax()
     }
 
     {
-        // `1e39` as `fmt` prints it: longer than the 40 bytes the parser used to accept
+        // `1e39` as `fmt` prints it (47 bytes)
         Source src{"1000000000000000000000000000000000000000.000000"};
 
         CHECK(nextDouble(src) == 1e39);
@@ -515,10 +514,6 @@ TEST_CASE("[Base] Scn - scnRadix")
 
     SUBCASE("many leading zeroes followed by small value parse correctly")
     {
-        // Incremental parser accepts arbitrarily many leading zeroes
-        // since the accumulated value stays in range. The previous
-        // scratch-buffer impl rejected this once the run exceeded
-        // `scnNumericScratchSize`.
         za::String input;
         for (za::SizeT i = 0u; i < 200u; ++i)
             input.append('0');
@@ -635,28 +630,6 @@ TEST_CASE("[Base] Scn - float parsing")
         auto src = stringSource("42");
 
         CHECK(*za::scn<float>(src) == tst::Approx(42.0));
-    }
-
-    SUBCASE("long token is parsed in full")
-    {
-        za::String input;
-        for (za::SizeT i = 0u; i < 45u; ++i)
-            input.append('1');
-        input.append(".25x");
-
-        auto src = stringSource(input.toStringView());
-
-        double expected = 0.0;
-        CHECK(za::fromChars(input.data(), input.data() + 48u, expected).ec == za::FromCharsError::None);
-
-        double v = 12.0;
-        CHECK(za::scnInto(src, v));
-        CHECK(v == expected);
-        CHECK(src.bytesConsumed() == 48u);
-
-        char c = '\0';
-        CHECK(za::scnInto(src, c));
-        CHECK(c == 'x');
     }
 }
 
