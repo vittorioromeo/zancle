@@ -2,12 +2,63 @@
 
 #include "Zancle/Math/Remainder.hpp"
 
+#include "Zancle/Concurrency/Thread.hpp"
+
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Nextafter.hpp"
 
+#include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Memcmp.hpp"
 
+#include <initializer_list>
+#include <limits>
+
 #include <cmath>
+#include <csetjmp>
+
+
+#ifdef ZA_DEBUG
+
+namespace
+{
+namespace RemainderTest // for unity builds
+{
+////////////////////////////////////////////////////////////
+// The handler cannot return normally (that would abort): it jumps back into the test instead
+std::jmp_buf jumpBuffer;
+
+volatile float sink; // keeps the calls alive
+
+
+////////////////////////////////////////////////////////////
+void jumpingHandler(const char*, const char*, int)
+{
+    std::longjmp(jumpBuffer, 1);
+}
+
+
+////////////////////////////////////////////////////////////
+// On a new thread each time: once a handler jumps out, later failures on its thread skip the handler and abort
+[[nodiscard]] bool failsAssertion(float (*const remainderFn)(float, float), const float a, const float b)
+{
+    bool failed = true;
+
+    za::Thread{[&]
+    {
+        if (setjmp(jumpBuffer) == 0)
+        {
+            sink   = remainderFn(a, b);
+            failed = false;
+        }
+    }}.join();
+
+    return failed;
+}
+
+} // namespace RemainderTest
+} // namespace
+
+#endif
 
 
 TEST_CASE("[Base] Base/Remainder.hpp")
@@ -116,4 +167,28 @@ TEST_CASE("[Base] Base/Remainder.hpp")
 
         CHECK(outOfRangeCount == 0);
     }
+
+#ifdef ZA_DEBUG
+    SECTION("Quotients outside the range of `int` fail an assertion")
+    {
+        using RemainderTest::failsAssertion;
+
+        const za::AssertHandler previous = za::setAssertHandler(&RemainderTest::jumpingHandler);
+
+        for (const auto remainderFn : {&za::truncatedRemainder, &za::positiveRemainder})
+        {
+            CHECK(!failsAssertion(remainderFn, -2147483648.f, 1.f));
+            CHECK(!failsAssertion(remainderFn, 2147483520.f, 1.f)); // largest float below `2^31`
+
+            CHECK(failsAssertion(remainderFn, 2147483648.f, 1.f));
+            CHECK(failsAssertion(remainderFn, -2147483904.f, 1.f)); // next float below `-2^31`
+
+    #if !__FINITE_MATH_ONLY__
+            CHECK(failsAssertion(remainderFn, std::numeric_limits<float>::quiet_NaN(), 360.f));
+    #endif
+        }
+
+        za::setAssertHandler(previous);
+    }
+#endif
 }
