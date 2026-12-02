@@ -182,15 +182,47 @@ TEST_CASE("[Base] Container/EnumArray.hpp")
         CHECK(a[Color::Blue] == 9);
     }
 
-    SECTION("Range-for over elements")
+    SECTION("Range-for")
     {
         ColorArray a{1, 2, 3};
 
         int sum = 0;
-        for (const int x : a.elements)
+        for (const int x : a)
             sum += x;
 
         CHECK(sum == 6);
+
+        for (int& x : a)
+            x *= 2;
+
+        CHECK((a == ColorArray{2, 4, 6}));
+    }
+
+    SECTION("Contiguous-range accessors")
+    {
+        ColorArray       a{1, 2, 3};
+        const ColorArray b{1, 2, 3};
+
+        STATIC_CHECK(ColorArray::size() == 3u);
+        CHECK(a.data() == a.elements);
+        CHECK(b.data() == b.elements);
+        CHECK(a.begin() == a.elements);
+        CHECK(a.end() == a.elements + 3);
+        CHECK(b.begin() == b.elements);
+        CHECK(b.end() == b.elements + 3);
+        CHECK(a.cbegin() == a.elements);
+        CHECK(a.cend() == a.elements + 3);
+
+        STATIC_CHECK(za::isSame<decltype(a.data()), int*>);
+        STATIC_CHECK(za::isSame<decltype(b.data()), const int*>);
+        STATIC_CHECK(za::isSame<decltype(a.cbegin()), const int*>);
+    }
+
+    SECTION("Equality")
+    {
+        CHECK((ColorArray{1, 2, 3} == ColorArray{1, 2, 3}));
+        CHECK((ColorArray{1, 2, 3} != ColorArray{1, 2, 4}));
+        STATIC_CHECK((ColorArray{1, 2, 3} == ColorArray{1, 2, 3}));
     }
 
     SECTION("Non-trivially-relocatable values")
