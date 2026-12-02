@@ -65,7 +65,12 @@ include(cmake/CPM.cmake)
 
 
 # User-facing build options
-zancle_set_option(ZA_ENABLE_STACK_TRACES $<CONFIG:Debug> BOOL "TRUE to enable stack traces on assertions, FALSE to disable them")
+if(MSVC) # MSVC, clang-cl: libbacktrace and `<cxxabi.h>` need a GNU-style toolchain (e.g. MinGW)
+    set(ZA_PRIV_STACK_TRACES_DEFAULT OFF)
+else()
+    set(ZA_PRIV_STACK_TRACES_DEFAULT $<CONFIG:Debug>)
+endif()
+zancle_set_option(ZA_ENABLE_STACK_TRACES ${ZA_PRIV_STACK_TRACES_DEFAULT} BOOL "TRUE to enable stack traces on assertions, FALSE to disable them")
 if(ZA_ENABLE_STACK_TRACES AND NOT ZA_OS_EMSCRIPTEN)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/extlibs/libbacktrace)
 endif()
