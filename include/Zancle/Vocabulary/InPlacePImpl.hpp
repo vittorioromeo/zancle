@@ -40,7 +40,7 @@ template <typename T, decltype(sizeof(int)) BufferSize, decltype(sizeof(int)) Al
 class InPlacePImpl
 {
 private:
-    alignas(Alignment) char m_buffer[BufferSize]; //!< Raw aligned storage for the implementation type
+    alignas(Alignment) unsigned char m_buffer[BufferSize]; //!< Raw aligned storage for the implementation type
 
 public:
     ////////////////////////////////////////////////////////////

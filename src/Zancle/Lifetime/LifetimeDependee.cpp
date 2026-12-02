@@ -33,7 +33,7 @@ namespace
 constinit za::Atomic<bool>        lifetimeTrackingFatalErrorTriggered{false};
 constinit za::Atomic<const char*> lifetimeTrackingTestingDependeeName{nullptr};
 
-[[gnu::always_inline, gnu::const]] inline AtomicUInt& asAtomicUInt(char* ptr)
+[[gnu::always_inline, gnu::const]] inline AtomicUInt& asAtomicUInt(unsigned char* ptr)
 {
     return *ZA_LAUNDER_CAST(AtomicUInt*, ptr);
 }

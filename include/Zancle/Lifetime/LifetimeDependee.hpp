@@ -43,9 +43,9 @@ public:
     void subDependant();
 
 private:
-    const char* m_dependeeName;                                        ///< Readable dependee type name
-    const char* m_dependantName;                                       ///< Readable dependent type name
-    alignas(unsigned int) char m_dependantCount[sizeof(unsigned int)]; ///< Current alive dependant count
+    const char* m_dependeeName;                                                 ///< Readable dependee type name
+    const char* m_dependantName;                                                ///< Readable dependent type name
+    alignas(unsigned int) unsigned char m_dependantCount[sizeof(unsigned int)]; ///< Current alive dependant count
 };
 
 } // namespace za::priv
