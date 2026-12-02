@@ -366,11 +366,11 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
         auto src = stringSource("-1x");
 
         CHECK_FALSE(za::scn<unsigned int>(src).hasValue());
-        CHECK(src.bytesConsumed() == 2u);
+        CHECK(src.bytesConsumed() == 0u);
 
         char c = '\0';
         CHECK(za::scnInto(src, c));
-        CHECK(c == 'x');
+        CHECK(c == '-');
     }
 
     SUBCASE("signed minimum is accepted")
@@ -539,6 +539,62 @@ TEST_CASE("[Base] Scn - scnRadix")
         unsigned v = 0u;
         CHECK(scnRadix(src, v, Radix::Bin));
         CHECK(v == 0b1011u);
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Scn - integer and radix parsing on a non-contiguous source")
+{
+    SUBCASE("signed values")
+    {
+        NonContiguousSource src{"42 -7 +5 -2147483648"};
+
+        CHECK(*za::scn<int>(src) == 42);
+        CHECK(*za::scn<int>(src) == -7);
+        CHECK(*za::scn<int>(src) == 5);
+        CHECK(*za::scn<int>(src) == -2'147'483'648);
+        CHECK_FALSE(za::scn<int>(src).hasValue());
+    }
+
+    SUBCASE("overflowing digit run is consumed and rejected")
+    {
+        NonContiguousSource src{"2147483648x"};
+
+        int v = 123;
+        CHECK_FALSE(za::scnInto(src, v));
+        CHECK(v == 123);
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'x');
+    }
+
+    SUBCASE("radix values")
+    {
+        NonContiguousSource src{"fF 17 101z"};
+
+        unsigned v = 0u;
+        CHECK(za::scnRadix(src, v, za::Radix::Hex));
+        CHECK(v == 0xffu);
+        CHECK(za::scnRadix(src, v, za::Radix::Oct));
+        CHECK(v == 017u);
+        CHECK(za::scnRadix(src, v, za::Radix::Bin));
+        CHECK(v == 0b101u);
+        CHECK_FALSE(za::scnRadix(src, v, za::Radix::Hex));
+    }
+
+    SUBCASE("overflowing radix digit run is consumed and rejected")
+    {
+        NonContiguousSource src{"1ffz"};
+
+        unsigned char v = 12u;
+        CHECK_FALSE(za::scnRadix(src, v, za::Radix::Hex));
+        CHECK(v == 12u);
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'z');
     }
 }
 

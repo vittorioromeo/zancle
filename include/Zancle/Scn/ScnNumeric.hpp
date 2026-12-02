@@ -9,9 +9,12 @@
 #include "Zancle/Scn/ScnCore.hpp"
 
 #include "Zancle/String/FromChars.hpp"
+#include "Zancle/String/FromCharsRadix.hpp"
+#include "Zancle/String/ToCharsRadix.hpp" // `priv::radixDigitBits`
 
 #include "Zancle/Vocabulary/Radix.hpp"
 
+#include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 #include "Zancle/Trait/IsFloatingPoint.hpp"
@@ -19,47 +22,6 @@
 #include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/IsUnsigned.hpp"
 #include "Zancle/Trait/MakeUnsigned.hpp"
-
-
-namespace za::priv
-{
-
-////////////////////////////////////////////////////////////
-// `priv::isDigit` (from `FromChars.hpp`) covers the decimal case;
-// the radix variant below extends it to hex digits with a base check.
-//
-////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline]] inline constexpr bool scnIsDigitForRadix(const char c, const unsigned base) noexcept
-{
-    if (c >= '0' && c <= '9')
-        return static_cast<unsigned>(c - '0') < base;
-
-    if (c >= 'a' && c <= 'f')
-        return static_cast<unsigned>(c - 'a' + 10) < base;
-
-    if (c >= 'A' && c <= 'F')
-        return static_cast<unsigned>(c - 'A' + 10) < base;
-
-    return false;
-}
-
-
-////////////////////////////////////////////////////////////
-// Pre: `scnIsDigitForRadix(c, base)` returned `true` for the same args.
-//
-////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline]] inline constexpr unsigned scnDigitValue(const char c) noexcept
-{
-    if (c >= '0' && c <= '9')
-        return static_cast<unsigned>(c - '0');
-
-    if (c >= 'a' && c <= 'f')
-        return static_cast<unsigned>(c - 'a' + 10);
-
-    return static_cast<unsigned>(c - 'A' + 10);
-}
-
-} // namespace za::priv
 
 
 namespace za
@@ -71,8 +33,10 @@ namespace za
 /// (rejected for unsigned destinations) followed by decimal digits.
 /// Stops at the first non-digit byte (which is *not* consumed).
 ///
-/// Returns `false` on EOF / no-digits / overflow. No scratch buffer is used;
-/// overflow is checked incrementally while the maximal digit run is consumed.
+/// Returns `false` on EOF / no-digits / overflow, with no length limit.
+/// On a contiguous source, this is `fromChars` on `remaining()`: a failed
+/// parse consumes nothing, or the whole digit run on overflow. Elsewhere,
+/// a failed parse may also have consumed a sign and digits.
 ///
 ////////////////////////////////////////////////////////////
 template <typename T, ScnSource S>
@@ -81,69 +45,84 @@ template <typename T, ScnSource S>
 {
     scnSkipWhitespace(src);
 
-    auto c = src.peek();
-    if (!c)
-        return false;
-
-    bool isNegative = false;
-    if (*c == '+' || *c == '-')
+    if constexpr (ContiguousScnSource<S>)
     {
-        isNegative = *c == '-';
-        src.consume();
-        c = src.peek();
-    }
+        const StringView rem = src.remaining();
+        const auto       r   = fromChars(rem.data(), rem.data() + rem.size(), out);
 
-    using UnsignedT = MakeUnsigned<T>;
-
-    UnsignedT result   = 0;
-    bool      gotAny   = false;
-    bool      overflow = false;
-
-    constexpr auto maxPositive = static_cast<UnsignedT>(priv::maxIntegral<T>());
-
-    const auto limit = [&]
-    {
-        if constexpr (isUnsigned<T>)
-            return maxPositive;
-        else
-            return isNegative ? static_cast<UnsignedT>(maxPositive + 1u) : maxPositive;
-    }();
-
-    while (c && priv::isDigit(*c))
-    {
-        gotAny = true;
-
-        const auto digit = static_cast<UnsignedT>(*c - '0');
-
-        if (!overflow)
-        {
-            if (result > limit / 10u || (result == limit / 10u && digit > limit % 10u))
-                overflow = true;
-            else
-                result = static_cast<UnsignedT>(result * 10u + digit);
-        }
-
-        src.consume();
-        c = src.peek();
-    }
-
-    if (!gotAny || overflow)
-        return false;
-
-    if constexpr (isUnsigned<T>)
-    {
-        if (isNegative)
-            return false;
-
-        out = static_cast<T>(result);
+        src.advance(static_cast<SizeT>(r.ptr - rem.data()));
+        return r.ec == FromCharsError::None;
     }
     else
     {
-        out = isNegative ? (result == 0u ? T{0} : static_cast<T>(-static_cast<T>(result - 1u) - T{1}))
-                         : static_cast<T>(result);
-    }
+        auto c = src.peek();
+        if (!c)
+            return false;
 
-    return true;
+        bool isNegative = false;
+        if (*c == '+' || *c == '-')
+        {
+            isNegative = *c == '-';
+            src.consume();
+            c = src.peek();
+        }
+
+        using UnsignedT = MakeUnsigned<T>;
+
+        UnsignedT result   = 0;
+        bool      gotAny   = false;
+        bool      overflow = false;
+
+        constexpr auto maxPositive = static_cast<UnsignedT>(priv::maxIntegral<T>());
+
+        const auto limit = [&]
+        {
+            if constexpr (isUnsigned<T>)
+                return maxPositive;
+            else
+                return isNegative ? static_cast<UnsignedT>(maxPositive + 1u) : maxPositive;
+        }();
+
+        // Hoisted out of the loop, as in `fromChars`
+        const auto limitDiv10 = static_cast<UnsignedT>(limit / 10u);
+        const auto limitMod10 = static_cast<UnsignedT>(limit % 10u);
+
+        while (c && priv::isDigit(*c))
+        {
+            gotAny = true;
+
+            const auto digit = static_cast<UnsignedT>(*c - '0');
+
+            if (!overflow)
+            {
+                if (result > limitDiv10 || (result == limitDiv10 && digit > limitMod10))
+                    overflow = true;
+                else
+                    result = static_cast<UnsignedT>(result * 10u + digit);
+            }
+
+            src.consume();
+            c = src.peek();
+        }
+
+        if (!gotAny || overflow)
+            return false;
+
+        if constexpr (isUnsigned<T>)
+        {
+            if (isNegative)
+                return false;
+
+            out = static_cast<T>(result);
+        }
+        else
+        {
+            out = isNegative ? (result == 0u ? T{0} : static_cast<T>(-static_cast<T>(result - 1u) - T{1}))
+                             : static_cast<T>(result);
+        }
+
+        return true;
+    }
 }
 
 
@@ -329,57 +308,73 @@ template <ScnSource S>
 ////////////////////////////////////////////////////////////
 /// \brief Parse an unsigned integer in the given `radix`. Skips
 /// whitespace, then consumes the maximal run of digits valid for the
-/// chosen radix. No sign accepted -- matches `fromCharsRadix`.
+/// chosen radix. No sign accepted -- matches `fromCharsRadix`, which
+/// does the parsing on a contiguous source.
 ///
 /// Returns `false` on EOF, no-digits, or overflow. Consumes the full
 /// digit run regardless of overflow (matches the decimal `scnArg`
 /// policy: source advances to a stable resume point).
 ///
-/// No scratch buffer is used; overflow is checked incrementally, so
-/// arbitrarily long inputs (e.g. many leading zeroes) are accepted as
-/// long as the final value fits in `T`.
+/// Overflow is checked incrementally, so arbitrarily long inputs (e.g.
+/// many leading zeroes) are accepted as long as the final value fits in `T`.
 ///
 ////////////////////////////////////////////////////////////
 template <typename T, ScnSource S>
-    requires(isIntegral<T> && isUnsigned<T>)
+    requires(isIntegral<T> && isUnsigned<T> && !ZA_IS_SAME(T, bool))
 [[nodiscard]] bool scnRadix(S& src, T& out, const Radix radix)
 {
     scnSkipWhitespace(src);
 
-    const auto  base  = static_cast<unsigned>(radix);
-    constexpr T limit = priv::maxIntegral<T>();
-
-    T    result   = 0;
-    bool gotAny   = false;
-    bool overflow = false;
-
-    while (auto c = src.peek())
+    if constexpr (ContiguousScnSource<S>)
     {
-        if (!priv::scnIsDigitForRadix(*c, base))
-            break;
+        const StringView rem = src.remaining();
+        const auto       r   = fromCharsRadix(rem.data(), rem.data() + rem.size(), out, radix);
 
-        gotAny = true;
+        src.advance(static_cast<SizeT>(r.ptr - rem.data()));
+        return r.ec == FromCharsError::None;
+    }
+    else
+    {
+        const unsigned int digitBits = priv::radixDigitBits(radix);
+        ZA_ASSERT(digitBits != 0u && "Invalid radix");
 
-        if (!overflow)
+        if (digitBits == 0u)
+            return false;
+
+        const unsigned int base = 1u << digitBits;
+
+        // As in `fromCharsRadix`: shifting in another digit overflows iff any of the top `digitBits` bits is set
+        const unsigned int overflowShift = sizeof(T) * 8u - digitBits;
+
+        T    result   = 0;
+        bool gotAny   = false;
+        bool overflow = false;
+
+        while (auto c = src.peek())
         {
-            const auto digit = static_cast<T>(priv::scnDigitValue(*c));
-            const T    div   = static_cast<T>(limit / base);
-            const T    mod   = static_cast<T>(limit % base);
+            const unsigned int digitValue = priv::hexDigitValue(*c);
+            if (digitValue >= base)
+                break;
 
-            if (result > div || (result == div && digit > mod))
-                overflow = true;
-            else
-                result = static_cast<T>(result * base + digit);
+            gotAny = true;
+
+            if (!overflow)
+            {
+                if ((result >> overflowShift) != 0u)
+                    overflow = true;
+                else
+                    result = static_cast<T>((result << digitBits) | static_cast<T>(digitValue));
+            }
+
+            src.consume();
         }
 
-        src.consume();
+        if (!gotAny || overflow)
+            return false;
+
+        out = result;
+        return true;
     }
-
-    if (!gotAny || overflow)
-        return false;
-
-    out = result;
-    return true;
 }
 
 } // namespace za
@@ -390,9 +385,9 @@ template <typename T, ScnSource S>
 /// Built-in `scnArg` overloads for integers, floats, and `bool`,
 /// plus `scnRadix<T>` for explicit-radix unsigned parsing.
 ///
-/// Header-only: integer and explicit-radix parsing is incremental, with no
-/// length limit. Floats are parsed by `fromChars`, in place on contiguous
-/// sources and through a bounded scratch buffer elsewhere (see
-/// `scnFloatScratchSize`).
+/// Header-only. On contiguous sources, numbers are parsed in place by
+/// `fromChars` / `fromCharsRadix`. Elsewhere, integers are parsed
+/// incrementally (no length limit) and floats through a bounded scratch
+/// buffer (see `scnFloatScratchSize`).
 ///
 ////////////////////////////////////////////////////////////
