@@ -4,6 +4,7 @@
 
 #include "Zancle/Fmt/Fmt.hpp"
 
+#include "Zancle/Fmt/FmtAppendMixin.hpp"
 #include "Zancle/Fmt/FmtArgDefaultAlign.hpp"
 #include "Zancle/Fmt/FmtResult.hpp"
 #include "Zancle/Fmt/FmtSink.hpp"
@@ -1209,4 +1210,21 @@ TEST_CASE("[Base] Fmt.hpp - composition + width interaction")
         // Rendered inner: "[7, 8]" (6 chars). Outer width 10, right-align:
         CHECK(za::fmtToString("[{:>10}]", v) == za::String{"[    [7, 8]]"});
     }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - fmtArgTo and appendArg")
+{
+    za::String out;
+
+    CHECK(za::fmtArgTo(out, 42) == za::FmtResult::Ok);
+    CHECK(za::fmtArgTo(out, "-") == za::FmtResult::Ok);
+    out.appendArg(1.5);
+    CHECK(out == za::String{"42-1.500000"});
+
+    int attemptCount = 0;
+    CHECK(za::fmtArgTo(out, customtypes::RetryTag{&attemptCount}) == za::FmtResult::Ok);
+    CHECK(attemptCount == 2);
+    CHECK(out.size() == 11u + 600u);
 }
