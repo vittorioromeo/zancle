@@ -9,5 +9,5 @@ find_dependency(Threads)
 
 if(FIND_ZANCLE_DEPENDENCIES_NOTFOUND)
     set(FIND_ZANCLE_ERROR "Zancle found but some of its dependencies are missing (${FIND_ZANCLE_DEPENDENCIES_NOTFOUND})")
-    set(ZA_FOUND OFF)
+    set(Zancle_FOUND OFF)
 endif()

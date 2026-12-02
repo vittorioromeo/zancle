@@ -164,7 +164,7 @@ add_library(zancle-libbacktrace STATIC ${LBT_SOURCES})
 add_library(zancle::libbacktrace ALIAS zancle-libbacktrace)
 
 target_include_directories(zancle-libbacktrace
-    PUBLIC  ${LBT_INC}
+    PUBLIC  $<BUILD_INTERFACE:${LBT_INC}>
     PRIVATE ${LBT_SRC} ${LBT_GEN_DIR}
 )
 
