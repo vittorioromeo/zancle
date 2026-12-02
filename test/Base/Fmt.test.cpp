@@ -73,6 +73,33 @@ concept AcceptsEmptyPrecisionF = requires {
 static_assert(!AcceptsEmptyPrecision<double>);
 static_assert(!AcceptsEmptyPrecisionF<double>);
 
+
+////////////////////////////////////////////////////////////
+template <typename... Args>
+concept AcceptsOpenBraceFill = requires {
+    typename FmtStringAccepted<[] consteval
+    {
+        (void)za::FmtString<Args...>{"{:{<5}"};
+        return true;
+    }()>;
+};
+
+
+////////////////////////////////////////////////////////////
+template <typename... Args>
+concept AcceptsCloseBraceFill = requires {
+    typename FmtStringAccepted<[] consteval
+    {
+        (void)za::FmtString<Args...>{"{:}<5}"};
+        return true;
+    }()>;
+};
+
+
+// `{` and `}` are not valid fill characters (matches `std::format`).
+static_assert(!AcceptsOpenBraceFill<int>);
+static_assert(!AcceptsCloseBraceFill<int>);
+
 } // namespace FmtTest
 } // namespace
 
@@ -255,6 +282,46 @@ TEST_CASE("[Base] Fmt.hpp - custom fill character")
     SECTION("Custom fill on left-align")
     {
         CHECK(za::fmtToString("[{:*<5}]", "ab") == za::String{"[ab***]"});
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - zero flag {:0N}")
+{
+    SECTION("Zeros go after the sign")
+    {
+        CHECK(za::fmtToString("[{:05}]", 42) == za::String{"[00042]"});
+        CHECK(za::fmtToString("[{:05}]", -42) == za::String{"[-0042]"});
+        CHECK(za::fmtToString("[{:08.2f}]", -3.14159) == za::String{"[-0003.14]"});
+    }
+
+    SECTION("Radix tags")
+    {
+        CHECK(za::fmtToString("[{:08x}]", 0x1Bu) == za::String{"[0000001b]"});
+        CHECK(za::fmtToString("[{:04X}]", 0xAB) == za::String{"[00AB]"});
+        CHECK(za::fmtToString("[{:02x}]", '\n') == za::String{"[0a]"});
+    }
+
+    SECTION("Ignored when an alignment is given")
+    {
+        CHECK(za::fmtToString("[{:<05}]", 42) == za::String{"[42   ]"});
+        CHECK(za::fmtToString("[{:>05}]", -4) == za::String{"[   -4]"});
+    }
+
+    SECTION("Content that does not start with a digit is space-padded")
+    {
+        CHECK(za::fmtToString("[{:05}]", "ab") == za::String{"[   ab]"});
+
+#if !__FINITE_MATH_ONLY__
+        CHECK(za::fmtToString("[{:06}]", std::numeric_limits<double>::infinity()) == za::String{"[   inf]"});
+        CHECK(za::fmtToString("[{:06}]", -std::numeric_limits<double>::infinity()) == za::String{"[  -inf]"});
+#endif
+    }
+
+    SECTION("Braces are not fill characters")
+    {
+        CHECK(za::fmtToString("{:}>", 1) == za::String{"1>"});
     }
 }
 
