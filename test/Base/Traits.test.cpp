@@ -400,6 +400,7 @@ static_assert(za::isVoid<volatile void>);
 static_assert(za::isVoid<const volatile void>);
 static_assert(!za::isVoid<void*>);
 static_assert(!za::isVoid<int>);
+static_assert(!ZA_IS_VOID(Pair<void, void>)); // commas in the argument
 
 static_assert(za::isPointer<int*>);
 static_assert(za::isPointer<int* const>);
@@ -422,6 +423,7 @@ static_assert(!za::isFunction<void>);
 static_assert(!za::isFunction<int[3]>);
 static_assert(!za::isFunction<TraitsTest::Custom0>);
 static_assert(!za::isFunction<decltype([] {})>);
+static_assert(!ZA_IS_FUNCTION(int*)); // `const` applies to the pointer, not to `int`
 
 static_assert(za::referenceConvertsFromTemporary<const int&, int>);   // prvalue: materialized as a temporary
 static_assert(za::referenceConvertsFromTemporary<int&&, int>);        // prvalue: materialized as a temporary
