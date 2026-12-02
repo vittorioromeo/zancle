@@ -59,5 +59,11 @@ elseif(ZA_OS_ANDROID)
 endif()
 
 if(ZA_ENABLE_STACK_TRACES AND NOT ZA_OS_EMSCRIPTEN)
-    target_link_libraries(zancle-system PRIVATE $<BUILD_INTERFACE:zancle::libbacktrace>)
+    target_link_libraries(zancle-system PRIVATE zancle::libbacktrace)
+
+    # Consumers of a static zancle-system link libbacktrace too: ship it in the same export set.
+    if(NOT BUILD_SHARED_LIBS)
+        install(TARGETS zancle-libbacktrace EXPORT ZancleSystemStaticTargets
+                ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT devel)
+    endif()
 endif()
