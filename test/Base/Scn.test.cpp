@@ -8,6 +8,7 @@
 #include "Zancle/Scn/ScnString.hpp"
 #include "Zancle/Scn/ScnStringSource.hpp"
 
+#include "Zancle/String/FromChars.hpp"
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 
@@ -15,6 +16,8 @@
 #include "Zancle/Vocabulary/Radix.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
+
+#include <limits>
 
 
 ////////////////////////////////////////////////////////////
@@ -56,6 +59,88 @@ static_assert(!za::ContiguousScnSource<NonContiguousSource>);
 
 static_assert(za::ScnSource<za::ScnStringSource>);
 static_assert(za::ContiguousScnSource<za::ScnStringSource>);
+
+
+////////////////////////////////////////////////////////////
+// `remaining()` has `data()` and `size()`, but is not a `StringView`: the
+// built-in parsers could not use it, so the source is not contiguous
+struct ByteRange
+{
+    [[nodiscard]] const unsigned char* data() const noexcept;
+    [[nodiscard]] za::SizeT            size() const noexcept;
+};
+
+struct ByteRangeSource : NonContiguousSource
+{
+    [[nodiscard]] ByteRange remaining() const noexcept;
+    void                    advance(za::SizeT n) noexcept;
+};
+
+static_assert(za::ScnSource<ByteRangeSource>);
+static_assert(!za::ContiguousScnSource<ByteRangeSource>);
+
+
+////////////////////////////////////////////////////////////
+// Next `double` on `src`, or a sentinel if parsing fails
+template <typename Source>
+[[nodiscard]] double nextDouble(Source& src)
+{
+    double v = -12345.0;
+    return za::scnInto(src, v) ? v : -12345.0;
+}
+
+
+////////////////////////////////////////////////////////////
+// The `fromChars` float grammar, through either kind of source
+template <typename Source>
+void checkFloatSyntax()
+{
+    {
+        Source src{"1e5 2.5E-3 -1E+02 .5e1 5. 1e-6 0.0000000000000000000000000000000000000001"};
+
+        CHECK(nextDouble(src) == 1e5);
+        CHECK(nextDouble(src) == 2.5e-3);
+        CHECK(nextDouble(src) == -1e2);
+        CHECK(nextDouble(src) == 5.0);
+        CHECK(nextDouble(src) == 5.0);
+        CHECK(nextDouble(src) == 1e-6);
+        CHECK(nextDouble(src) == 1e-40);
+        CHECK(za::scnAtEnd(src));
+    }
+
+    {
+        // `1e39` as `fmt` prints it: longer than the 40 bytes the parser used to accept
+        Source src{"1000000000000000000000000000000000000000.000000"};
+
+        CHECK(nextDouble(src) == 1e39);
+        CHECK(za::scnAtEnd(src));
+    }
+
+    // Under `-ffinite-math-only` (e.g. `-ffast-math`), the compiler assumes no infinities or NaNs exist
+#if !__FINITE_MATH_ONLY__
+    {
+        constexpr double infinity = std::numeric_limits<double>::infinity();
+
+        Source src{"inf -Infinity +INF NaN nan(1_a) x"};
+
+        CHECK(nextDouble(src) == infinity);
+        CHECK(nextDouble(src) == -infinity);
+        CHECK(nextDouble(src) == infinity);
+
+        const double nan0 = nextDouble(src);
+        CHECK(nan0 != nan0);
+
+        const double nan1 = nextDouble(src);
+        CHECK(nan1 != nan1);
+
+        za::scnSkipWhitespace(src);
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'x');
+    }
+#endif
+}
 
 namespace customscn
 {
@@ -300,11 +385,11 @@ TEST_CASE("[Base] Scn - integer parsing skips whitespace")
         auto src = stringSource("-1x");
 
         CHECK_FALSE(za::scn<unsigned int>(src).hasValue());
-        CHECK(src.bytesConsumed() == 2u);
+        CHECK(src.bytesConsumed() == 0u);
 
         char c = '\0';
         CHECK(za::scnInto(src, c));
-        CHECK(c == 'x');
+        CHECK(c == '-');
     }
 
     SUBCASE("signed minimum is accepted")
@@ -478,6 +563,62 @@ TEST_CASE("[Base] Scn - scnRadix")
 
 
 ////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Scn - integer and radix parsing on a non-contiguous source")
+{
+    SUBCASE("signed values")
+    {
+        NonContiguousSource src{"42 -7 +5 -2147483648"};
+
+        CHECK(*za::scn<int>(src) == 42);
+        CHECK(*za::scn<int>(src) == -7);
+        CHECK(*za::scn<int>(src) == 5);
+        CHECK(*za::scn<int>(src) == -2'147'483'648);
+        CHECK_FALSE(za::scn<int>(src).hasValue());
+    }
+
+    SUBCASE("overflowing digit run is consumed and rejected")
+    {
+        NonContiguousSource src{"2147483648x"};
+
+        int v = 123;
+        CHECK_FALSE(za::scnInto(src, v));
+        CHECK(v == 123);
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'x');
+    }
+
+    SUBCASE("radix values")
+    {
+        NonContiguousSource src{"fF 17 101z"};
+
+        unsigned v = 0u;
+        CHECK(za::scnRadix(src, v, za::Radix::Hex));
+        CHECK(v == 0xffu);
+        CHECK(za::scnRadix(src, v, za::Radix::Oct));
+        CHECK(v == 017u);
+        CHECK(za::scnRadix(src, v, za::Radix::Bin));
+        CHECK(v == 0b101u);
+        CHECK_FALSE(za::scnRadix(src, v, za::Radix::Hex));
+    }
+
+    SUBCASE("overflowing radix digit run is consumed and rejected")
+    {
+        NonContiguousSource src{"1ffz"};
+
+        unsigned char v = 12u;
+        CHECK_FALSE(za::scnRadix(src, v, za::Radix::Hex));
+        CHECK(v == 12u);
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'z');
+    }
+}
+
+
+////////////////////////////////////////////////////////////
 TEST_CASE("[Base] Scn - float parsing")
 {
     SUBCASE("positive and negative")
@@ -496,7 +637,7 @@ TEST_CASE("[Base] Scn - float parsing")
         CHECK(*za::scn<float>(src) == tst::Approx(42.0));
     }
 
-    SUBCASE("overlong float token is consumed and rejected")
+    SUBCASE("long token is parsed in full")
     {
         za::String input;
         for (za::SizeT i = 0u; i < 45u; ++i)
@@ -505,10 +646,81 @@ TEST_CASE("[Base] Scn - float parsing")
 
         auto src = stringSource(input.toStringView());
 
+        double expected = 0.0;
+        CHECK(za::fromChars(input.data(), input.data() + 48u, expected).ec == za::FromCharsError::None);
+
+        double v = 12.0;
+        CHECK(za::scnInto(src, v));
+        CHECK(v == expected);
+        CHECK(src.bytesConsumed() == 48u);
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'x');
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Scn - float syntax matches fromChars")
+{
+    SUBCASE("contiguous source")
+    {
+        checkFloatSyntax<za::ScnStringSource>();
+    }
+
+    SUBCASE("non-contiguous source")
+    {
+        checkFloatSyntax<NonContiguousSource>();
+    }
+
+    SUBCASE("contiguous source: a dangling exponent is left on the source")
+    {
+        auto src = stringSource("3em 1e+x");
+
+        CHECK(nextDouble(src) == 3.0);
+        CHECK(src.bytesConsumed() == 1u);
+
+        za::scnSkipPast(src, ' ');
+
+        CHECK(nextDouble(src) == 1.0);
+        CHECK(src.bytesConsumed() == 5u);
+    }
+
+    SUBCASE("contiguous source: nothing is consumed without digits")
+    {
+        auto src = stringSource("-x");
+
         double v = 12.0;
         CHECK_FALSE(za::scnInto(src, v));
-        CHECK(v == tst::Approx(12.0));
-        CHECK(src.bytesConsumed() == 48u);
+        CHECK(v == 12.0);
+        CHECK(src.bytesConsumed() == 0u);
+    }
+
+    SUBCASE("non-contiguous source: a dangling exponent fails")
+    {
+        NonContiguousSource src{"3em"};
+
+        double v = 12.0;
+        CHECK_FALSE(za::scnInto(src, v));
+
+        char c = '\0';
+        CHECK(za::scnInto(src, c));
+        CHECK(c == 'm');
+    }
+
+    SUBCASE("non-contiguous source: a token longer than the scratch is consumed and rejected")
+    {
+        za::String input;
+        for (za::SizeT i = 0u; i < za::scnFloatScratchSize + 1u; ++i)
+            input.append('1');
+        input.append('x');
+
+        NonContiguousSource src{input.toStringView()};
+
+        double v = 12.0;
+        CHECK_FALSE(za::scnInto(src, v));
+        CHECK(v == 12.0);
 
         char c = '\0';
         CHECK(za::scnInto(src, c));

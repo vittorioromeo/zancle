@@ -10,6 +10,8 @@
 
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsConvertible.hpp"
+
 
 namespace za
 {
@@ -22,16 +24,17 @@ inline constexpr SizeT scnNumericScratchSize = 64u;
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Scratch buffer size for the float parser.
+/// \brief Scratch buffer size for the float parser on non-contiguous
+/// sources (contiguous ones are parsed in place, with no limit).
 ///
-/// Deliberately smaller than `scnNumericScratchSize`: 40 bytes is more
-/// than IEEE 754 double's 17 significant decimal digits plus sign,
-/// decimal point, and slack. Any token longer than this is policy-
+/// Fits any `double` written in fixed notation with 17 significant
+/// digits (at most 343 bytes, for the smallest subnormal), and so
+/// anything `Fmt` prints. Any token longer than this is policy-
 /// rejected (consumed, then the parse fails) -- prevents pathological
 /// inputs from forcing a huge stack scratch.
 ///
 ////////////////////////////////////////////////////////////
-inline constexpr SizeT scnFloatScratchSize = 40u;
+inline constexpr SizeT scnFloatScratchSize = 512u;
 
 
 ////////////////////////////////////////////////////////////
@@ -66,7 +69,8 @@ concept ScnSource = requires(T& src) {
 
 ////////////////////////////////////////////////////////////
 /// \brief Opt-in extension of `ScnSource`: source exposes a contiguous
-/// view of the remaining bytes plus a bulk `advance` primitive.
+/// view of the remaining bytes (convertible to `StringView`) plus a bulk
+/// `advance` primitive.
 ///
 /// Built-in parsers branch on this via `if constexpr` -- on a contiguous
 /// source they scan + bulk-append in a single shot; on a non-contiguous
@@ -75,8 +79,7 @@ concept ScnSource = requires(T& src) {
 ////////////////////////////////////////////////////////////
 template <typename T>
 concept ContiguousScnSource = ScnSource<T> && requires(T& src, SizeT n) {
-    { src.remaining().data() };
-    { src.remaining().size() };
+    requires ZA_IS_CONVERTIBLE(decltype(src.remaining()), StringView);
     src.advance(n);
 };
 
