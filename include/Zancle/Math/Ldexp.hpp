@@ -23,6 +23,13 @@
     #define ZA_MATH_LDEXPL(...)   ::std::ldexpl(__VA_ARGS__)
 #endif
 
+#if defined(_MSC_VER) // MSVC, clang-cl: the C runtime exports neither `ldexpf` nor `ldexpl` (`<cmath>` defines them inline)
+    #undef ZA_MATH_LDEXPF
+    #undef ZA_MATH_LDEXPL
+    #define ZA_MATH_LDEXPF(x, exp) static_cast<float>(ZA_MATH_LDEXP(static_cast<double>(x), exp))
+    #define ZA_MATH_LDEXPL(x, exp) static_cast<long double>(ZA_MATH_LDEXP(static_cast<double>(x), exp))
+#endif
+
 
 ////////////////////////////////////////////////////////////
 namespace za
