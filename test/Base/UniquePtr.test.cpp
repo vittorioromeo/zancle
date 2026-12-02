@@ -2,6 +2,8 @@
 
 #include "Zancle/Vocabulary/UniquePtr.hpp"
 
+#include "Zancle/Base/InitializerList.hpp"
+
 #include "Zancle/Trait/IsAggregate.hpp"
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 #include "Zancle/Trait/IsStandardLayout.hpp"
@@ -235,5 +237,40 @@ TEST_CASE("[Base] Base/UniquePtr.hpp")
 
         CHECK(d.get() == nullptr);
         CHECK(b.get() == raw);
+    }
+
+    SECTION("makeUnique constructs with parentheses, like std::make_unique")
+    {
+        struct ListOrPair
+        {
+            int kind;
+
+            ListOrPair(za::InitializerList<int>) : kind{0}
+            {
+            }
+
+            ListOrPair(int, int) : kind{1}
+            {
+            }
+        };
+
+        struct Aggregate
+        {
+            int   i;
+            float f;
+        };
+
+        // Not hijacked by the initializer-list constructor
+        CHECK(za::makeUnique<ListOrPair>(3, 4)->kind == 1);
+
+        // No narrowing error (pointer-to-`bool` is a narrowing conversion, but not a lossy one)
+        const int        x = 0;
+        const int* const p = &x;
+        CHECK(*za::makeUnique<bool>(p));
+
+        // Aggregates still work (parenthesized aggregate initialization)
+        const auto a = za::makeUnique<Aggregate>(1, 2.f);
+        CHECK(a->i == 1);
+        CHECK(a->f == 2.f);
     }
 }
