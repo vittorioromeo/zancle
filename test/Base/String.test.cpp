@@ -18,8 +18,9 @@
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsAssignable.hpp"
+#include "Zancle/Trait/IsConstructible.hpp"
 #include "Zancle/Trait/IsCopyAssignable.hpp"
-
 #include "Zancle/Trait/IsCopyConstructible.hpp"
 #include "Zancle/Trait/IsMoveAssignable.hpp"
 #include "Zancle/Trait/IsMoveConstructible.hpp"
@@ -82,8 +83,11 @@ TEST_CASE("[Base] Base/String.hpp")
         STATIC_CHECK(ZA_IS_MOVE_ASSIGNABLE(za::String));
 
         STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::String));
-    }
 
+        // Like `std::string` since C++23: a null C string is never valid
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::String, decltype(nullptr)));
+        STATIC_CHECK(!ZA_IS_ASSIGNABLE(za::String&, decltype(nullptr)));
+    }
 
     SECTION("Constexpr")
     {

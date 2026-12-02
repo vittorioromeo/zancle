@@ -85,11 +85,11 @@ void String::createFrom(const char* const cStr, const SizeT count)
 
 
 ////////////////////////////////////////////////////////////
-String::String(const char* const cStr) : String{cStr, ZA_STRLEN(cStr)}
+String::String(const char* const cStr) : m_rep{}
 {
-    ZA_ASSERT(cStr != nullptr);
+    ZA_ASSERT(cStr != nullptr); // before `strlen`, which would crash first
+    createFrom(cStr, ZA_STRLEN(cStr));
 }
-
 
 
 ////////////////////////////////////////////////////////////
