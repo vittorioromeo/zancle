@@ -119,7 +119,8 @@ private:
 /// Testing: while a `priv::LifetimeDependee::TestingModeGuard` for a
 /// dependee type name is alive, errors for that type are recorded (see
 /// `fatalErrorTriggered`) instead of aborting, and its counts are no
-/// longer updated. Dependant destructors that access their dependee
-/// should begin with `ZA_LIFETIME_RETURN_IF_TESTING_ERROR`.
+/// longer updated. Errors for other types still abort. Dependant
+/// destructors that access their dependee should begin with
+/// `ZA_LIFETIME_RETURN_IF_TESTING_ERROR`.
 ///
 ////////////////////////////////////////////////////////////
