@@ -58,8 +58,12 @@ public:
     /// concrete type whose definition is not yet visible (e.g. `String`
     /// forward-declared in `Fmt.hpp`), and a `requires` clause would be
     /// evaluated eagerly and fail.
+    ///
+    /// The constraint (which does not need `Sink` to be complete) keeps
+    /// non-const `FmtSinkRef` lvalues on the copy constructor.
     ////////////////////////////////////////////////////////////
     template <typename Sink>
+        requires(!ZA_IS_SAME(Sink, FmtSinkRef))
     [[gnu::always_inline]] FmtSinkRef(Sink& sink) noexcept :
         m_sink{&sink},
         m_appendFn{+[](void* s, const char* data, SizeT n) static

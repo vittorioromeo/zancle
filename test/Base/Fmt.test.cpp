@@ -8,6 +8,7 @@
 #include "Zancle/Fmt/FmtArgDefaultAlign.hpp"
 #include "Zancle/Fmt/FmtResult.hpp"
 #include "Zancle/Fmt/FmtSink.hpp"
+#include "Zancle/Fmt/FmtSinkRef.hpp"
 #include "Zancle/Fmt/FmtSpec.hpp"
 #include "Zancle/Fmt/FmtToString.hpp"
 
@@ -1210,6 +1211,17 @@ TEST_CASE("[Base] Fmt.hpp - composition + width interaction")
         // Rendered inner: "[7, 8]" (6 chars). Outer width 10, right-align:
         CHECK(za::fmtToString("[{:>10}]", v) == za::String{"[    [7, 8]]"});
     }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - copying a non-const FmtSinkRef refers to the original sink")
+{
+    za::String     out;
+    za::FmtSinkRef ref{out};
+    za::FmtSinkRef copy = ref;
+
+    CHECK(copy.sink() == &out);
 }
 
 
