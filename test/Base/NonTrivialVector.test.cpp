@@ -5,6 +5,7 @@
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/EnableTrivialRelocation.hpp"
 #include "Zancle/Trait/IsCopyAssignable.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
 #include "Zancle/Trait/IsMoveAssignable.hpp"
@@ -94,6 +95,13 @@ struct Obj
         ++moveAssignCount;
         return *this;
     }
+};
+
+struct RelocatableObj : Obj
+{
+    ZA_ENABLE_TRIVIAL_RELOCATION;
+
+    using Obj::Obj;
 };
 
 TEST_CASE("[Base] Base/Vector.hpp")
@@ -729,6 +737,59 @@ TEST_CASE("[Base] Base/Vector.hpp")
         CHECK(v[1].value == 20);
         CHECK(v[2].value == 30);
         CHECK(v[3].value == 20);
+    }
+
+    SECTION("Range insert with reallocation copies the range straight into place")
+    {
+        za::Vector<Obj> v;
+        v.emplaceBack(10);
+        v.emplaceBack(20);
+        v.emplaceBack(30);
+        v.shrinkToFit();
+        REQUIRE(v.capacity() == v.size());
+
+        const Obj extra[]{1, 2};
+        resetCounters();
+
+        v.insert(v.begin() + 1, extra, extra + 2);
+
+        CHECK(v.size() == 5);
+        CHECK(v[0].value == 10);
+        CHECK(v[1].value == 1);
+        CHECK(v[2].value == 2);
+        CHECK(v[3].value == 20);
+        CHECK(v[4].value == 30);
+
+        CHECK(copyCtorCount == 2); // the inserted elements
+        CHECK(moveCtorCount == 3); // the relocated old elements
+        CHECK(copyAssignCount == 0);
+        CHECK(moveAssignCount == 0);
+    }
+
+    SECTION("Range insert without reallocation shifts trivially relocatable elements in bulk")
+    {
+        za::Vector<RelocatableObj> v;
+        v.reserve(10);
+        v.emplaceBack(10);
+        v.emplaceBack(20);
+        v.emplaceBack(30);
+
+        const RelocatableObj extra[]{1, 2};
+        resetCounters();
+
+        v.insert(v.begin() + 1, extra, extra + 2);
+
+        CHECK(v.size() == 5);
+        CHECK(v[0].value == 10);
+        CHECK(v[1].value == 1);
+        CHECK(v[2].value == 2);
+        CHECK(v[3].value == 20);
+        CHECK(v[4].value == 30);
+
+        CHECK(copyCtorCount == 2); // the inserted elements
+        CHECK(moveCtorCount == 0);
+        CHECK(moveAssignCount == 0);
+        CHECK(dtorCount == 0);
     }
 }
 

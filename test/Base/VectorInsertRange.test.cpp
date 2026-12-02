@@ -57,6 +57,15 @@ TEST_CASE("[Base] Container/Vector.hpp - range insert and assign")
         CHECK(vector[0] == "first");
         CHECK(vector[1] == "second");
         CHECK(vector[5] == "b");
+
+        za::Vector<za::String> withRoom{"a", "b"};
+        withRoom.reserve(16u); // no growth
+        withRoom.insert(withRoom.begin() + 1, extra, extra + 2);
+        CHECK((withRoom == za::Vector<za::String>{"a", extra[0], "y", "b"}));
+
+        // A subrange of the vector itself that straddles `pos`
+        withRoom.insert(withRoom.begin() + 2, withRoom.begin() + 1, withRoom.begin() + 3);
+        CHECK((withRoom == za::Vector<za::String>{"a", extra[0], extra[0], "y", "y", "b"}));
     }
 
     SECTION("assign")
