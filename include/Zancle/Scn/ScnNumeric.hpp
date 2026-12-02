@@ -148,9 +148,15 @@ template <typename T, ScnSource S>
 
 
 ////////////////////////////////////////////////////////////
-/// \brief `scnArg` for floats. Skips whitespace, then optional sign,
-/// integer part, optional `.fraction`. Exponent form (`e` / `E`) is
-/// not supported -- matches `fromChars` for float.
+/// \brief `scnArg` for floats. Skips whitespace, then parses what
+/// `fromChars` accepts: optional sign, digits with an optional `.`, an
+/// optional exponent, or `inf` / `infinity` / `nan` / `nan(chars)`.
+///
+/// On a contiguous source, this is `fromChars` on `remaining()`, with no
+/// length limit. Elsewhere, the token is copied into a scratch buffer of
+/// `scnFloatScratchSize` bytes first: a longer token is consumed and
+/// rejected, and so is one that `fromChars` would end early (`3em`,
+/// `infin`), as bytes read past its end cannot be put back.
 ///
 ////////////////////////////////////////////////////////////
 template <typename T, ScnSource S>
@@ -159,63 +165,100 @@ template <typename T, ScnSource S>
 {
     scnSkipWhitespace(src);
 
-    // `scnFloatScratchSize` = 40, see comment on the constant.
-    char tmp[scnFloatScratchSize];
-
-    SizeT n               = 0u;
-    bool  scratchOverflow = false;
-
-    const auto appendScratch = [&](const char x)
+    if constexpr (ContiguousScnSource<S>)
     {
-        if (n < sizeof(tmp))
-            tmp[n++] = x;
-        else
-            scratchOverflow = true;
-    };
+        const StringView rem = src.remaining();
+        const auto       r   = fromChars(rem.data(), rem.data() + rem.size(), out);
 
-    auto c = src.peek();
-
-    if (!c)
-        return false;
-
-    if (*c == '+' || *c == '-')
-    {
-        appendScratch(*c);
-        src.consume();
-
-        c = src.peek();
+        src.advance(static_cast<SizeT>(r.ptr - rem.data()));
+        return r.ec == FromCharsError::None;
     }
-
-    // Integer part
-    while (c && priv::isDigit(*c))
+    else
     {
-        appendScratch(*c);
-        src.consume();
+        char  tmp[scnFloatScratchSize];
+        SizeT n = 0u; // keeps counting past the scratch, so that an overlong token fails
 
-        c = src.peek();
-    }
+        auto c = src.peek();
 
-    // Fractional part
-    if (c && *c == '.')
-    {
-        appendScratch(*c);
-        src.consume();
-
-        c = src.peek();
-
-        while (c && priv::isDigit(*c))
+        const auto append = [&]
         {
-            appendScratch(*c);
+            if (n < sizeof(tmp))
+                tmp[n] = *c;
+
+            ++n;
             src.consume();
             c = src.peek();
+        };
+
+        const auto appendDigits = [&]
+        {
+            const SizeT before = n;
+
+            while (c && priv::isDigit(*c))
+                append();
+
+            return n != before;
+        };
+
+        // Appends the longest matching prefix of `lowercaseWord`, ignoring case (`| 0x20` lowercases ASCII letters)
+        const auto appendWord = [&](const char* lowercaseWord)
+        {
+            for (; *lowercaseWord != '\0' && c && (*c | 0x20) == *lowercaseWord; ++lowercaseWord)
+                append();
+        };
+
+        if (c && (*c == '+' || *c == '-'))
+            append();
+
+        if (c && (*c | 0x20) == 'i')
+        {
+            appendWord("inf");
+
+            if (c && (*c | 0x20) == 'i')
+                appendWord("inity");
         }
+        else if (c && (*c | 0x20) == 'n')
+        {
+            appendWord("nan");
+
+            if (c && *c == '(')
+            {
+                append();
+
+                while (c && (priv::isDigit(*c) || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_'))
+                    append();
+
+                if (c && *c == ')')
+                    append();
+            }
+        }
+        else
+        {
+            bool anyDigit = appendDigits();
+
+            if (c && *c == '.')
+            {
+                append();
+                anyDigit = appendDigits() || anyDigit;
+            }
+
+            if (anyDigit && c && (*c | 0x20) == 'e')
+            {
+                append();
+
+                if (c && (*c == '+' || *c == '-'))
+                    append();
+
+                appendDigits();
+            }
+        }
+
+        if (n > sizeof(tmp))
+            return false;
+
+        const auto r = fromChars(tmp, tmp + n, out);
+        return r.ec == FromCharsError::None && r.ptr == tmp + n;
     }
-
-    if (scratchOverflow)
-        return false;
-
-    const auto r = fromChars(tmp, tmp + n, out);
-    return r.ec == FromCharsError::None && r.ptr != tmp;
 }
 
 
@@ -347,9 +390,9 @@ template <typename T, ScnSource S>
 /// Built-in `scnArg` overloads for integers, floats, and `bool`,
 /// plus `scnRadix<T>` for explicit-radix unsigned parsing.
 ///
-/// Header-only: decimal integer parsing is incremental and has no scratch
-/// limit. Float and explicit-radix parsers use bounded scratch buffers; if
-/// a digit run exceeds the scratch size, they consume the rest of that run
-/// and fail rather than succeeding on a truncated prefix.
+/// Header-only: integer and explicit-radix parsing is incremental, with no
+/// length limit. Floats are parsed by `fromChars`, in place on contiguous
+/// sources and through a bounded scratch buffer elsewhere (see
+/// `scnFloatScratchSize`).
 ///
 ////////////////////////////////////////////////////////////

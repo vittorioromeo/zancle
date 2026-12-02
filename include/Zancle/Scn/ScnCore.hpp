@@ -22,16 +22,17 @@ inline constexpr SizeT scnNumericScratchSize = 64u;
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Scratch buffer size for the float parser.
+/// \brief Scratch buffer size for the float parser on non-contiguous
+/// sources (contiguous ones are parsed in place, with no limit).
 ///
-/// Deliberately smaller than `scnNumericScratchSize`: 40 bytes is more
-/// than IEEE 754 double's 17 significant decimal digits plus sign,
-/// decimal point, and slack. Any token longer than this is policy-
+/// Fits any `double` written in fixed notation with 17 significant
+/// digits (at most 343 bytes, for the smallest subnormal), and so
+/// anything `Fmt` prints. Any token longer than this is policy-
 /// rejected (consumed, then the parse fails) -- prevents pathological
 /// inputs from forcing a huge stack scratch.
 ///
 ////////////////////////////////////////////////////////////
-inline constexpr SizeT scnFloatScratchSize = 40u;
+inline constexpr SizeT scnFloatScratchSize = 512u;
 
 
 ////////////////////////////////////////////////////////////
