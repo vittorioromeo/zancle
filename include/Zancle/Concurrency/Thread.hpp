@@ -70,24 +70,24 @@ class ThreadId
 {
 public:
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr ThreadId() noexcept = default;
+    [[nodiscard, gnu::always_inline]] constexpr ThreadId() noexcept = default;
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr explicit ThreadId(za::U64 value) noexcept : m_value{value}
+    [[nodiscard, gnu::always_inline]] constexpr explicit ThreadId(za::U64 value) noexcept : m_value{value}
     {
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr za::U64 value() const noexcept
+    [[nodiscard, gnu::always_inline]] constexpr za::U64 value() const noexcept
     {
         return m_value;
     }
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr bool operator==(const ThreadId&) const noexcept = default;
+    [[nodiscard, gnu::always_inline]] constexpr bool operator==(const ThreadId&) const noexcept = default;
 
 private:
     za::U64 m_value{0u};
