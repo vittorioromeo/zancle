@@ -16,6 +16,8 @@
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
+#include "Zancle/Base/BitCast.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/NonDeduced.hpp"
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Strlen.hpp"
@@ -40,6 +42,17 @@ template <typename... Args>
     if (end == nullptr)
         return {};
     return za::StringView{buffer, static_cast<za::SizeT>(end - buffer)};
+}
+
+
+////////////////////////////////////////////////////////////
+/// Helper: the `double` with the given bit pattern, built at runtime so that
+/// the release presets' `-ffast-math` cannot fold NaN, infinity or `-0.0`.
+////////////////////////////////////////////////////////////
+[[nodiscard]] double doubleFromBits(const za::U64 bits)
+{
+    const volatile za::U64 opaqueBits = bits;
+    return ZA_BIT_CAST(double, za::U64{opaqueBits});
 }
 
 
@@ -324,11 +337,8 @@ TEST_CASE("[Base] Fmt.hpp - zero flag {:0N}")
     SECTION("Content that does not start with a digit is space-padded")
     {
         CHECK(za::fmtToString("[{:05}]", "ab") == za::String{"[   ab]"});
-
-#if !__FINITE_MATH_ONLY__
-        CHECK(za::fmtToString("[{:06}]", std::numeric_limits<double>::infinity()) == za::String{"[   inf]"});
-        CHECK(za::fmtToString("[{:06}]", -std::numeric_limits<double>::infinity()) == za::String{"[  -inf]"});
-#endif
+        CHECK(za::fmtToString("[{:06}]", doubleFromBits(0x7F'F0'00'00'00'00'00'00ull)) == za::String{"[   inf]"});
+        CHECK(za::fmtToString("[{:06}]", doubleFromBits(0xFF'F0'00'00'00'00'00'00ull)) == za::String{"[  -inf]"});
     }
 
     SECTION("Braces are not fill characters")
@@ -1222,6 +1232,16 @@ TEST_CASE("[Base] Fmt.hpp - copying a non-const FmtSinkRef refers to the origina
     za::FmtSinkRef copy = ref;
 
     CHECK(copy.sink() == &out);
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - NaN and infinity")
+{
+    CHECK(za::fmtToString("{}", doubleFromBits(0x7F'F8'00'00'00'00'00'00ull)) == za::String{"nan"});
+    CHECK(za::fmtToString("{}", doubleFromBits(0xFF'F8'00'00'00'00'00'00ull)) == za::String{"nan"});
+    CHECK(za::fmtToString("{}", doubleFromBits(0x7F'F0'00'00'00'00'00'00ull)) == za::String{"inf"});
+    CHECK(za::fmtToString("[{:5}]", doubleFromBits(0xFF'F0'00'00'00'00'00'00ull)) == za::String{"[ -inf]"});
 }
 
 
