@@ -378,12 +378,18 @@ private:
     {
         Vec2f data;
 
+        [[nodiscard, gnu::always_inline]] static constexpr float roundHalfUp(const float x)
+        {
+            // Not `floor(x + 0.5f)`, as the sum rounds (e.g. `0.49999997f + 0.5f == 1.f`): `x - floor(x)` is exact
+            const float floored = ZA_MATH_FLOORF(x);
+            return x - floored < 0.5f ? floored : floored + 1.f;
+        }
+
         template <typename U>
         [[nodiscard, gnu::always_inline, gnu::flatten]] constexpr operator Vec2<U>() const
         {
             if constexpr (isIntegral<U>)
-                return Vec2<U>{static_cast<U>(ZA_MATH_FLOORF(data.x + 0.5f)),
-                               static_cast<U>(ZA_MATH_FLOORF(data.y + 0.5f))};
+                return Vec2<U>{static_cast<U>(roundHalfUp(data.x)), static_cast<U>(roundHalfUp(data.y))};
             else
                 return data.to<Vec2<U>>();
         }
