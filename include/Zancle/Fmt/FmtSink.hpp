@@ -134,7 +134,7 @@ public:
     /// call it, by design.
     ////////////////////////////////////////////////////////////
     template <typename... Args>
-    [[nodiscard]] constexpr FmtResult fmt(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args);
+    [[nodiscard]] FmtResult fmt(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args);
 
 private:
     ////////////////////////////////////////////////////////////
