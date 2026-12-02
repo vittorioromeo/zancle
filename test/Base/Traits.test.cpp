@@ -1,3 +1,8 @@
+#include "Tst/Tst.hpp"
+
+#include "Zancle/Base/TypePackElement.hpp"
+
+#include "Zancle/Trait/AddLvalueReference.hpp"
 #include "Zancle/Trait/AddPointer.hpp"
 #include "Zancle/Trait/CommonType.hpp"
 #include "Zancle/Trait/Conditional.hpp"
@@ -667,3 +672,33 @@ static_assert(za::isSame<za::MakeUnsigned<const TraitsTest::E128>, const __uint1
 #endif
 
 } // namespace
+
+
+namespace
+{
+namespace TraitsTest // for unity builds
+{
+////////////////////////////////////////////////////////////
+// In a signature: GCC rejects builtin traits there, when emitting the function
+template <typename T, typename E>
+    requires(sizeof(za::RemoveCVRef<T>) > 0)
+bool takesTraitAliases(za::Decay<T>,
+                       za::RemoveReference<T>,
+                       za::RemoveCV<T>,
+                       za::AddPointer<T>,
+                       za::AddLvalueReference<T>,
+                       za::UnderlyingType<E>,
+                       za::TypePackElement<1, E, T>)
+{
+    return true;
+}
+
+} // namespace TraitsTest
+} // namespace
+
+
+TEST_CASE("[Base] Trait aliases in function signatures")
+{
+    const int i = 0;
+    CHECK(TraitsTest::takesTraitAliases<const int&, TraitsTest::E>(i, i, i, &i, i, {}, i));
+}

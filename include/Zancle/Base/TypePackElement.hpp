@@ -16,11 +16,27 @@
     ////////////////////////////////////////////////////////////
     #define ZA_TYPE_PACK_ELEMENT(N, ...) __type_pack_element<N, __VA_ARGS__>
 
+namespace za::priv
+{
+////////////////////////////////////////////////////////////
+template <SizeT N, typename... Ts>
+struct TypePackElementImpl
+{
+    using type = ZA_TYPE_PACK_ELEMENT(N, Ts...);
+};
+
+} // namespace za::priv
+
+
 namespace za
 {
 ////////////////////////////////////////////////////////////
 template <SizeT N, typename... Ts>
+    #if defined(__GNUC__) && !defined(__clang__) // GCC rejects builtin traits in function signatures
+using TypePackElement = typename priv::TypePackElementImpl<N, Ts...>::type;
+    #else
 using TypePackElement = ZA_TYPE_PACK_ELEMENT(N, Ts...);
+    #endif
 
 } // namespace za
 
@@ -91,7 +107,8 @@ using TypePackElement = typename decltype(priv::typePackElementImpl<N, Ts...>())
 /// \brief Compile-time access to the `N`-th type in a parameter pack
 ///
 /// `TypePackElement<N, Ts...>` evaluates to the `N`-th type in `Ts...`.
-/// Prefers the `__type_pack_element` compiler builtin (Clang/MSVC),
+/// Prefers the `__type_pack_element` compiler builtin (behind a class
+/// template on GCC, which rejects builtin traits in function signatures),
 /// otherwise falls back to a manually unrolled `if constexpr`
 /// implementation that recurses ten elements at a time.
 ///

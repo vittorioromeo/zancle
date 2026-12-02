@@ -269,7 +269,6 @@ struct [[nodiscard]] ReversedRange
 template <typename Range>
 [[nodiscard, gnu::always_inline]] constexpr auto reversed(Range& range) noexcept
 {
-    // In the body: GCC rejects compiler-builtin traits (behind `RemoveReference`) in function signatures
     using Element = RemoveReference<decltype(*za::rbegin(range))>;
     return ReversedRange<Element>{za::rbegin(range), za::rend(range)};
 }
