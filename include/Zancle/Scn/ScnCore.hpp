@@ -6,6 +6,7 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include "Zancle/String/Priv/IsWhitespace.hpp"
 #include "Zancle/String/StringView.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
@@ -87,7 +88,7 @@ concept ContiguousScnSource = ScnSource<T> && requires(T& src, SizeT n) {
 ////////////////////////////////////////////////////////////
 [[nodiscard, gnu::always_inline]] inline constexpr bool scnIsWhitespace(const char c) noexcept
 {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' || c == '\v';
+    return priv::isWhitespace(c);
 }
 
 

@@ -6,18 +6,8 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include "Zancle/String/Priv/IsWhitespace.hpp"
 #include "Zancle/String/String.hpp"
-
-
-namespace za::priv
-{
-////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline, gnu::const]] constexpr bool isWhitespace(const char c) noexcept
-{
-    return c == ' ' || c == '\n' || c == '\r' || c == '\t' || c == '\v' || c == '\f';
-}
-
-} // namespace za::priv
 
 
 namespace za
