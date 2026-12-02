@@ -919,6 +919,38 @@ TEST_CASE("[Base] Base/ChunkedVector.hpp")
         CHECK(dst[2].value == 12);
     }
 
+    SECTION("Assign from a vector owned by an element")
+    {
+        // `root.children[4]` (in the second block) has 3 children, the `i`-th of which has `i` children
+        const auto makeTree = []
+        {
+            SelfReferential root;
+            root.children.resize(5);
+            root.children[4].children.resize(3);
+
+            for (za::SizeT i = 0u; i < 3u; ++i)
+                root.children[4].children[i].children.resize(i);
+
+            return root;
+        };
+
+        const auto checkReplacedByChild = [](const SelfReferential& root)
+        {
+            REQUIRE(root.children.size() == 3u);
+
+            for (za::SizeT i = 0u; i < 3u; ++i)
+                CHECK(root.children[i].children.size() == i);
+        };
+
+        SelfReferential copied = makeTree();
+        copied.children        = copied.children[4].children;
+        checkReplacedByChild(copied);
+
+        SelfReferential moved = makeTree();
+        moved.children        = ZA_MOVE(moved.children[4].children);
+        checkReplacedByChild(moved);
+    }
+
     SECTION("Over-aligned items")
     {
         za::ChunkedVector<OverAligned, 2> vec;

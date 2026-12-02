@@ -622,10 +622,23 @@ public:
 
 
     ////////////////////////////////////////////////////////////
+    /// \brief Copy assignment
+    ///
+    /// `rhs` may be (part of) an element of `*this`.
+    ///
+    ////////////////////////////////////////////////////////////
     ChunkedVector& operator=(const ChunkedVector& rhs)
     {
         if (this == &rhs)
             return *this;
+
+        const bool rhsIsOutside = forEachChunk(0u, m_size, [&](const TItem* const ptr, const SizeT count) {
+            return priv::VectorUtils::isOutsideStorage(ptr, ptr + count, &rhs);
+        });
+
+        // `rhs` lives inside one of our elements (e.g. `v = v[0].children`): copy it before destroying it
+        if (!rhsIsOutside) [[unlikely]]
+            return *this = ChunkedVector(rhs);
 
         clear();
         copyFromOther(rhs);
@@ -649,22 +662,33 @@ public:
 
 
     ////////////////////////////////////////////////////////////
+    /// \brief Move assignment
+    ///
+    /// `rhs` may be (part of) an element of `*this`: its storage is taken
+    /// over before the existing elements are destroyed.
+    ///
+    ////////////////////////////////////////////////////////////
     ChunkedVector& operator=(ChunkedVector&& rhs) noexcept
     {
         if (this == &rhs)
             return *this;
 
-        releaseStorage();
-
-        m_directory         = rhs.m_directory;
-        m_size              = rhs.m_size;
-        m_numBlocks         = rhs.m_numBlocks;
-        m_directoryCapacity = rhs.m_directoryCapacity;
+        TItem** const newDirectory         = rhs.m_directory;
+        const SizeT   newSize              = rhs.m_size;
+        const SizeT   newNumBlocks         = rhs.m_numBlocks;
+        const SizeT   newDirectoryCapacity = rhs.m_directoryCapacity;
 
         rhs.m_directory         = nullptr;
         rhs.m_size              = 0u;
         rhs.m_numBlocks         = 0u;
         rhs.m_directoryCapacity = 0u;
+
+        releaseStorage();
+
+        m_directory         = newDirectory;
+        m_size              = newSize;
+        m_numBlocks         = newNumBlocks;
+        m_directoryCapacity = newDirectoryCapacity;
 
         return *this;
     }
