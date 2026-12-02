@@ -258,13 +258,17 @@ public:
 
 
 ////////////////////////////////////////////////////////////
-/// \brief `std::make_unique` equivalent; always uses brace-initialization
+/// \brief `std::make_unique` equivalent
+///
+/// Constructs with parentheses (like `Optional` and `Variant`): no narrowing
+/// errors, and no initializer-list constructor hijacking. Aggregates use
+/// parenthesized aggregate initialization (no brace elision).
 ///
 ////////////////////////////////////////////////////////////
 template <typename T, typename... Ts>
 [[nodiscard, gnu::always_inline]] inline constexpr UniquePtr<T> makeUnique(Ts&&... xs)
 {
-    return UniquePtr<T>{new T{static_cast<Ts&&>(xs)...}};
+    return UniquePtr<T>{new T(static_cast<Ts&&>(xs)...)};
 }
 
 } // namespace za
