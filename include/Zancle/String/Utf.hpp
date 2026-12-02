@@ -8,7 +8,6 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
-#include "Zancle/Base/Unreachable.hpp"
 
 #include "Zancle/Trait/IsIntegral.hpp"
 #include "Zancle/Trait/MakeUnsigned.hpp"
@@ -566,7 +565,7 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert a latin-1 (ISO-5589-1) sequence `[begin, end)` to UTF-8
+    /// \brief Convert a latin-1 (ISO-8859-1) sequence `[begin, end)` to UTF-8
     ///
     ////////////////////////////////////////////////////////////
     template <typename In, typename Out>
@@ -629,9 +628,10 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert a UTF-8 sequence `[begin, end)` to latin-1 (ISO-5589-1)
+    /// \brief Convert a UTF-8 sequence `[begin, end)` to latin-1 (ISO-8859-1)
     ///
-    /// Codepoints outside the latin-1 range are substituted with `replacement`.
+    /// Codepoints outside the latin-1 range are substituted with `replacement`,
+    /// or skipped if `replacement` is `0`.
     ///
     ////////////////////////////////////////////////////////////
     template <typename In, typename Out>
@@ -645,7 +645,11 @@ public:
         {
             char32_t codepoint = 0;
             begin              = decode(begin, end, codepoint, priv::invalidCodepoint);
-            *output++          = codepoint < 256 ? static_cast<char>(codepoint) : replacement;
+
+            if (codepoint < 256u)
+                *output++ = static_cast<char>(codepoint);
+            else if (replacement)
+                *output++ = replacement;
         }
 
         return output;
@@ -826,7 +830,7 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert a latin-1 (ISO-5589-1) sequence `[begin, end)` to UTF-16
+    /// \brief Convert a latin-1 (ISO-8859-1) sequence `[begin, end)` to UTF-16
     ///
     ////////////////////////////////////////////////////////////
     template <typename In, typename Out>
@@ -885,9 +889,10 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert a UTF-16 sequence `[begin, end)` to latin-1 (ISO-5589-1)
+    /// \brief Convert a UTF-16 sequence `[begin, end)` to latin-1 (ISO-8859-1)
     ///
-    /// Codepoints outside the latin-1 range are substituted with `replacement`.
+    /// Codepoints outside the latin-1 range are substituted with `replacement`,
+    /// or skipped if `replacement` is `0`.
     ///
     ////////////////////////////////////////////////////////////
     template <typename In, typename Out>
@@ -902,7 +907,11 @@ public:
         {
             char32_t codepoint = 0;
             begin              = decode(begin, end, codepoint, priv::invalidCodepoint);
-            *output++          = codepoint < 256 ? static_cast<char>(codepoint) : replacement;
+
+            if (codepoint < 256u)
+                *output++ = static_cast<char>(codepoint);
+            else if (replacement)
+                *output++ = replacement;
         }
 
         return output;
@@ -1073,7 +1082,7 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert a latin-1 (ISO-5589-1) sequence `[begin, end)` to UTF-32
+    /// \brief Convert a latin-1 (ISO-8859-1) sequence `[begin, end)` to UTF-32
     ///
     ////////////////////////////////////////////////////////////
     template <typename In, typename Out>
@@ -1124,9 +1133,10 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert a UTF-32 sequence `[begin, end)` to latin-1 (ISO-5589-1)
+    /// \brief Convert a UTF-32 sequence `[begin, end)` to latin-1 (ISO-8859-1)
     ///
-    /// Codepoints outside the latin-1 range are substituted with `replacement`.
+    /// Codepoints outside the latin-1 range are substituted with `replacement`,
+    /// or skipped if `replacement` is `0`.
     ///
     ////////////////////////////////////////////////////////////
     template <typename In, typename Out>
@@ -1138,8 +1148,12 @@ public:
         // and can thus be treated as (a sub-range of) UTF-32
         while (begin != end)
         {
-            *output++ = *begin < 256 ? static_cast<char>(*begin) : replacement;
-            ++begin;
+            const auto codepoint = static_cast<char32_t>(*begin++); // e.g. a negative `wchar_t` is out of range too
+
+            if (codepoint < 256u)
+                *output++ = static_cast<char>(codepoint);
+            else if (replacement)
+                *output++ = replacement;
         }
 
         return output;

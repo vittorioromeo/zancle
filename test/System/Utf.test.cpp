@@ -4,6 +4,8 @@
 
 #include "Zancle/String/Utf.hpp"
 
+#include "Zancle/Base/IntTypes.hpp"
+
 #include <initializer_list>
 #include <iterator>
 #include <locale>
@@ -179,7 +181,7 @@ TEST_CASE("[System] za::Utf8")
         SECTION("Default replacement character")
         {
             za::Utf8::toLatin1(utf8.cbegin(), utf8.cend(), std::back_inserter(output), 0);
-            CHECK(output == "Zancle \0"sv);
+            CHECK(output == "Zancle "sv); // skipped, as by the other conversions
         }
 
         SECTION("Custom replacement character")
@@ -359,7 +361,7 @@ TEST_CASE("[System] za::Utf16")
         SECTION("Default replacement character")
         {
             za::Utf16::toLatin1(utf16.cbegin(), utf16.cend(), std::back_inserter(output), 0);
-            CHECK(output == "Zancle \0"sv);
+            CHECK(output == "Zancle "sv); // skipped, as by the other conversions
         }
 
         SECTION("Custom replacement character")
@@ -521,7 +523,7 @@ TEST_CASE("[System] za::Utf32")
         SECTION("Default replacement character")
         {
             za::Utf32::toLatin1(utf32.cbegin(), utf32.cend(), std::back_inserter(output), 0);
-            CHECK(output == "Zancle \0"sv);
+            CHECK(output == "Zancle "sv); // skipped, as by the other conversions
         }
 
         SECTION("Custom replacement character")
@@ -882,6 +884,16 @@ TEST_CASE("[System] za::Utf toAnsi does not truncate codepoints that wchar_t can
     std::string ansi;
     za::Utf32::toAnsi(input.cbegin(), input.cend(), std::back_inserter(ansi), '?', getFacet());
     CHECK(ansi == "x?");
+}
+
+
+TEST_CASE("[System] za::Utf32 toLatin1 replaces negative 32-bit input")
+{
+    const za::I32 input[] = {'a', -1, 0x1'F6'00}; // e.g. a signed 32-bit `wchar_t`
+
+    std::string latin1;
+    za::Utf32::toLatin1(input, input + 3, std::back_inserter(latin1), '?');
+    CHECK(latin1 == "a??");
 }
 
 
