@@ -473,7 +473,7 @@ TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - enum")
 
 TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - default-constructed and value-constructed")
 {
-    za::Atomic<int> defaulted{0};
+    za::Atomic<int> defaulted;
     CHECK(defaulted.loadRelaxed() == 0);
     defaulted.storeRelaxed(7);
     CHECK(defaulted.loadRelaxed() == 7);
