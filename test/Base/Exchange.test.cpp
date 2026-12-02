@@ -3,7 +3,7 @@
 #include "Zancle/Base/Exchange.hpp"
 
 
-TEST_CASE("[Base] Base/Algorithm.hpp")
+TEST_CASE("[Base] Base/Exchange.hpp")
 {
     SECTION("Exchange")
     {
@@ -12,5 +12,22 @@ TEST_CASE("[Base] Base/Algorithm.hpp")
 
         CHECK(za::exchange(a, b) == 0);
         CHECK(a == 1);
+    }
+
+    SECTION("noexcept")
+    {
+        struct ThrowingAssignment
+        {
+            ThrowingAssignment& operator=(int) // not `noexcept`
+            {
+                return *this;
+            }
+        };
+
+        int                a = 0;
+        ThrowingAssignment t;
+
+        STATIC_CHECK(noexcept(za::exchange(a, 1)));
+        STATIC_CHECK(!noexcept(za::exchange(t, 1)));
     }
 }
