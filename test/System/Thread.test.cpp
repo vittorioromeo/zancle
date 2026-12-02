@@ -407,29 +407,28 @@ TEST_CASE("[System] Zancle/Concurrency/Thread.hpp - concurrent sleeps on many th
 
 TEST_CASE("[System] Zancle/Concurrency/Thread.hpp - many threads each see distinct ids")
 {
-    constexpr int       threadCount = 8;
-    za::Atomic<za::U32> distinctSum{0u};
+    constexpr int threadCount = 8;
+    za::U64       insideIds[threadCount]{};
 
     za::Thread threads[threadCount]{};
 
-    for (auto& t : threads)
-        t = za::Thread{[&distinctSum]
-        {
-            // Add the lower 32 bits of this thread's id. With 64-bit
-            // counter values, ids are unique across this short test
-            // window; the sum being equal to the sum of the unique
-            // ids the threads observed is the test.
-            distinctSum.fetchAddRelaxed(static_cast<za::U32>(za::ThisThread::getId().value()));
-        }};
+    for (int i = 0; i < threadCount; ++i)
+        threads[i] = za::Thread{[&insideIds, i] { insideIds[i] = za::ThisThread::getId().value(); }};
 
-    za::U32 expected = 0u;
-    for (auto& t : threads)
+    za::U64 outsideIds[threadCount]{};
+
+    for (int i = 0; i < threadCount; ++i)
     {
-        const za::U32 id = static_cast<za::U32>(t.getId().value());
-        CHECK(id != 0u);
-        expected += id;
-        t.join();
+        outsideIds[i] = threads[i].getId().value();
+        threads[i].join();
     }
 
-    CHECK(distinctSum.loadSeqCst() == expected);
+    for (int i = 0; i < threadCount; ++i)
+    {
+        CHECK(insideIds[i] != 0u);
+        CHECK(insideIds[i] == outsideIds[i]);
+
+        for (int j = 0; j < i; ++j)
+            CHECK(insideIds[i] != insideIds[j]);
+    }
 }

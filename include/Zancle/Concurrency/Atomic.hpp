@@ -275,13 +275,13 @@ ZA_SYSTEM_API void atomicNotify64(const void* addr, bool wakeAll) noexcept;
 ////////////////////////////////////////////////////////////
 /// \brief Lock-free atomic wrapper around a numerical type
 ///
-/// \tparam T `bool`, integer, pointer, or floating-point type with `sizeof(T) <= 8`
+/// \tparam T `bool`, integer, enum, pointer, or floating-point type with `sizeof(T) <= 8`
 ///
 ////////////////////////////////////////////////////////////
 template <typename T>
 class [[nodiscard]] Atomic
 {
-    static_assert(priv::isAtomicSupported<T>, "Atomic<T> requires T to be integral, pointer, or floating-point");
+    static_assert(priv::isAtomicSupported<T>, "Atomic<T> requires T to be integral, enum, pointer, or floating-point");
 
     static_assert(sizeof(T) <= 8u,
                   "Atomic<T> intentionally does not support 16-byte types to avoid pulling in libatomic");
@@ -701,7 +701,7 @@ template <MemoryOrder MO>
 /// \brief Lightweight `std::atomic` substitute built on `__atomic_*` builtins
 ///
 /// `Atomic<T>` provides lock-free atomic operations for numerical
-/// types (integers, `bool`, `char`, pointers, and floating-point) on
+/// types (integers, `bool`, `char`, enums, pointers, and floating-point) on
 /// every target where the GCC/Clang `__atomic_*` builtins are
 /// available (x86, x86-64, ARM, ARM64, Emscripten/wasm, ...) without
 /// pulling in the `<atomic>` header or the libatomic runtime library.

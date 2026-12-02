@@ -18,6 +18,22 @@
 
 namespace
 {
+////////////////////////////////////////////////////////////
+enum class AtomicEnum8 : za::U8
+{
+    A,
+    B,
+    C
+};
+
+
+////////////////////////////////////////////////////////////
+enum class AtomicEnum64 : za::U64
+{
+    Low  = 1u,
+    High = za::U64{1u} << 40u
+};
+
 } // namespace
 
 
@@ -47,6 +63,8 @@ static_assert(sizeof(za::Atomic<za::U64>) == 8u);
 static_assert(sizeof(za::Atomic<float>) == 4u);
 static_assert(sizeof(za::Atomic<double>) == 8u);
 static_assert(sizeof(za::Atomic<int*>) == sizeof(int*));
+static_assert(sizeof(za::Atomic<AtomicEnum8>) == 1u);
+static_assert(sizeof(za::Atomic<AtomicEnum64>) == 8u);
 
 
 ////////////////////////////////////////////////////////////
@@ -82,6 +100,7 @@ static_assert(HasFetchAddT<za::Atomic<int>, int>);
 static_assert(HasFetchAddT<za::Atomic<int*>, za::PtrDiffT>); // pointer takes ptrdiff_t
 static_assert(!HasFetchAddT<za::Atomic<float>, float>);      // floats have no fetchAdd
 static_assert(!HasFetchAddT<za::Atomic<double>, double>);
+static_assert(!HasFetchAddT<za::Atomic<AtomicEnum8>, AtomicEnum8>); // enums have no fetchAdd
 
 
 ////////////////////////////////////////////////////////////
@@ -432,9 +451,29 @@ TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - pointer")
     }
 }
 
+TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - enum")
+{
+    singleThreadedRoundTrip<AtomicEnum8>(AtomicEnum8::A, AtomicEnum8::B);
+    exchangeRoundTrip<AtomicEnum8>(AtomicEnum8::A, AtomicEnum8::C);
+    casRoundTrip<AtomicEnum8>(AtomicEnum8::A, AtomicEnum8::B, AtomicEnum8::C);
+
+    za::Atomic<AtomicEnum64> a{AtomicEnum64::Low};
+
+    za::Thread setter([&]
+    {
+        a.storeRelease(AtomicEnum64::High);
+        a.notifyAll();
+    });
+
+    a.waitUntilAcquire([](const AtomicEnum64 v) { return v == AtomicEnum64::High; });
+    CHECK(a.loadRelaxed() == AtomicEnum64::High);
+
+    setter.join();
+}
+
 TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - default-constructed and value-constructed")
 {
-    za::Atomic<int> defaulted{0};
+    za::Atomic<int> defaulted;
     CHECK(defaulted.loadRelaxed() == 0);
     defaulted.storeRelaxed(7);
     CHECK(defaulted.loadRelaxed() == 7);
@@ -550,6 +589,7 @@ static_assert(HasWait<za::Atomic<za::U64>, za::U64>);
 static_assert(HasWait<za::Atomic<float>, float>);
 static_assert(HasWait<za::Atomic<double>, double>);
 static_assert(HasWait<za::Atomic<int*>, int*>);
+static_assert(HasWait<za::Atomic<AtomicEnum64>, AtomicEnum64>);
 static_assert(!HasWait<za::Atomic<bool>, bool>);
 static_assert(!HasWait<za::Atomic<char>, char>);
 static_assert(!HasWait<za::Atomic<za::U16>, za::U16>);
@@ -642,7 +682,8 @@ TEST_CASE("[System] Zancle/Concurrency/Atomic.hpp - 64-bit waits on values diffe
     // `1.0` to `2.0`) racing with the wait was a lost wakeup: a stall of seconds (Linux), or forever
     constexpr za::U64 roundTrips = 20'000u;
 
-    za::Atomic<za::U64> value{0u};
+    // Not a handoff target: pong must not pass its first handoff before the main thread's first store
+    za::Atomic<za::U64> value{~za::U64{0u}};
     za::Atomic<int>     stalls{0};
 
     const auto handoff = [&](const za::U64 target)
