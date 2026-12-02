@@ -92,6 +92,7 @@
 #include "Zancle/Trait/RemoveCVRef.hpp"
 #include "Zancle/Trait/UnderlyingType.hpp"
 #include "Zancle/Base/UIntPtrT.hpp"
+#include "Zancle/Container/Priv/VectorUtils.hpp"
 #include "Zancle/Container/Vector.hpp"
 #include "Zancle/Container/AnkerlUnorderedDenseFwd.hpp" // (the forward declarations must agree with the definitions)
 
@@ -1109,6 +1110,12 @@ private:
     KeyEqual              m_equal{};
     za::U8          m_shifts = initial_shifts;
 
+    // Whether `other` lives outside the storage of `m_values` (i.e. is not part of one of our values)
+    [[nodiscard, gnu::always_inline]] auto is_outside_values(const table& other) const noexcept -> bool
+    {
+        return za::priv::VectorUtils::isOutsideStorage(m_values.data(), m_values.data() + m_values.size(), &other);
+    }
+
     // Branchless wraparound using `bucket_count - 1` as a mask
     // (bucket counts are always powers of two -- see `calc_num_buckets`).
     [[nodiscard, gnu::always_inline]] auto next(value_idx_type bucket_idx) const -> value_idx_type
@@ -1623,10 +1630,16 @@ public:
 
     ~table() = default;
 
+    // `other` may be (part of) a value of `*this` (e.g. `node.children = node.children[k].children`), but not of a
+    // value's own heap storage (e.g. `node.children = node.children[k].children[j].children` is undefined)
     auto operator=(const table& other) -> table&
     {
         if (&other != this)
         {
+            // `other` lives inside one of our values: copy it before destroying it
+            if (!is_outside_values(other)) [[unlikely]]
+                return *this = table(other);
+
             m_values          = other.m_values;
             m_max_load_factor = other.m_max_load_factor;
             m_hash            = other.m_hash;
@@ -1637,12 +1650,21 @@ public:
         return *this;
     }
 
+    // Same aliasing rules as the copy assignment
     auto operator=(table&& other) noexcept(ZA_IS_NOTHROW_MOVE_ASSIGNABLE(value_container_type) &&
                                            ZA_IS_NOTHROW_MOVE_ASSIGNABLE(Hash) &&
                                            ZA_IS_NOTHROW_MOVE_ASSIGNABLE(KeyEqual)) -> table&
     {
         if (&other != this)
         {
+            // `other` lives inside one of our values: take it over before destroying it
+            if (!is_outside_values(other)) [[unlikely]]
+            {
+                table tmp(ZA_MOVE(other));
+                swap(tmp);
+                return *this;
+            }
+
             m_values              = ZA_MOVE(other.m_values);
             m_buckets             = ZA_MOVE(other.m_buckets);
             m_max_bucket_capacity = za::exchange(other.m_max_bucket_capacity, za::SizeT{0});

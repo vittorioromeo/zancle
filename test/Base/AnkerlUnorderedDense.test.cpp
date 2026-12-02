@@ -69,6 +69,14 @@ struct Padded
 
 
 ////////////////////////////////////////////////////////////
+struct JsonNode
+{
+    int                                         value{};
+    ankerl::unordered_dense::map<int, JsonNode> children;
+};
+
+
+////////////////////////////////////////////////////////////
 template <typename Map, typename Arg>
 concept CanTryEmplace = requires(Map& m, Arg&& arg) { m.try_emplace(1, static_cast<Arg&&>(arg)); };
 
@@ -426,4 +434,44 @@ TEST_CASE("[Base] za::ankerl::map copy and clear")
     CHECK(b.at(7) == 7);
     b.rehash(0);
     CHECK(b.at(7) == 7);
+}
+
+
+TEST_CASE("[Base] za::ankerl::map assigning from a map owned by a value")
+{
+    using namespace AnkerlUnorderedDenseTest;
+
+    const auto makeTree = []
+    {
+        JsonNode root;
+        root.children[1].value = 1;
+        root.children[2].value = 2;
+
+        for (int i = 0; i < 20; ++i)
+            root.children[1].children[i].value = 100 + i;
+
+        return root;
+    };
+
+    const auto checkReplacedByChild = [](const JsonNode& root)
+    {
+        REQUIRE(root.children.size() == 20u);
+        CHECK(root.children.at(0).value == 100);
+        CHECK(root.children.at(19).value == 119);
+        CHECK(!root.children.contains(20));
+    };
+
+    SECTION("Copy")
+    {
+        JsonNode root = makeTree();
+        root.children = root.children[1].children;
+        checkReplacedByChild(root);
+    }
+
+    SECTION("Move")
+    {
+        JsonNode root = makeTree();
+        root.children = ZA_MOVE(root.children[1].children);
+        checkReplacedByChild(root);
+    }
 }
