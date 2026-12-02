@@ -176,7 +176,9 @@ template <typename T>
 ///
 /// `long double` values are parsed as `double`.
 ///
-
+/// `"-0"` yields negative zero, but under `-fno-signed-zeros` (also implied
+/// by `-ffast-math`) the compiler may drop the sign: GCC then yields `+0`.
+///
 ////////////////////////////////////////////////////////////
 template <typename T>
 [[nodiscard]] FromCharsResult fromChars(const char* const first, const char* const last, T& value)

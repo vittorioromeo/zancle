@@ -367,6 +367,9 @@ template <typename T>
 ///      legally fold `__builtin_isnan` / `__builtin_isinf` to `false`, so
 ///      NaN/inf inputs would silently produce garbage output.
 ///
+/// Under `-fno-signed-zeros` (also implied by `-ffast-math`), the compiler
+/// may drop the sign of negative zero: GCC then writes `"0.00"`.
+///
 /// \return Pointer one past the last written character, or `nullptr` if the
 ///         buffer is too small or `precision` is out of range.
 ///
