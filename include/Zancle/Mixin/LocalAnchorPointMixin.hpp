@@ -34,7 +34,7 @@ struct LocalAnchorPointMixin
 
 ////////////////////////////////////////////////////////////
 #define ZA_PRIV_DEFINE_MIXIN_GETTER(name, rectGetter)                                                            \
-    [[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] inline constexpr auto name(this auto const& self) \
+    [[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] inline constexpr auto name(this const auto& self) \
     {                                                                                                            \
         return self.getLocalBounds().rectGetter();                                                               \
     }
@@ -43,55 +43,55 @@ struct LocalAnchorPointMixin
     /// \brief Get the local position of the top-left anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalTopLeft, getTopLeft);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalTopLeft, getTopLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the top-center anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalTopCenter, getTopCenter);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalTopCenter, getTopCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the top-right anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalTopRight, getTopRight);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalTopRight, getTopRight)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the center-left anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalCenterLeft, getCenterLeft);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalCenterLeft, getCenterLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the center anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalCenter, getCenter);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalCenter, getCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the center-right anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalCenterRight, getCenterRight);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalCenterRight, getCenterRight)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the bottom-left anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalBottomLeft, getBottomLeft);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalBottomLeft, getBottomLeft)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the bottom-center anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalBottomCenter, getBottomCenter);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalBottomCenter, getBottomCenter)
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the local position of the bottom-right anchor point
     ///
     ////////////////////////////////////////////////////////////
-    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalBottomRight, getBottomRight);
+    ZA_PRIV_DEFINE_MIXIN_GETTER(getLocalBottomRight, getBottomRight)
 
 #undef ZA_PRIV_DEFINE_MIXIN_GETTER
 

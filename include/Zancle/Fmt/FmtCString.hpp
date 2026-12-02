@@ -19,9 +19,7 @@ namespace za
 {
 ////////////////////////////////////////////////////////////
 // Null-terminated C string
-[[nodiscard, gnu::always_inline]] inline constexpr FmtResult fmtArg(FmtSink&                        sink,
-                                                                    const char* const               arg,
-                                                                    [[maybe_unused]] const FmtSpec& spec) noexcept
+[[nodiscard, gnu::always_inline]] inline constexpr FmtResult fmtArg(FmtSink& sink, const char* const arg, const FmtSpec& spec) noexcept
 {
     ZA_ASSERT_AND_ASSUME(arg != nullptr);
 

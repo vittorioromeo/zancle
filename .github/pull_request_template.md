@@ -46,7 +46,7 @@ int main()
 
     while (true)
     {
-        while (const zb::Optional event = window.pollEvent())
+        while (const za::Optional event = window.pollEvent())
         {
             if (event->is<za::Event::Closed>())
                 return 0;

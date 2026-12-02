@@ -416,7 +416,7 @@ struct StderrSink
 
 ////////////////////////////////////////////////////////////
 template <typename... Args>
-[[nodiscard]] constexpr FmtResult fmtAssemble(FmtSink& sink, const FmtSpan fmtStr, const Args&... args)
+[[nodiscard]] FmtResult fmtAssemble(FmtSink& sink, const FmtSpan fmtStr, const Args&... args)
 {
     // Size both arrays at `sizeof...(Args) + 1` so the empty-pack case still
     // produces a 1-element array (zero-initialized, never indexed because
@@ -436,7 +436,7 @@ namespace za
 {
 ////////////////////////////////////////////////////////////
 template <typename... Args>
-constexpr FmtResult FmtSink::fmt(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
+FmtResult FmtSink::fmt(typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
 {
     return priv::fmtAssemble(*this, fmtStr.str, args...);
 }

@@ -8,6 +8,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Container/Priv/VectorUtils.hpp"
 
+#include "Zancle/Math/MinMaxMacros.hpp"
+
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/InitializerList.hpp" // IWYU pragma: keep
 #include "Zancle/Base/LifetimeAttributes.hpp"
@@ -116,13 +118,6 @@ private:
     {
         ZA_ASSERT(n <= static_cast<SizeT>(-1) - blockMask); // `n + blockMask` must not wrap around
         return (n + blockMask) >> blockShift;
-    }
-
-
-    ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::const]] static constexpr SizeT minSizeT(const SizeT lhs, const SizeT rhs) noexcept
-    {
-        return lhs < rhs ? lhs : rhs;
     }
 
 
@@ -251,7 +246,7 @@ private:
     {
         while (first < last)
         {
-            const SizeT count = minSizeT(last - first, blockSize - (first & blockMask));
+            const SizeT count = ZA_MIN(last - first, blockSize - (first & blockMask));
 
             if (!fn(self.slotPtrUnchecked(first), count))
                 return false;

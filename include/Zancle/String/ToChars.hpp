@@ -6,6 +6,8 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
+#include "Zancle/String/Priv/PowersOf10.hpp"
+
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/BitCast.hpp"
 #include "Zancle/Base/Clzll.hpp"
@@ -24,25 +26,6 @@
 
 namespace za::priv
 {
-////////////////////////////////////////////////////////////
-/// \brief Precomputed powers of 10 (supports up to 10 decimal places)
-///
-////////////////////////////////////////////////////////////
-inline constexpr const long long powersOf10[] = {
-    1ll,
-    10ll,
-    100ll,
-    1000ll,
-    10'000ll,
-    100'000ll,
-    1'000'000ll,
-    10'000'000ll,
-    100'000'000ll,
-    1'000'000'000ll,
-    10'000'000'000ll,
-};
-
-
 ////////////////////////////////////////////////////////////
 /// \brief 200-byte ASCII table: bytes `[2*N .. 2*N+1]` hold the two-digit
 /// representation of `N` for `0 <= N < 100` (e.g. index 7 -> `"07"`)
@@ -393,7 +376,7 @@ template <typename T>
 {
     ZA_ASSERT(precision >= 0 && precision <= 10);
 
-    if (precision < 0 || precision > 10) [[unlikely]] // `powersOf10` bounds, also in release builds
+    if (precision < 0 || precision > 10) [[unlikely]] // the documented range, also in release builds
         return nullptr;
 
     // Format narrow floats as `double`: `float`'s 24-bit mantissa fits losslessly into `double`'s
@@ -461,7 +444,7 @@ template <typename T>
             auto         intPart  = static_cast<unsigned long long>(value); // truncates: `value < 2^53`
             const double fraction = value - static_cast<double>(intPart);   // exact
 
-            const auto multiplier = static_cast<unsigned long long>(priv::powersOf10[precision]);
+            const auto multiplier = priv::powersOf10[precision];
             fracDigits            = priv::roundScaledFraction(fraction, multiplier, (intPart & 1u) != 0u);
 
             // Rounding up to the next integer (e.g. 0.9999999 at precision 6, or 2.5 -> 3 at precision 0)

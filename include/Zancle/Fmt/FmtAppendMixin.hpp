@@ -16,9 +16,7 @@ namespace za
 {
 ////////////////////////////////////////////////////////////
 template <typename... Args>
-constexpr void FmtAppendMixin::appendFmt(this auto&&                                         self,
-                                         typename NonDeduced<const FmtString<Args...>>::type fmtStr,
-                                         const Args&... args)
+void FmtAppendMixin::appendFmt(this auto&& self, typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
 {
     // The `FmtResult` is discarded by design: this mixin is for sinks
     // that grow on demand and cannot run out of room (e.g. `String`,

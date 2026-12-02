@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/String/FromChars.hpp"
 
+#include "Zancle/String/Priv/PowersOf10.hpp"
+
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/BitCast.hpp"
 #include "Zancle/Base/IntTypes.hpp"
@@ -87,31 +89,6 @@ struct FloatFormat<float>
 
 ////////////////////////////////////////////////////////////
 constexpr int maxU64Digits = 19; // any 19-digit number fits in 64 bits
-
-
-////////////////////////////////////////////////////////////
-constexpr U64 powersOf10U64[maxU64Digits + 1] = {
-    1ull,
-    10ull,
-    100ull,
-    1000ull,
-    10'000ull,
-    100'000ull,
-    1'000'000ull,
-    10'000'000ull,
-    100'000'000ull,
-    1'000'000'000ull,
-    10'000'000'000ull,
-    100'000'000'000ull,
-    1'000'000'000'000ull,
-    10'000'000'000'000ull,
-    100'000'000'000'000ull,
-    1'000'000'000'000'000ull,
-    10'000'000'000'000'000ull,
-    100'000'000'000'000'000ull,
-    1'000'000'000'000'000'000ull,
-    10'000'000'000'000'000'000ull,
-};
 
 
 ////////////////////////////////////////////////////////////
@@ -268,10 +245,10 @@ public:
     void mulPow10(int exponent) noexcept
     {
         for (; exponent >= maxU64Digits; exponent -= maxU64Digits)
-            mulAdd(powersOf10U64[maxU64Digits], 0u);
+            mulAdd(powersOf10[maxU64Digits], 0u);
 
         if (exponent > 0)
-            mulAdd(powersOf10U64[exponent], 0u);
+            mulAdd(powersOf10[exponent], 0u);
     }
 
 
@@ -387,8 +364,8 @@ struct SmallComparer
     {
         const auto [mantissa, binaryExponent] = unpack<T>(bits);
 
-        U128 lhs = multiply(digits, exponent > 0 ? powersOf10U64[exponent] : 1u);
-        U128 rhs = multiply(2u * mantissa + 1u, exponent < 0 ? powersOf10U64[-exponent] : 1u);
+        U128 lhs = multiply(digits, exponent > 0 ? powersOf10[exponent] : 1u);
+        U128 rhs = multiply(2u * mantissa + 1u, exponent < 0 ? powersOf10[-exponent] : 1u);
 
         if (binaryExponent - 1 >= 0)
             rhs = shiftLeft(rhs, binaryExponent - 1);
@@ -426,7 +403,7 @@ public:
             for (int j = 0; j < chunk; ++j)
                 chunkValue = chunkValue * 10u + decimal.digits[i + j];
 
-            m_scaledDigits.mulAdd(powersOf10U64[chunk], chunkValue);
+            m_scaledDigits.mulAdd(powersOf10[chunk], chunkValue);
         }
 
         const auto exponent = static_cast<int>(decimal.magnitude) - decimal.count;
