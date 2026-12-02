@@ -142,6 +142,17 @@ template <typename T, za::SizeT N>
     return za::lowerBound(sorted, sorted + 4, 3) == sorted + 1 && rangeEquals(values, {0, 10, 11, 12, 0});
 }
 
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] constexpr bool byteFillAndFindAtCompileTime()
+{
+    char chars[3]{};
+    za::fill(chars, chars + 3, 'x');
+
+    return rangeEquals(chars, {'x', 'x', 'x'}) && za::find(chars, chars + 3, 'x') == chars &&
+           za::find(chars, chars + 3, 0x1'78) == chars + 3;
+}
+
 } // namespace AlgorithmTest
 } // namespace
 
@@ -313,6 +324,32 @@ TEST_CASE("[Base] Base/Algorithm/*.hpp")
         CHECK(za::anyOf(values, values + 8, [](const int x) { return x == 4; }));
         CHECK(za::anyOf(values, values + 8, [](const int x) { return x == 5; }));
         CHECK(!za::anyOf(values, values + 8, [](const int x) { return x == 400; }));
+    }
+
+    SECTION("Find: memchr path")
+    {
+        // Empty ranges, including null ones
+        const char* const nullPtr = nullptr;
+        CHECK(za::find(nullPtr, nullPtr, 'a') == nullptr);
+
+        char        text[]{'a', 'b', 'c', 'b'};
+        char* const found = za::find(text, text + 4, 'b'); // mutable range, mutable result
+        CHECK(found == &text[1]);
+        CHECK(za::find(text, text + 4, 'z') == text + 4);
+
+        // Same comparison as the element loop: the low byte of 0x162 is 'b', but no `char` equals 0x162
+        CHECK(za::find(text, text + 4, 0x1'62) == text + 4);
+
+        const unsigned char bytes[]{0x00, 0x80, 0xFF};
+        CHECK(za::find(bytes, bytes + 3, 0) == &bytes[0]);
+        CHECK(za::find(bytes, bytes + 3, 0xFF) == &bytes[2]);
+        CHECK(za::find(bytes, bytes + 3, -1) == bytes + 3); // no `unsigned char` equals -1
+
+        const signed char signedBytes[]{1, -1};
+        CHECK(za::find(signedBytes, signedBytes + 2, -1) == &signedBytes[1]);
+        CHECK(za::find(signedBytes, signedBytes + 2, 0xFF) == signedBytes + 2); // no `signed char` equals 255
+
+        STATIC_CHECK(AlgorithmTest::byteFillAndFindAtCompileTime());
     }
 
     SECTION("Count")
@@ -869,6 +906,22 @@ TEST_CASE("[Base] Algorithm/Fill.hpp, Iota.hpp, Replace.hpp")
         double doubles[2]{};
         za::fill(doubles, doubles + 2, 3); // `int` value, `double` elements
         CHECK(doubles[1] == 3.0);
+    }
+
+    SECTION("fill: memset path")
+    {
+        unsigned char* const nullPtr = nullptr;
+        za::fill(nullPtr, nullPtr, 1); // empty null range
+
+        unsigned char bytes[]{1, 2, 3, 4, 5};
+        za::fill(bytes + 1, bytes + 4, 0x1'7F); // converted to the element type, as by assignment
+
+        const unsigned char expected[]{1, 0x7F, 0x7F, 0x7F, 5};
+        CHECK(rangeEquals(bytes, expected));
+
+        bool flags[3]{};
+        za::fill(flags, 2); // converted to `true`
+        CHECK(rangeEquals(flags, {true, true, true}));
     }
 
     SECTION("iota")

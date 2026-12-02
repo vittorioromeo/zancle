@@ -46,7 +46,7 @@ public:
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] constexpr FmtSinkRef() noexcept :
         m_sink{nullptr},
-        m_appendFn{+[](void*, const char*, SizeT) { return FmtResult::Ok; }}
+        m_appendFn{+[](void*, const char*, SizeT) static { return FmtResult::Ok; }}
     {
     }
 
@@ -62,7 +62,7 @@ public:
     template <typename Sink>
     [[gnu::always_inline]] FmtSinkRef(Sink& sink) noexcept :
         m_sink{&sink},
-        m_appendFn{+[](void* s, const char* data, SizeT n)
+        m_appendFn{+[](void* s, const char* data, SizeT n) static
     {
         if constexpr (ZA_IS_SAME(decltype(static_cast<Sink*>(s)->append(data, n)), FmtResult))
             return static_cast<Sink*>(s)->append(data, n);

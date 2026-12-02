@@ -96,20 +96,18 @@ namespace za::priv
 ////////////////////////////////////////////////////////////
 constexpr void parseFmtSpec(const char*& p, const char* const end, FmtSpec& spec)
 {
-    constexpr auto isAlignChar = [](const char c) { return c == '<' || c == '>' || c == '^'; };
-    constexpr auto isDigit     = [](const char c) { return c >= '0' && c <= '9'; };
-
-    if (p + 1 < end && isAlignChar(p[1]))
+    // Plain comparisons rather than helper lambdas, which would be calls at `-O0`
+    if (p + 1 < end && (p[1] == '<' || p[1] == '>' || p[1] == '^'))
     {
         spec.fill  = *p++;
         spec.align = *p++;
     }
-    else if (p < end && isAlignChar(*p))
+    else if (p < end && (*p == '<' || *p == '>' || *p == '^'))
     {
         spec.align = *p++;
     }
 
-    while (p < end && isDigit(*p))
+    while (p < end && *p >= '0' && *p <= '9')
     {
         spec.width = spec.width * 10 + (*p - '0');
 
@@ -123,12 +121,12 @@ constexpr void parseFmtSpec(const char*& p, const char* const end, FmtSpec& spec
     {
         ++p;
 
-        if (p >= end || !isDigit(*p))
+        if (p >= end || *p < '0' || *p > '9')
             ZA_PRIV_FMT_FAIL("Format spec precision requires at least one digit");
 
         spec.precision = 0;
 
-        while (p < end && isDigit(*p))
+        while (p < end && *p >= '0' && *p <= '9')
         {
             spec.precision = spec.precision * 10 + (*p - '0');
 
@@ -560,37 +558,6 @@ template <AppendSink Sink, typename ScratchFn, typename HeapFn>
 
 
 ////////////////////////////////////////////////////////////
-namespace za::priv
-{
-////////////////////////////////////////////////////////////
-/// \brief Shared implementation for `fmtTo`. Templated on `Sink` so
-/// `userSink.append(...)` is a *dependent* member access -- only checked
-/// at instantiation time.
-////////////////////////////////////////////////////////////
-template <AppendSink Sink, typename... Args>
-FmtResult fmtToImpl(Sink& userSink, typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
-{
-    // Fast path: literal-only string bypasses the scratch + assemble loop
-    // and writes the bytes straight to the sink in one call.
-    if constexpr (sizeof...(Args) == 0)
-    {
-        if (fmtStr.isPureLiteral) [[likely]]
-            return priv::appendToSink(userSink, fmtStr.str.data, fmtStr.str.size);
-    }
-
-    // See `priv::fmtAssemble`: trailing-sentinel sizing avoids the empty-pack branch.
-    const void* const                erasedArgs[sizeof...(Args) + 1]  = {&args...};
-    constexpr priv::ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {&priv::dispatchFmtArgErased<Args>...};
-
-    return priv::fmtViaScratchOrHeap(userSink, [&](FmtSink& sink) {
-        return priv::fmtAssembleImpl(sink, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args));
-    }, [&](FmtSinkRef us) { return priv::fmtToHeapFallback(us, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args)); });
-}
-
-} // namespace za::priv
-
-
-////////////////////////////////////////////////////////////
 namespace za
 {
 ////////////////////////////////////////////////////////////
@@ -614,7 +581,21 @@ namespace za
 template <AppendSink Sink, typename... Args>
 [[nodiscard]] FmtResult fmtTo(Sink& userSink, typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
 {
-    return priv::fmtToImpl<Sink, Args...>(userSink, fmtStr, args...);
+    // Fast path: literal-only string bypasses the scratch + assemble loop
+    // and writes the bytes straight to the sink in one call.
+    if constexpr (sizeof...(Args) == 0)
+    {
+        if (fmtStr.isPureLiteral) [[likely]]
+            return priv::appendToSink(userSink, fmtStr.str.data, fmtStr.str.size);
+    }
+
+    // See `priv::fmtAssemble`: trailing-sentinel sizing avoids the empty-pack branch.
+    const void* const                erasedArgs[sizeof...(Args) + 1]  = {&args...};
+    constexpr priv::ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {&priv::dispatchFmtArgErased<Args>...};
+
+    return priv::fmtViaScratchOrHeap(userSink, [&](FmtSink& sink) {
+        return priv::fmtAssembleImpl(sink, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args));
+    }, [&](FmtSinkRef us) { return priv::fmtToHeapFallback(us, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args)); });
 }
 
 

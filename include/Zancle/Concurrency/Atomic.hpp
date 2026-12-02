@@ -313,7 +313,7 @@ public:
     /// \brief Value-initialize to zero (or null)
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] constexpr Atomic() noexcept : m_value{}
+    [[nodiscard, gnu::always_inline]] constexpr Atomic() noexcept : m_value{}
     {
     }
 
@@ -326,7 +326,8 @@ public:
     /// `Atomic<int> a{42};` (not `Atomic<int> a = 42;`).
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit constexpr Atomic(const T value) noexcept : m_value{priv::toAtomicStorage<T>(value)}
+    [[nodiscard, gnu::always_inline]] explicit constexpr Atomic(const T value) noexcept :
+        m_value{priv::toAtomicStorage<T>(value)}
     {
     }
 
