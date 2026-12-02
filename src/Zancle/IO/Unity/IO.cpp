@@ -9,8 +9,12 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Fmt/FmtToString.hpp"
+
 #include "Zancle/IO/FileUtils.hpp"
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Concurrency/Atomic.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
@@ -30,6 +34,7 @@
 
 #include <string>
 
+#include <cerrno>
 #include <cstdio>
 
 // Native fast-path file reads. The C++ iostream layer has overhead that becomes noticeable for the small/medium files
@@ -43,8 +48,6 @@
     #include <sys/stat.h>
     #include <sys/types.h>
     #include <unistd.h>
-
-    #include <cerrno>
 
     #define ZA_PRIV_IO_NATIVE_BACKEND 2 // POSIX
 #else
@@ -442,6 +445,19 @@ bool readFromFileImpl(const Filename& filename, T& target, const bool isAppend)
 }
 
 
+////////////////////////////////////////////////////////////
+// Unique among the live processes, so that their temporary file names rarely collide
+[[nodiscard]] unsigned long getProcessId()
+{
+#if ZA_PRIV_IO_NATIVE_BACKEND == 1
+    return static_cast<unsigned long>(::GetCurrentProcessId());
+#elif ZA_PRIV_IO_NATIVE_BACKEND == 2
+    return static_cast<unsigned long>(::getpid());
+#else
+    return 0ul;
+#endif
+}
+
 } // namespace
 
 
@@ -457,10 +473,29 @@ bool writeToFile(za::StringView filename, za::StringView contents)
 ////////////////////////////////////////////////////////////
 bool writeToFile(const Path& filename, za::StringView contents)
 {
-    // Write everything to a temporary file in the same directory (a rename is only atomic within
-    // a filesystem), then replace `filename` with it
-    Path temporaryFilename = filename;
-    temporaryFilename += ".za-tmp";
+    // Write everything to a new temporary file in the same directory (a rename is only atomic within
+    // a filesystem), then replace `filename` with it. Exclusive creation ("x") gives each call its own
+    // file, and refuses to follow a symbolic link planted at the temporary name.
+    static constinit za::Atomic<unsigned int> nextTemporaryFileId{0u};
+
+    Path       temporaryFilename;
+    std::FILE* file = nullptr;
+
+    constexpr int maxAttempts = 100; // only reached on unexpected collisions, e.g. with leftover files
+
+    for (int attempt = 1; file == nullptr; ++attempt)
+    {
+        temporaryFilename = filename;
+        temporaryFilename += za::fmtToString(".za-tmp-{}-{}", getProcessId(), nextTemporaryFileId.fetchAddRelaxed(1u));
+
+        file = openFile(temporaryFilename, "wbx");
+
+        if (file == nullptr && (errno != EEXIST || attempt == maxAttempts))
+        {
+            priv::errMsg("Failed to write to file '{}' (cannot create the temporary file)", filename);
+            return false;
+        }
+    }
 
     const auto fail = [&](const char* const reason)
     {
@@ -469,18 +504,12 @@ bool writeToFile(const Path& filename, za::StringView contents)
         return false;
     };
 
-    {
-        auto optFile = OutFile::open(temporaryFilename, FileOpenMode::bin);
-        if (!optFile.hasValue())
-            return fail("cannot create the temporary file");
+    // Always close (before removing the file, which Windows forbids while it is open)
+    const bool written = std::fwrite(contents.data(), 1u, contents.size(), file) == contents.size();
+    const bool closed  = std::fclose(file) == 0;
 
-        // Always close (before removing the file, which Windows forbids while it is open)
-        const bool written = optFile->write(contents.data(), contents.size());
-        const bool closed  = optFile->close();
-
-        if (!written || !closed)
-            return fail(written ? "error while closing" : "error while writing");
-    }
+    if (!written || !closed)
+        return fail(written ? "error while closing" : "error while writing");
 
     // Atomic, and retried briefly on Windows, where a freshly written file is often held open for a
     // few milliseconds by other processes (e.g. antivirus scanners)

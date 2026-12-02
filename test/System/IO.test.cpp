@@ -13,6 +13,8 @@
 
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Concurrency/Thread.hpp"
+
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 
@@ -794,11 +796,11 @@ namespace
 namespace IOReviewTest // for unity builds
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard]] za::Path withTemporarySuffix(const za::Path& path)
+[[nodiscard]] za::SizeT countEntries(const za::Path& directory)
 {
-    za::Path result = path;
-    result += ".za-tmp";
-    return result;
+    za::SizeT count = 0u;
+    (void)directory.forEachEntry([&](const za::Path&) { ++count; });
+    return count;
 }
 
 
@@ -839,20 +841,21 @@ private:
 TEST_CASE("[System] za::writeToFile atomicity")
 {
     using namespace za::literals;
-    using IOReviewTest::withTemporarySuffix;
+    using IOReviewTest::countEntries;
 
     SECTION("Replaces existing contents and leaves no temporary file behind")
     {
-        const TemporaryFile temporaryFile("old contents, longer than the new ones");
-        const za::Path&     path = temporaryFile.getPath();
+        const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         path = directory.getPath() / za::Path{"file.txt"};
 
+        CHECK(za::writeToFile(path, "old contents, longer than the new ones"_sv));
         CHECK(za::writeToFile(path, "new"_sv));
 
         za::String contents;
         CHECK(za::readFromFile(path, contents));
         CHECK(contents == "new");
 
-        CHECK(!withTemporarySuffix(path).exists());
+        CHECK(countEntries(directory.getPath()) == 1u);
     }
 
     SECTION("Fails in a missing directory, leaving nothing behind")
@@ -861,23 +864,71 @@ TEST_CASE("[System] za::writeToFile atomicity")
 
         CHECK(!za::writeToFile(path, "data"_sv));
         CHECK(!path.exists());
-        CHECK(!withTemporarySuffix(path).exists());
     }
 
     SECTION("Fails if the target is a directory, which is left untouched")
     {
         const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         target = directory.getPath() / za::Path{"target"};
 
-        CHECK(za::writeToFile(directory.getPath() / za::Path{"inner.txt"}, "inner"_sv));
+        REQUIRE(target.createLeafDirectory());
 
-        CHECK(!za::writeToFile(directory.getPath(), "data"_sv));
-        CHECK(directory.getPath().isDirectory());
-        CHECK(!withTemporarySuffix(directory.getPath()).exists());
+        CHECK(!za::writeToFile(target, "data"_sv));
+        CHECK(target.isDirectory());
+        CHECK(countEntries(directory.getPath()) == 1u);
+    }
+
+    SECTION("Concurrent writers never mix their contents")
+    {
+        // Each call writes its own temporary file, so the last rename wins with a complete payload
+        const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         path = directory.getPath() / za::Path{"shared.txt"};
+
+        const za::String longPayload(1024u * 1024u, 'A');
+        const za::String shortPayload(64u * 1024u, 'B');
+
+        for (int round = 0; round < 50; ++round)
+        {
+            bool longOk  = false;
+            bool shortOk = false;
+
+            za::Thread longWriter{[&] { longOk = za::writeToFile(path, longPayload); }};
+            za::Thread shortWriter{[&] { shortOk = za::writeToFile(path, shortPayload); }};
+
+            longWriter.join();
+            shortWriter.join();
+
+            CHECK(longOk);
+            CHECK(shortOk);
+
+            za::String contents;
+            REQUIRE(za::readFromFile(path, contents));
+            CHECK((contents == longPayload || contents == shortPayload));
+        }
+
+        CHECK(countEntries(directory.getPath()) == 1u);
+    }
+
+#ifdef ZA_SYSTEM_LINUX
+    SECTION("A symbolic link at a predictable temporary name is not followed")
+    {
+        const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         victim = directory.getPath() / za::Path{"victim.txt"};
+        const za::Path                         target = directory.getPath() / za::Path{"target.cfg"};
+
+        REQUIRE(za::writeToFile(victim, "victim"_sv));
+
+        za::Path link = target;
+        link += ".za-tmp";
+        REQUIRE(::symlink(victim.c_str(), link.c_str()) == 0);
+
+        CHECK(za::writeToFile(target, "new"_sv));
 
         za::String contents;
-        CHECK(za::readFromFile(directory.getPath() / za::Path{"inner.txt"}, contents));
-        CHECK(contents == "inner");
+        CHECK(za::readFromFile(victim, contents));
+        CHECK(contents == "victim");
     }
+#endif
 }
 
 

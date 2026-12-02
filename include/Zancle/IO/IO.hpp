@@ -40,15 +40,15 @@ namespace za
 ////////////////////////////////////////////////////////////
 /// \brief Replace the contents of a file (creating it if needed) with `contents`, atomically
 ///
-/// The data is written to a temporary file next to `filename` (same name,
-/// plus a `.za-tmp` suffix), which then replaces `filename` via a rename.
-/// Readers (and a crash, or a full disk) therefore never observe a
-/// partially-written file: `filename` holds either its old contents or
-/// the new ones. Every write, flush, and close error is detected.
+/// The data is written to a new temporary file next to `filename` (same
+/// name, plus a unique `.za-tmp-*` suffix), which then replaces `filename`
+/// via a rename. Readers (and a crash, or a full disk) therefore never
+/// observe a partially-written file: `filename` holds either its old
+/// contents or the new ones. Every write, flush, and close error is detected.
 ///
 /// As the file is replaced, a symbolic link at `filename` is replaced by a
 /// regular file, and the new file has default permissions. Concurrent
-/// writers to the same `filename` race on the temporary file.
+/// writers to the same `filename` do not interfere: the last one wins.
 ///
 /// `za::StringView` file names are interpreted as UTF-8.
 ///
