@@ -25,7 +25,7 @@ namespace za
 {
 ////////////////////////////////////////////////////////////
 template <typename T>
-    requires isIntegral<T>
+    requires(isIntegral<T> && priv::isFmtNumeric<T>)
 FmtResult fmtArg(FmtSink& sink, const T& arg, const FmtSpec& spec)
 {
     if (spec.precision >= 0 || spec.type == 'f') [[unlikely]]
@@ -90,7 +90,7 @@ FmtResult fmtArg(FmtSink& sink, const T& arg, const FmtSpec& spec)
 
 ////////////////////////////////////////////////////////////
 template <typename T>
-    requires isFloatingPoint<T>
+    requires(isFloatingPoint<T> && priv::isFmtNumeric<T>)
 FmtResult fmtArg(FmtSink& sink, const T& arg, const FmtSpec& spec)
 {
     if (spec.type != '\0' && spec.type != 'f') [[unlikely]]

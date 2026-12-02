@@ -852,6 +852,11 @@ enum class CharEnum : char
 {
     X = 'x'
 };
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
+concept HasFmtArg = requires(za::FmtSink& sink, const T& value) { za::fmtArg(sink, value, za::FmtSpec{}); };
 } // namespace customtypes
 } // anonymous namespace
 
@@ -1373,3 +1378,16 @@ TEST_CASE("[Base] Fmt.hpp - enums format as their underlying type")
     CHECK(za::fmtToString("[{:3}]", IntEnum::One) == za::String{"[  1]"});
     CHECK(za::fmtToString("[{:3}]", CharEnum::X) == za::String{"[x  ]"});
 }
+
+
+////////////////////////////////////////////////////////////
+// Only the types whose numeric `fmtArg` is instantiated in the library are formattable;
+// the others are rejected at compile time instead of failing to link.
+static_assert(customtypes::HasFmtArg<int> && customtypes::HasFmtArg<unsigned long long>);
+static_assert(customtypes::HasFmtArg<char> && customtypes::HasFmtArg<bool>);
+static_assert(customtypes::HasFmtArg<float> && customtypes::HasFmtArg<long double>);
+static_assert(!customtypes::HasFmtArg<char8_t> && !customtypes::HasFmtArg<char16_t>);
+static_assert(!customtypes::HasFmtArg<char32_t> && !customtypes::HasFmtArg<wchar_t>);
+#ifdef __SIZEOF_INT128__
+static_assert(!customtypes::HasFmtArg<__int128_t> && !customtypes::HasFmtArg<__uint128_t>);
+#endif
