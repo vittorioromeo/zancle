@@ -11,6 +11,7 @@
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/InitializerList.hpp"
 #include "Zancle/Base/LifetimeAttributes.hpp"
+#include "Zancle/Base/Memmove.hpp"
 #include "Zancle/Base/PlacementNew.hpp"
 #include "Zancle/Base/PtrDiffT.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -18,6 +19,7 @@
 
 #include "Zancle/Trait/EnableTrivialRelocation.hpp"
 #include "Zancle/Trait/IsTriviallyDestructible.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
 
 
 namespace za
@@ -101,6 +103,22 @@ private:
         m_data        = newData;
         m_endSize     = newData + oldSize + gapCount;
         m_endCapacity = newData + newCapacity;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Grow, copying the `count` elements starting at `ptr` (which may point into `*this`) into a gap at `index`
+    ///
+    ////////////////////////////////////////////////////////////
+    [[gnu::cold, gnu::noinline]] TItem* growAndInsertRange(const SizeT index, const TItem* const ptr, const SizeT count)
+    {
+        const SizeT  newCapacity = priv::VectorUtils::grownCapacity(capacity(), size() + count);
+        TItem* const newData     = priv::VectorUtils::allocate<TItem>(newCapacity);
+
+        priv::VectorUtils::copyRange(newData + index, ptr, ptr + count); // the old storage is still alive
+        adoptGrownStorage(newData, newCapacity, index, count);
+
+        return newData + index;
     }
 
 
@@ -366,8 +384,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Insert copies of `[first, last)` before `pos`; invalidates iterators on growth
     ///
-    /// `[first, last)` may be a subrange of `*this`. Costs `O(size() - index + count)`
-    /// element swaps: the copies are appended, then rotated into place.
+    /// `[first, last)` may be a subrange of `*this`. On growth, and for trivially
+    /// relocatable elements copied from outside `*this`, the tail is moved once and
+    /// the copies are constructed in place. Otherwise the copies are appended, then
+    /// rotated into place with `O(size() - index + count)` element swaps.
     ///
     /// \return Iterator to the first inserted element (`pos` if the range is empty)
     ///
@@ -377,17 +397,41 @@ public:
         ZA_ASSERT(pos >= begin() && pos <= end());
         ZA_ASSERT(first <= last);
 
-        const auto index   = static_cast<SizeT>(pos - m_data);
+        const auto index = static_cast<SizeT>(pos - m_data);
+        const auto count = static_cast<SizeT>(last - first);
+
+        if (count > capacity() - size()) [[unlikely]] // cannot wrap around, unlike `size() + count > capacity()`
+            return growAndInsertRange(index, first, count);
+
+        TItem* const hole = m_data + index;
+
+        if (count == 0u)
+            return hole;
+
+        if constexpr (ZA_IS_TRIVIALLY_RELOCATABLE(TItem))
+        {
+            if (priv::VectorUtils::isOutsideStorage(m_data, m_endSize, first)) [[likely]]
+            {
+                TItem* const newEndSize = m_endSize + count;
+                ZA_MEMMOVE(static_cast<void*>(hole + count), hole, static_cast<SizeT>(m_endSize - hole) * sizeof(TItem));
+
+                m_endSize = hole; // the hole is not destroyed if a copy constructor throws
+                priv::VectorUtils::copyRange(hole, first, last);
+                m_endSize = newEndSize;
+
+                return hole;
+            }
+        }
+
+        // Source inside `*this`, or not trivially relocatable: append, then rotate into place by three reversals
         const auto oldSize = size();
+        unsafeEmplaceBackRange(first, count);
 
-        emplaceBackRange(first, static_cast<SizeT>(last - first)); // handles `[first, last)` inside `*this`
-
-        // Rotate `[index, oldSize)` and the appended elements, by three reversals
-        reverseRange(m_data + index, m_data + oldSize);
+        reverseRange(hole, m_data + oldSize);
         reverseRange(m_data + oldSize, m_endSize);
-        reverseRange(m_data + index, m_endSize);
+        reverseRange(hole, m_endSize);
 
-        return m_data + index;
+        return hole;
     }
 
 
