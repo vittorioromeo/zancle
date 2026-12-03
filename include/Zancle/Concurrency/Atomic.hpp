@@ -10,6 +10,7 @@
 #include "Zancle/Config.hpp"
 
 #include "Zancle/Base/BitCast.hpp"
+#include "Zancle/Base/CpuRelax.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/PtrDiffT.hpp"
 
@@ -602,11 +603,26 @@ public:
     /// Convenience loop on top of `waitOnce`. `predicate` is invoked
     /// with the most recent observed value.
     ///
+    /// Like `std::atomic::wait` in libstdc++ and libc++, polls the
+    /// predicate briefly (64 `pause`s, about 0.5-2 us on x86) before
+    /// parking: a wait that ends within that time skips the sleep and
+    /// wake syscalls, which add microseconds of latency.
+    ///
     ////////////////////////////////////////////////////////////
     template <MemoryOrder MO>
     [[gnu::always_inline, gnu::flatten]] void waitUntil(auto&& predicate) const noexcept
         requires(sizeof(T) == 4u || sizeof(T) == 8u)
     {
+        constexpr int spinPauses = 64;
+
+        for (int i = 0; i < spinPauses; ++i)
+        {
+            if (predicate(load<MO>()))
+                return;
+
+            ZA_CPU_RELAX();
+        }
+
         while (true)
         {
             const T val = load<MO>();
@@ -626,6 +642,12 @@ public:
 
     ////////////////////////////////////////////////////////////
     /// \brief Wake one waiter currently blocked in `waitOnce`/`waitUntil`
+    ///
+    /// For 8-byte `T`, everywhere except Windows and Emscripten, the
+    /// platform only waits on 32-bit words: 64-bit waiters sleep on a
+    /// counter shared by every address hashing to the same slot, so this
+    /// wakes all of them. Protocols where several threads wait on one
+    /// word (e.g. a semaphore) should use a 4-byte `T`.
     ///
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] void notifyOne() noexcept
