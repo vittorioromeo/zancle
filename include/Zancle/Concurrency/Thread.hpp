@@ -348,9 +348,16 @@ struct ThisThread
     /// \brief Block the calling thread for at least `duration`
     ///
     /// Forwards to the platform sleep primitive (`nanosleep` on
-    /// POSIX, `Sleep` plus `timeBeginPeriod`/`timeEndPeriod` on
-    /// Windows for sub-millisecond resolution). A non-positive
-    /// `duration` returns immediately.
+    /// POSIX, a high-resolution waitable timer on Windows). A
+    /// non-positive `duration` returns immediately.
+    ///
+    /// On Linux and Android, the first call on each thread lowers
+    /// the thread's timer slack from the 50us default to 1ns, so
+    /// that short sleeps (e.g. the frame limiter of
+    /// `Window::setFramerateLimit`) oversleep by about 1us instead
+    /// of 50us. A slack set by the user is kept. The lower slack
+    /// also applies to the thread's other timed waits, at the cost
+    /// of slightly more timer interrupts.
     ///
     /// Note: `std::this_thread::sleep_for` is intentionally not
     /// used here; it produces inconsistent sleep durations under

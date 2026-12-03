@@ -19,6 +19,7 @@
 
 #if defined(__linux__)
     #include <sched.h>
+    #include <sys/prctl.h>
 #endif
 
 
@@ -384,6 +385,29 @@ TEST_CASE("[System] Zancle/Concurrency/Thread.hpp - non-positive sleeps return i
 
     CHECK(clock.getElapsedTime() < za::milliseconds(100));
 }
+
+#ifdef __linux__
+TEST_CASE("[System] Zancle/Concurrency/Thread.hpp - sleep lowers the default timer slack, keeps a custom one")
+{
+    // Fresh threads: the slack is checked on each thread's first sleep
+    const auto slackAfterSleep = [](const unsigned long initialSlack)
+    {
+        int slack = -1;
+
+        za::Thread{[&]
+        {
+            prctl(PR_SET_TIMERSLACK, initialSlack);
+            za::ThisThread::sleepFor(za::microseconds(10));
+            slack = prctl(PR_GET_TIMERSLACK);
+        }}.join();
+
+        return slack;
+    };
+
+    CHECK(slackAfterSleep(50'000ul) == 1);
+    CHECK(slackAfterSleep(200'000ul) == 200'000);
+}
+#endif
 
 TEST_CASE("[System] Zancle/Concurrency/Thread.hpp - concurrent sleeps on many threads")
 {
