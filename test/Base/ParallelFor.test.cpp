@@ -116,6 +116,24 @@ TEST_CASE("[Base] ParallelFor.hpp")
         }
     }
 
+    SECTION("Default chunks: 4 to 16 per thread, of about 4096 items in between")
+    {
+        za::ThreadPool       pool(3u); // 4 threads with the caller
+        za::ParallelForSlots slots;
+
+        const auto countChunks = [&](const za::SizeT count)
+        {
+            za::Atomic<za::SizeT> chunks{0u};
+            za::parallelFor(pool, slots, count, [&](za::SizeT, za::SizeT) { chunks.fetchAddRelaxed(1u); });
+            return chunks.loadRelaxed();
+        };
+
+        CHECK(countChunks(3u) == 3u);
+        CHECK(countChunks(1000u) == 16u);
+        CHECK(countChunks(131'072u) == 32u);
+        CHECK(countChunks(1'000'000u) == 64u);
+    }
+
     SECTION("Writes are visible to the caller after returning")
     {
         za::ThreadPool       pool(4u);
