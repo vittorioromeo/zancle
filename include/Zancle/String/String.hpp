@@ -232,6 +232,7 @@ public:
 
 
     ////////////////////////////////////////////////////////////
+    String(decltype(nullptr)) = delete;
     /* implicit */ String(const char* cStr);
     explicit String(const char* cStr, SizeT count);
 
@@ -289,6 +290,7 @@ public:
     String& operator=(String&& other) noexcept;
     String& operator=(const char* cStr);
     String& operator=(StringView view);
+    String& operator=(decltype(nullptr)) = delete;
 
 
     ////////////////////////////////////////////////////////////

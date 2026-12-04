@@ -3,6 +3,7 @@
 #include "Zancle/String/FromChars.hpp"
 
 #include "Zancle/String/String.hpp"
+#include "Zancle/String/StringView.hpp"
 #include "Zancle/String/ToString.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
@@ -264,6 +265,15 @@ template <typename T>
 
 ////////////////////////////////////////////////////////////
 template <typename T>
+[[nodiscard]] constexpr T parsedOr(const za::StringView text, const T fallback)
+{
+    T value = fallback;
+    return za::fromChars(text.data(), text.data() + text.size(), value).ec == za::FromCharsError::None ? value : fallback;
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
 concept CanParse = requires(const char* p, T& v) { za::fromChars(p, p, v); };
 
 } // namespace FromCharsRangeTest
@@ -350,6 +360,17 @@ TEST_CASE("[Base] fromChars integer overflow boundaries")
     // `bool` is not an integer to parse
     STATIC_CHECK(FromCharsRangeTest::CanParse<int>);
     STATIC_CHECK(!FromCharsRangeTest::CanParse<bool>);
+
+    // Constant evaluation
+    using FromCharsRangeTest::parsedOr;
+
+    STATIC_CHECK(parsedOr("-1234", 0) == -1234);
+    STATIC_CHECK(parsedOr("+42", 0) == 42);
+    STATIC_CHECK(parsedOr("-2147483648", za::I32{0}) == std::numeric_limits<za::I32>::min());
+    STATIC_CHECK(parsedOr("2147483648", za::I32{7}) == 7); // out of range
+    STATIC_CHECK(parsedOr("255", za::U8{0}) == 255);
+    STATIC_CHECK(parsedOr("-1", za::U8{7}) == 7);
+    STATIC_CHECK(parsedOr("x", 7) == 7);
 }
 
 

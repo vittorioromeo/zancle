@@ -20,7 +20,7 @@
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline constexpr bool isDigit(const char c)
+[[nodiscard]] inline constexpr bool isDigit(const char c) noexcept
 {
     return c >= '0' && c <= '9';
 }
@@ -71,7 +71,7 @@ namespace za
 ///
 ////////////////////////////////////////////////////////////
 template <typename T>
-[[nodiscard]] FromCharsResult fromChars(const char* const first, const char* const last, T& value)
+[[nodiscard]] constexpr FromCharsResult fromChars(const char* const first, const char* const last, T& value)
     requires(isIntegral<T> && !isSame<T, bool>)
 {
     const char* p = first;
@@ -175,6 +175,9 @@ template <typename T>
 /// is returned with `first`. On errors, `value` is left untouched.
 ///
 /// `long double` values are parsed as `double`.
+///
+/// `"-0"` yields negative zero, but under `-fno-signed-zeros` (also implied
+/// by `-ffast-math`) the compiler may drop the sign: GCC then yields `+0`.
 ///
 ////////////////////////////////////////////////////////////
 template <typename T>

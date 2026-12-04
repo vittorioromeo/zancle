@@ -85,9 +85,10 @@ void String::createFrom(const char* const cStr, const SizeT count)
 
 
 ////////////////////////////////////////////////////////////
-String::String(const char* const cStr) : String{cStr, ZA_STRLEN(cStr)}
+String::String(const char* const cStr) : m_rep{}
 {
-    ZA_ASSERT(cStr != nullptr);
+    ZA_ASSERT(cStr != nullptr); // before `strlen`, which would crash first
+    createFrom(cStr, ZA_STRLEN(cStr));
 }
 
 
@@ -182,8 +183,8 @@ String& String::operator=(const StringView view)
         return *this;
     }
 
-    if (!isSso())
-        priv::VectorUtils::deallocate(m_rep.heap.data, getHeapCapacity() + 1u);
+    if (!isSso()) // allocate before freeing our buffer, so that a throwing allocation leaves `*this` intact
+        return *this = String{view};
 
     createFrom(view.data(), view.size());
     return *this;

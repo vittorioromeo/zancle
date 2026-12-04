@@ -1,3 +1,4 @@
+#include "AllocationFailureUtil.hpp"
 #include "StringifyStringViewUtil.hpp" // IWYU pragma: keep
 #include "StringifyZbStringUtil.hpp"   // IWYU pragma: keep
 #include "Tst/Tst.hpp"
@@ -17,6 +18,8 @@
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsAssignable.hpp"
+#include "Zancle/Trait/IsConstructible.hpp"
 #include "Zancle/Trait/IsCopyAssignable.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
 #include "Zancle/Trait/IsMoveAssignable.hpp"
@@ -80,6 +83,10 @@ TEST_CASE("[Base] Base/String.hpp")
         STATIC_CHECK(ZA_IS_MOVE_ASSIGNABLE(za::String));
 
         STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::String));
+
+        // Like `std::string` since C++23: a null C string is never valid
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::String, decltype(nullptr)));
+        STATIC_CHECK(!ZA_IS_ASSIGNABLE(za::String&, decltype(nullptr)));
     }
 
     SECTION("Constexpr")
@@ -1782,6 +1789,37 @@ TEST_CASE("[Base] za::String assignment from a view of itself, resize, and inser
         CHECK(s == "abc -- a long insertion that does not fit in the SSO buffer -- >abcdef");
     }
 }
+
+
+#ifdef ALLOCATION_FAILURE_UTIL_AVAILABLE
+
+TEST_CASE("[Base] za::String assignment that fails to allocate leaves the string unchanged")
+{
+    const char* const original = "a heap string, longer than the SSO buffer";
+    const za::String  longer(100u, 'x');
+
+    za::String s{original};
+    bool       threw = false;
+
+    failAllocationAfter(0u);
+
+    try
+    {
+        s = longer;
+    } catch (const std::bad_alloc&)
+    {
+        threw = true;
+    }
+
+    CHECK(threw == stopFailingAllocations());
+    CHECK(s == (threw ? za::StringView{original} : longer.toStringView()));
+
+    #if defined(ZA_STATIC) || !defined(_WIN32)
+    CHECK(threw); // a Windows DLL keeps its own `operator new`
+    #endif
+}
+
+#endif
 
 
 TEST_CASE("[Base] String.hpp - repeated characters, member swap, positional compare")

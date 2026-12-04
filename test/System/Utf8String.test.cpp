@@ -20,6 +20,7 @@
 #include "Zancle/Base/Swap.hpp"
 
 #include "Zancle/Trait/IsSame.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
 
 
 namespace
@@ -54,6 +55,11 @@ namespace Utf8StringTest // for unity builds
 ////////////////////////////////////////////////////////////
 TEST_CASE("[System] za::Utf8String - construction and basic accessors")
 {
+    SECTION("Type traits")
+    {
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::Utf8String)); // e.g. `Vector<Utf8String>` grows with `memcpy`
+    }
+
     SECTION("Default construction is empty")
     {
         const za::Utf8String s;
