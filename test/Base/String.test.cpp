@@ -1546,6 +1546,18 @@ TEST_CASE("[Base] Base/String.hpp")
         CHECK(s == "n=42,tail");
     }
 
+    SECTION("appendArg with a char array longer than the scratch buffer")
+    {
+        char big[za::fmtScratchSize + 16u] = {};
+        for (za::SizeT i = 0u; i < za::fmtScratchSize + 8u; ++i)
+            big[i] = 'x';
+
+        za::String s;
+        s.appendArg(big);
+        CHECK(s.size() == za::fmtScratchSize + 8u);
+        CHECK(s.data()[s.size() - 1u] == 'x');
+    }
+
     SECTION("appendArg with float renders default precision")
     {
         za::String s;

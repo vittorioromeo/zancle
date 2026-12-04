@@ -386,6 +386,27 @@ template <typename T>
 
 
 ////////////////////////////////////////////////////////////
+[[nodiscard]] constexpr FmtResult dispatchFmtArgErasedCharArray(FmtSink& sink, const void* const erasedArg, const FmtSpec& spec) noexcept
+{
+    return dispatchFmtArg(sink, static_cast<const char*>(erasedArg), spec);
+}
+
+
+////////////////////////////////////////////////////////////
+/// \brief Erased dispatcher for an argument of type `T`.
+///
+/// Char arrays (e.g. string literals) all share one dispatcher: an array
+/// has the same address as its first `char`, so every length `N` goes
+/// through the `const char*` path instead of instantiating its own.
+////////////////////////////////////////////////////////////
+template <typename T>
+inline constexpr ErasedDispatchFn erasedDispatcher = &dispatchFmtArgErased<T>;
+
+template <SizeT N>
+inline constexpr ErasedDispatchFn erasedDispatcher<char[N]> = &dispatchFmtArgErasedCharArray;
+
+
+////////////////////////////////////////////////////////////
 /// \brief Type-erased core. Walks `fmtStr` once, copying literals and
 /// dispatching `{...}` placeholders via `dispatchers`.
 ////////////////////////////////////////////////////////////
@@ -454,7 +475,7 @@ template <typename... Args>
     // `argCount == 0`). The trailing slot is wasted but unconditional --
     // collapses the dispatch into a single code path with no branch.
     const void* const          erasedArgs[sizeof...(Args) + 1]  = {&args...};
-    constexpr ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {&dispatchFmtArgErased<Args>...};
+    constexpr ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {erasedDispatcher<Args>...};
 
     return fmtAssembleImpl(sink, fmtStr, erasedArgs, dispatchers, sizeof...(Args));
 }
@@ -622,7 +643,7 @@ template <AppendSink Sink, typename... Args>
 
     // See `priv::fmtAssemble`: trailing-sentinel sizing avoids the empty-pack branch.
     const void* const                erasedArgs[sizeof...(Args) + 1]  = {&args...};
-    constexpr priv::ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {&priv::dispatchFmtArgErased<Args>...};
+    constexpr priv::ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {priv::erasedDispatcher<Args>...};
 
     return priv::fmtViaScratchOrHeap(userSink, [&](FmtSink& sink) {
         return priv::fmtAssembleImpl(sink, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args));
@@ -646,7 +667,7 @@ template <AppendSink Sink, typename T>
     return priv::fmtViaScratchOrHeap(userSink,
                                      [&](FmtSink& sink) { return fmtArg(sink, value, FmtSpec{}); }, // ADL
                                      [&](FmtSinkRef us)
-    { return priv::fmtArgToHeapFallback(us, &value, &priv::dispatchFmtArgErased<T>); });
+    { return priv::fmtArgToHeapFallback(us, &value, priv::erasedDispatcher<T>); });
 }
 
 
