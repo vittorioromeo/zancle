@@ -143,6 +143,12 @@ struct TupleBase<IndexSequence<>>
 
     ////////////////////////////////////////////////////////////
     constexpr TupleBase() = default;
+
+
+    ////////////////////////////////////////////////////////////
+    [[gnu::always_inline]] constexpr void forEach(auto&&) const
+    {
+    }
 };
 
 
