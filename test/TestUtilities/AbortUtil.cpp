@@ -9,6 +9,10 @@
     #include <sys/wait.h>
     #include <unistd.h>
 
+    #ifdef __linux__
+        #include <sys/prctl.h>
+    #endif
+
 
 ////////////////////////////////////////////////////////////
 int terminationSignalOf(void (*const fn)())
@@ -29,6 +33,12 @@ int terminationSignalOf(void (*const fn)())
 
         const rlimit noCoreDump{0, 0};
         setrlimit(RLIMIT_CORE, &noCoreDump);
+
+    #ifdef __linux__
+        // A `core_pattern` that pipes to a program (systemd-coredump, apport) ignores `RLIMIT_CORE`: each
+        // crash would still be handed to it (about 60 ms each). A non-dumpable process is not.
+        prctl(PR_SET_DUMPABLE, 0);
+    #endif
 
         alarm(10);
 
