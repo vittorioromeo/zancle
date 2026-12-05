@@ -39,7 +39,7 @@ template <typename ForwardIt, typename BinaryPredicate>
 template <typename ForwardIt>
 [[nodiscard, gnu::always_inline]] inline constexpr ForwardIt adjacentFind(const ForwardIt first, const ForwardIt last)
 {
-    return adjacentFind(first, last, [](const auto& a, const auto& b) { return a == b; });
+    return ::za::adjacentFind(first, last, [](const auto& a, const auto& b) { return a == b; });
 }
 
 } // namespace za

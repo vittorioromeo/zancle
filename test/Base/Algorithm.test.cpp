@@ -14,13 +14,17 @@
 #include "Zancle/Algorithm/IsSorted.hpp"
 #include "Zancle/Algorithm/LowerBound.hpp"
 #include "Zancle/Algorithm/MaxElement.hpp"
+#include "Zancle/Algorithm/NthElement.hpp"
 #include "Zancle/Algorithm/Remove.hpp"
 #include "Zancle/Algorithm/Replace.hpp"
 #include "Zancle/Algorithm/Rotate.hpp"
 #include "Zancle/Algorithm/Shuffle.hpp"
+#include "Zancle/Algorithm/Sort.hpp"
 #include "Zancle/Algorithm/StablePartition.hpp"
+#include "Zancle/Algorithm/StableSort.hpp"
 #include "Zancle/Algorithm/SwapAndPop.hpp"
 #include "Zancle/Algorithm/Unique.hpp"
+#include "Zancle/Algorithm/UpperBound.hpp"
 
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 #include "Zancle/Container/InPlaceVector.hpp"
@@ -154,6 +158,49 @@ template <typename T, za::SizeT N>
 }
 
 } // namespace AlgorithmTest
+
+
+namespace AlgorithmAdlTest // for unity builds
+{
+////////////////////////////////////////////////////////////
+struct Value
+{
+    int v;
+
+    [[nodiscard]] bool operator==(const Value&) const = default;
+
+    [[nodiscard]] bool operator<(const Value& rhs) const
+    {
+        return v < rhs.v;
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+// Same signatures as the `za` algorithms and their `priv` helpers, found by ADL for `Value*` iterators (like
+// `std::rotate` for `std::vector` iterators): an unqualified call between `za` algorithms would be ambiguous
+// clang-format off
+template <typename A, typename B> void iterSwap(A, B);
+template <typename It> It rotate(It, It, It);
+template <typename It, typename T, typename C> It lowerBound(It, It, const T&, C&&);
+template <typename It, typename T, typename C> It upperBound(It, It, const T&, C&&);
+template <typename It, typename P> It findIf(It, It, P&&);
+template <typename It, typename P> It removeIf(It, It, P&&);
+template <typename It, typename P> It adjacentFind(It, It, P&&);
+template <typename It, typename C> It maxElement(It, It, C&&);
+template <typename It> void insertionSort(It, It, auto&&);
+template <typename It> void heapSort(It, It, auto&&);
+template <typename It> void quickSort(It, It, auto&&);
+template <typename It> void stableSort(It, It, auto&&);
+template <typename It> void nthElement(It, It, It, auto&&);
+template <typename It> It partitionAroundMedianOfThree(It, It, auto&&);
+template <typename It> void quickSortImpl(It, It, int, auto&&);
+template <typename It> void mergeWithoutBuffer(It, It, It, auto&&);
+template <typename It> void stableSortImpl(It, It, auto&&);
+template <typename It, typename D, typename P> It stablePartitionImpl(It, D, P&);
+// clang-format on
+
+} // namespace AlgorithmAdlTest
 } // namespace
 
 
@@ -964,4 +1011,36 @@ TEST_CASE("[Base] Algorithm/Fill.hpp, Iota.hpp, Replace.hpp")
     {
         STATIC_CHECK(AlgorithmTest::otherAlgorithmsAtCompileTime());
     }
+}
+
+
+TEST_CASE("[Base] Algorithm/*.hpp - calls between algorithms do not use ADL")
+{
+    using AlgorithmAdlTest::Value;
+
+    Value values[]{{5}, {3}, {9}, {1}, {7}, {2}, {8}, {0}, {6}, {4}, {5}, {3}, {9}, {1}, {7}, {2}, {8}, {0}, {6}, {4}};
+    Value* const first = values;
+    Value* const last  = values + 20;
+
+    za::stableSort(first, last);
+    za::quickSort(first, last);
+    za::heapSort(first, last);
+    za::insertionSort(first, last);
+    CHECK(za::isSorted(first, last, [](const Value& a, const Value& b) { return a < b; }));
+
+    CHECK(za::lowerBound(first, last, Value{3}) == first + 6);
+    CHECK(za::upperBound(first, last, Value{3}) == first + 8);
+    CHECK(za::maxElement(first, last) == first + 18);
+    CHECK(za::adjacentFind(first, last) == first);
+
+    za::shuffle(first, last, [](za::SizeT, const za::SizeT max) { return max / 2u; });
+    za::nthElement(first, first + 10, last);
+    CHECK(values[10].v == 5);
+
+    za::swapRanges(first, first + 10, first + 10);
+    CHECK(za::stablePartition(first, last, [](const Value& x) { return x.v >= 5; }) == first + 10);
+    CHECK(za::removeIf(first, last, [](const Value& x) { return x.v < 5; }) == first + 10);
+
+    za::Vector<Value> vector{{1}, {2}, {3}};
+    CHECK(za::vectorEraseIf(vector, [](const Value& x) { return x.v == 2; }) == 1u);
 }

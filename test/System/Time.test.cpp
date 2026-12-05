@@ -261,6 +261,12 @@ TEST_CASE("[System] za::Time")
             STATIC_CHECK(0.5f * za::seconds(12) == za::seconds(6));
             STATIC_CHECK(za::I64{2} * za::seconds(1) == za::seconds(2));
             STATIC_CHECK(za::I64{2} * za::seconds(42) == za::seconds(84));
+
+            // Any arithmetic type, without ambiguity
+            STATIC_CHECK(za::seconds(1) * 2 == za::seconds(2));
+            STATIC_CHECK(2 * za::seconds(1) == za::seconds(2));
+            STATIC_CHECK(za::seconds(-3) * za::U64{2} == za::seconds(-6));
+            STATIC_CHECK(za::seconds(1) * 2.0 == za::seconds(2));
         }
 
         SECTION("operator*=")
@@ -270,6 +276,8 @@ TEST_CASE("[System] za::Time")
             CHECK(time == za::milliseconds(10'000));
             time *= 0.1f;
             CHECK(time.asMilliseconds() == 1000);
+            time *= 3;
+            CHECK(time == za::milliseconds(3000));
         }
 
         SECTION("operator/")
@@ -278,6 +286,9 @@ TEST_CASE("[System] za::Time")
             STATIC_CHECK(za::seconds(12) / 0.5f == za::seconds(24));
             STATIC_CHECK(za::seconds(1) / za::I64{2} == za::seconds(0.5f));
             STATIC_CHECK(za::seconds(42) / za::I64{2} == za::seconds(21));
+            STATIC_CHECK(za::seconds(1) / 2 == za::seconds(0.5f));
+            STATIC_CHECK(za::seconds(-6) / za::U64{2} == za::seconds(-3)); // signed division
+            STATIC_CHECK(za::seconds(1) / 2.0 == za::seconds(0.5f));
             STATIC_CHECK(za::seconds(1) / za::seconds(1) == 1.f);
             CHECK(za::milliseconds(10) / za::microseconds(1) == Approx(10'000.f));
         }
@@ -289,6 +300,8 @@ TEST_CASE("[System] za::Time")
             CHECK(time == za::milliseconds(500));
             time /= 0.5f;
             CHECK(time.asMilliseconds() == 1000);
+            time /= 4;
+            CHECK(time == za::milliseconds(250));
         }
 
         SECTION("operator%")

@@ -323,6 +323,15 @@ TEST_CASE("[System] za::GlobalAnchorPointMixin")
 
         object.setGlobalRight(-7.f); // exactly -108.4
         CHECK(object.position.x == -108);
+
+        // From `{0, 0}`, so that the offset is the target position (`x + 0.5f` would round both up)
+        object.position = {0, 0};
+        object.setGlobalLeft(0.49999997f); // largest float below `0.5f`
+        CHECK(object.position.x == 0);
+
+        object.position = {0, 0};
+        object.setGlobalLeft(8388609.f); // `2^23 + 1`, above which floats are integers
+        CHECK(object.position.x == 8'388'609);
     }
 
     SECTION("Setters require a way to move the object")
