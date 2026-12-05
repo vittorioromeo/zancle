@@ -40,10 +40,10 @@ int main()
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::RenderWindow window(
-    za::VideoMode({static_cast<unsigned int>(gameWidth), static_cast<unsigned int>(gameHeight)}, 32),
+sf::RenderWindow window(
+    sf::VideoMode({static_cast<unsigned int>(gameWidth), static_cast<unsigned int>(gameHeight)}, 32),
     "SFML Tennis",
-    za::Style::Titlebar | za::Style::Close);
+    sf::Style::Titlebar | sf::Style::Close);
 
 window.setVerticalSyncEnabled(true);
 
@@ -61,11 +61,11 @@ za::RenderWindow window({.size = gameSize.toVec2u(),
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::CircleShape ball;
+sf::CircleShape ball;
 ball.setRadius(ballRadius - 3);
 ball.setOutlineThickness(2);
-ball.setOutlineColor(za::Color::Black);
-ball.setFillColor(za::Color::White);
+ball.setOutlineColor(sf::Color::Black);
+ball.setFillColor(sf::Color::White);
 ball.setOrigin({ballRadius / 2.f, ballRadius / 2.f});
 
 //
@@ -174,8 +174,8 @@ else if (ball.position.y + ballRadius > gameSize.y)
 int main()
 {
     // Load sounds
-    const za::SoundBuffer ballSoundBuffer(resourcesDir() / "ball.wav");
-    za::Sound             ballSound(ballSoundBuffer);
+    const sf::SoundBuffer ballSoundBuffer(resourcesDir() / "ball.wav");
+    sf::Sound             ballSound(ballSoundBuffer);
 
     // Play sound
     ballSound.play();
@@ -208,7 +208,7 @@ int main()
 ```cpp
 //
 // BEFORE (upstream SFML)
-const za::Texture zancleLogoTexture(resourcesDir() / "zancle_logo.png");
+const sf::Texture sfmlLogoTexture(resourcesDir() / "sfml_logo.png");
 
 //
 // AFTER (Zancle)
@@ -233,11 +233,11 @@ const auto zancleLogoTexture = za::Texture::loadFromFile(resourcesDir() / "zancl
 ```cpp
 //
 // BEFORE (upstream SFML)
-const za::Texture zancleLogoTexture(resourcesDir() / "zancle_logo.png");
-za::Sprite        zancleLogo(zancleLogoTexture);
-zancleLogo.setPosition({170.f, 50.f});
+const sf::Texture sfmlLogoTexture(resourcesDir() / "sfml_logo.png");
+sf::Sprite        sfmlLogo(sfmlLogoTexture);
+sfmlLogo.setPosition({170.f, 50.f});
 // ...
-window.draw(zancleLogo);
+window.draw(sfmlLogo);
 window.draw(leftPaddle);
 window.draw(rightPaddle);
 window.draw(ball);
@@ -268,7 +268,7 @@ window.draw(zancleLogoTexture, {.position = {170.f, 50.f}});
 ```cpp
 //
 // BEFORE (upstream SFML)
-shader.setUniform("texture", za::Shader::CurrentTexture);
+shader.setUniform("texture", sf::Shader::CurrentTexture);
 shader.setUniform("pixel_threshold", (x + y) / 30);
 
 //
@@ -313,7 +313,7 @@ shader.setUniform(ulPixelThreshold, (x + y) / 30);
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::TcpSocket socket;
+sf::TcpSocket socket;
 socket.connect(address, port);
 
 //
@@ -327,7 +327,7 @@ if (socket.connect(address, port) != za::Socket::Status::Done) { /* ... */ }
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::UdpSocket socket;
+sf::UdpSocket socket;
 socket.bind(port);
 
 //
@@ -346,7 +346,7 @@ if (socket.bind(port) != za::Socket::Status::Done) { /* ... */ }
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::TcpListener listener;
+sf::TcpListener listener;
 listener.listen(port);
 
 //
@@ -359,8 +359,8 @@ auto listener = za::TcpListener::create(port, /* isBlocking */ true).value();
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::TcpSocket client;
-if (listener.accept(client) == za::Socket::Status::Done) { /* use `client` */ }
+sf::TcpSocket client;
+if (listener.accept(client) == sf::Socket::Status::Done) { /* use `client` */ }
 
 //
 // AFTER (Zancle)
@@ -532,13 +532,13 @@ Window `getPosition` now returns the top-left corner of the window's contents (n
 ```cpp
 //
 // BEFORE (upstream SFML)
-if (za::Joystick::isConnected(0))
+if (sf::Joystick::isConnected(0))
 {
-    bool pressed = za::Joystick::isButtonPressed(0, 2);
-    float pos    = za::Joystick::getAxisPosition(0, za::Joystick::Y);
-    unsigned int buttonCount = za::Joystick::getButtonCount(0);
+    bool pressed = sf::Joystick::isButtonPressed(0, 2);
+    float pos    = sf::Joystick::getAxisPosition(0, sf::Joystick::Y);
+    unsigned int buttonCount = sf::Joystick::getButtonCount(0);
 
-    za::Joystick::Identification id = za::Joystick::getIdentification(0);
+    sf::Joystick::Identification id = sf::Joystick::getIdentification(0);
     const auto& name = id.name;
 }
 
@@ -555,7 +555,7 @@ if (const auto query = za::Joystick::query(0); query.hasValue())
 }
 ```
 
-- If `za::Joystick::query(id)` returns `base::nullOpt`, the joystick is not connected.
+- If `za::Joystick::query(id)` returns `za::nullOpt`, the joystick is not connected.
 
 - Event-based joystick input still works as before (via `za::Event::JoystickButtonPressed`, etc.).
 
@@ -643,10 +643,10 @@ const float displayScale = za::VideoModeUtils::getPrimaryDisplayContentScale();
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::RenderWindow window(...);
+sf::RenderWindow window(...);
 while (window.isOpen())
 {
-    if (event.type == za::Event::Closed)
+    if (event.type == sf::Event::Closed)
         window.close();
 }
 
@@ -672,29 +672,29 @@ while (true)
 
 | Upstream SFML   | Zancle       |
 |-----------------|--------------|
-| `za::Vector2i`  | `za::Vec2i`  |
-| `za::Vector2u`  | `za::Vec2u`  |
-| `za::Vector2f`  | `za::Vec2f`  |
-| `za::Vector3i`  | `za::Vec3i`  |
-| `za::Vector3u`  | `za::Vec3u`  |
-| `za::Vector3f`  | `za::Vec3f`  |
-| `za::IntRect`   | `za::Rect2i` |
-| `za::FloatRect` | `za::Rect2f` |
+| `sf::Vector2i`  | `za::Vec2i`  |
+| `sf::Vector2u`  | `za::Vec2u`  |
+| `sf::Vector2f`  | `za::Vec2f`  |
+| `sf::Vector3i`  | `za::Vec3i`  |
+| `sf::Vector3u`  | `za::Vec3u`  |
+| `sf::Vector3f`  | `za::Vec3f`  |
+| `sf::IntRect`   | `za::Rect2i` |
+| `sf::FloatRect` | `za::Rect2f` |
 
-- Additional type aliases exist: `za::Vec2uz`, `za::Vec3uz` (for `base::SizeT` components), `za::Rect2u`, `za::Rect2uz`.
+- Additional type aliases exist: `za::Vec2uz`, `za::Vec3uz` (for `za::SizeT` components), `za::Rect2u`, `za::Rect2uz`.
 
-- Fixed-width integer types live in `za::base`:
+- Fixed-width integer types live in `za`:
 
 | Upstream SFML | Zancle          |
 |---------------|-----------------|
-| `za::Int8`    | `za::I8`  |
-| `za::Uint8`   | `za::U8`  |
-| `za::Int16`   | `za::I16` |
-| `za::Uint16`  | `za::U16` |
-| `za::Int32`   | `za::I32` |
-| `za::Uint32`  | `za::U32` |
-| `za::Int64`   | `za::I64` |
-| `za::Uint64`  | `za::U64` |
+| `sf::Int8`    | `za::I8`  |
+| `sf::Uint8`   | `za::U8`  |
+| `sf::Int16`   | `za::I16` |
+| `sf::Uint16`  | `za::U16` |
+| `sf::Int32`   | `za::I32` |
+| `sf::Uint32`  | `za::U32` |
+| `sf::Int64`   | `za::I64` |
+| `sf::Uint64`  | `za::U64` |
 
 
 
@@ -756,7 +756,7 @@ bgMusic->play();
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::Music music;
+sf::Music music;
 music.openFromFile("music.ogg");
 music.play();
 
@@ -790,7 +790,7 @@ za::Optional<za::U64> onLoop();                 // optional
 ```cpp
 //
 // BEFORE (upstream SFML)
-class MyStream : public za::SoundStream
+class MyStream : public sf::SoundStream
 {
 public:
     MyStream() { initialize(channelCount, sampleRate, channelMap); }
@@ -803,9 +803,9 @@ private:
         return true;
     }
 
-    void onSeek(za::Time) override {}
+    void onSeek(sf::Time) override {}
 
-    std::vector<za::Int16> m_samples;
+    std::vector<sf::Int16> m_samples;
 };
 
 MyStream stream;
@@ -880,7 +880,7 @@ za_v_texCoord = za_a_texCoord * za_u_invTextureSize;
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::Vertex vertex;
+sf::Vertex vertex;
 vertex.texCoords = {0.5f, 0.5f}; // Could be normalized or pixels depending on CoordinateType
 
 //
@@ -900,12 +900,12 @@ vertex.texCoords = {128.f, 128.f}; // Always pixel coordinates (e.g. center of a
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::View gameView({0.f, 0.f, 800.f, 600.f});
+sf::View gameView({0.f, 0.f, 800.f, 600.f});
 window.setView(gameView);
 window.draw(sprite);  // uses gameView
 window.draw(text);    // uses gameView
 
-za::View uiView = window.getDefaultView();
+sf::View uiView = window.getDefaultView();
 window.setView(uiView);
 window.draw(button);  // uses uiView
 
@@ -926,7 +926,7 @@ window.draw(button, {.view = uiView});
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::Vec2f worldPos = window.mapPixelToCoords(mousePos, gameView);
+sf::Vec2f worldPos = window.mapPixelToCoords(mousePos, gameView);
 
 //
 // AFTER (Zancle)
@@ -945,12 +945,12 @@ za::Vec2f screenPos = gameView.worldToScreen(entityPos, window.getSize().toVec2f
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::Event event;
+sf::Event event;
 while (window.pollEvent(event))
 {
-    if (event.type == za::Event::Closed)
+    if (event.type == sf::Event::Closed)
         window.close();
-    else if (event.type == za::Event::KeyPressed)
+    else if (event.type == sf::Event::KeyPressed)
         handleKey(event.key.code);
 }
 
@@ -994,7 +994,7 @@ window.pollAndHandleEvents(
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::RenderWindow window(videoMode, "Title", za::Style::Titlebar | za::Style::Close);
+sf::RenderWindow window(videoMode, "Title", sf::Style::Titlebar | sf::Style::Close);
 
 //
 // AFTER (Zancle)
@@ -1091,10 +1091,10 @@ za::Color darker      = color.withLightness(0.3f);
 ```cpp
 //
 // BEFORE (upstream SFML)
-za::Font font;
+sf::Font font;
 font.loadFromFile("font.ttf");
-za::Text text(font, "Hello", 30);
-text.setFillColor(za::Color::Red);
+sf::Text text(font, "Hello", 30);
+text.setFillColor(sf::Color::Red);
 
 //
 // AFTER (Zancle)
@@ -1109,7 +1109,7 @@ za::Text text(font, {.string = "Hello",
 ```cpp
 //
 // BEFORE (upstream SFML)
-text.setStyle(za::Text::Bold | za::Text::Italic);
+text.setStyle(sf::Text::Bold | sf::Text::Italic);
 
 //
 // AFTER (Zancle)
