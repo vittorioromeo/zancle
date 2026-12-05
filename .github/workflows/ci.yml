@@ -113,7 +113,11 @@ jobs:
           mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
           # Skip the Wayland/KMSDRM probes entirely -- there's no GPU here.
           export SDL_VIDEODRIVER=x11
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+          # `--auto-display` waits until Xvfb reports that it accepts connections
+          # (`-displayfd`); `--auto-servernum` only sleeps 3s, after which the first
+          # X tests sometimes failed with "x11 not available". Xvfb's own errors go
+          # to the log instead of /dev/null.
+          xvfb-run --auto-display --error-file=/dev/stderr --server-args="-screen 0 1920x1080x24" \
             ctest --test-dir build_${{ matrix.preset }} \
                   --output-on-failure \
                   --no-tests=error \
