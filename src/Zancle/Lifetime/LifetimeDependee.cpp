@@ -30,11 +30,10 @@ static_assert(alignof(AtomicUInt) == alignof(unsigned int));
 
 namespace
 {
-constinit za::Atomic<bool>        lifetimeTrackingTestingMode{false};
 constinit za::Atomic<bool>        lifetimeTrackingFatalErrorTriggered{false};
 constinit za::Atomic<const char*> lifetimeTrackingTestingDependeeName{nullptr};
 
-[[gnu::always_inline, gnu::const]] inline AtomicUInt& asAtomicUInt(char* ptr)
+[[gnu::always_inline, gnu::const]] inline AtomicUInt& asAtomicUInt(unsigned char* ptr)
 {
     return *ZA_LAUNDER_CAST(AtomicUInt*, ptr);
 }
@@ -47,7 +46,6 @@ namespace za::priv
 ////////////////////////////////////////////////////////////
 LifetimeDependee::TestingModeGuard::TestingModeGuard(const char* const dependeeName)
 {
-    lifetimeTrackingTestingMode.storeSeqCst(true);
     lifetimeTrackingTestingDependeeName.storeSeqCst(dependeeName);
 }
 
@@ -55,7 +53,6 @@ LifetimeDependee::TestingModeGuard::TestingModeGuard(const char* const dependeeN
 ////////////////////////////////////////////////////////////
 LifetimeDependee::TestingModeGuard::~TestingModeGuard()
 {
-    lifetimeTrackingTestingMode.storeSeqCst(false);
     lifetimeTrackingFatalErrorTriggered.storeSeqCst(false);
     lifetimeTrackingTestingDependeeName.storeSeqCst(nullptr);
 }
@@ -159,7 +156,9 @@ LifetimeDependee::~LifetimeDependee()
     const auto dependeeNameLower  = toLowerStr(m_dependeeName);
     const auto dependantNameLower = toLowerStr(m_dependantName);
 
-    if (lifetimeTrackingTestingMode.loadSeqCst())
+    // Only errors for the guarded dependee type are recorded, others are still fatal
+    const char* const testingDependeeName = lifetimeTrackingTestingDependeeName.loadSeqCst();
+    if (testingDependeeName != nullptr && ZA_STRCMP(testingDependeeName, m_dependeeName) == 0)
     {
         za::priv::
             errMsg("LIFETIME TEST GUARD ERROR: a {} object was destroyed while existing {} objects depended on it.",

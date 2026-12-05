@@ -196,12 +196,41 @@ template <za::SizeT N>
     }(za::MakeIndexSequence<N>{});
 }
 
+
+////////////////////////////////////////////////////////////
+// Value-initializable with `{}` only if `Variant`'s default constructor is not `explicit`
+struct WithVariantMember
+{
+    za::Variant<int, OtherAlt> variant;
+    int                        value;
+};
+
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] WithVariantMember makeEmpty()
+{
+    return {};
+}
+
 } // namespace VariantTest
 } // namespace
 
 
 TEST_CASE("[Base] Base/Variant.hpp")
 {
+    SECTION("Implicit default construction")
+    {
+        const za::Variant<int, VariantTest::OtherAlt> fromBraces = {};
+        CHECK(fromBraces.is<int>());
+        CHECK(fromBraces.as<int>() == 0);
+
+        const VariantTest::WithVariantMember aggregate{};
+        CHECK(aggregate.variant.is<int>());
+        CHECK(aggregate.value == 0);
+
+        CHECK(VariantTest::makeEmpty().variant.is<int>());
+    }
+
     SECTION("Type traits")
     {
         using namespace VariantTest;
@@ -461,6 +490,26 @@ TEST_CASE("[Base] Base/Variant.hpp")
                                 int&));
 
         CHECK(&r == &v.as<OtherAlt>().x);
+
+        // Other results only need to bind to the first one's reference type without a temporary
+        const int& cr = v.linearMatch([](const int& x) -> const int& { return x; }, [](OtherAlt& o) -> int&& {
+            return static_cast<int&&>(o.x);
+        });
+        CHECK(&cr == &v.as<OtherAlt>().x);
+    }
+
+    SECTION("getIf")
+    {
+        using namespace VariantTest;
+
+        za::Variant<int, OtherAlt> v{OtherAlt{3}};
+        CHECK(v.getIf<int>() == nullptr);
+        REQUIRE(v.getIf<OtherAlt>() != nullptr);
+        CHECK(v.getIf<OtherAlt>()->x == 3);
+
+        const auto& cv = v;
+        STATIC_CHECK(ZA_IS_SAME(decltype(cv.getIf<OtherAlt>()), const OtherAlt*));
+        CHECK(cv.getIf<OtherAlt>() == &v.as<OtherAlt>());
     }
 
     SECTION("Construction and assignment only accept exact alternatives")

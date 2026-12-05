@@ -25,6 +25,7 @@
 #include "Zancle/Trait/EnableTrivialRelocation.hpp"
 #include "Zancle/Trait/IsCopyAssignable.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
+#include "Zancle/Trait/IsInvocableR.hpp"
 #include "Zancle/Trait/IsMoveAssignable.hpp"
 #include "Zancle/Trait/IsMoveConstructible.hpp"
 #include "Zancle/Trait/IsReference.hpp"
@@ -387,7 +388,7 @@ public:
     /// \brief Default constructor, holds the first alternative default-constructed
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline]] explicit Variant() noexcept : Variant{inPlaceIndex<0>}
+    [[nodiscard, gnu::always_inline]] Variant() noexcept : Variant{inPlaceIndex<0>}
     {
     }
 
@@ -653,6 +654,8 @@ public:
     ///
     /// Often produces better codegen than `recursiveVisit` for moderate
     /// alternative counts when the visitor returns a non-void, non-reference type.
+    /// The result type is that of the call on the first alternative; if it is
+    /// a reference, every call's result must bind to it without a temporary.
     ///
     ////////////////////////////////////////////////////////////
     template <typename Self,
@@ -662,6 +665,10 @@ public:
     {
         if constexpr (ZA_IS_REFERENCE(R))
         {
+            // A temporary result would die before `*ret` is returned
+            static_assert((... && isInvocableR<Visitor&, R, priv::LikeT<Self, Alternatives>>),
+                          "every visitor result must bind to the reference result type without a temporary");
+
             ZA_REMOVE_REFERENCE(R) * ret; // NOLINT(cppcoreguidelines-init-variables)
             ZA_VARIANT_DO_WITH_CURRENT_INDEX_OBJ(self,
                                                  I,

@@ -10,7 +10,7 @@
 #include "Zancle/Base/TrivialAbi.hpp"
 
 #include "Zancle/Trait/EnableTrivialRelocation.hpp"
-#include "Zancle/Trait/IsBaseOf.hpp"
+#include "Zancle/Trait/IsConvertible.hpp"
 #include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/IsTriviallyRelocatable.hpp"
 
@@ -146,12 +146,13 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Move-construct from a derived/related `UniquePtr`
     ///
-    /// Allows storing `UniquePtr<Derived>` in a `UniquePtr<Base>`.
+    /// Allows storing `UniquePtr<Derived>` in a `UniquePtr<Base>`, or
+    /// `UniquePtr<T>` in a `UniquePtr<const T>`.
     ///
     ////////////////////////////////////////////////////////////
     template <typename U, typename UDeleter>
     [[nodiscard, gnu::always_inline]] constexpr UniquePtr(UniquePtr<U, UDeleter>&& rhs) noexcept
-        requires(isSame<T, U> || isBaseOf<T, U>)
+        requires(isConvertible<U*, T*>)
         : TDeleter{static_cast<UDeleter&&>(rhs)}, m_ptr{rhs.m_ptr}
     {
         rhs.m_ptr = nullptr;
@@ -167,11 +168,22 @@ public:
     ////////////////////////////////////////////////////////////
     template <typename U, typename UDeleter>
     [[gnu::always_inline]] constexpr UniquePtr& operator=(UniquePtr<U, UDeleter>&& rhs) noexcept
-        requires(isSame<T, U> || isBaseOf<T, U>)
+        requires(isConvertible<U*, T*>)
     {
         reset(rhs.release());
         (*static_cast<TDeleter*>(this)) = static_cast<UDeleter&&>(rhs);
 
+        return *this;
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Destroy the held object, leaving the pointer null
+    ///
+    ////////////////////////////////////////////////////////////
+    [[gnu::always_inline]] constexpr UniquePtr& operator=(decltype(nullptr)) noexcept
+    {
+        reset();
         return *this;
     }
 

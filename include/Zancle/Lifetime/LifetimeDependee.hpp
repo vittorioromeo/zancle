@@ -43,9 +43,9 @@ public:
     void subDependant();
 
 private:
-    const char* m_dependeeName;                                        ///< Readable dependee type name
-    const char* m_dependantName;                                       ///< Readable dependent type name
-    alignas(unsigned int) char m_dependantCount[sizeof(unsigned int)]; ///< Current alive dependant count
+    const char* m_dependeeName;                                                 ///< Readable dependee type name
+    const char* m_dependantName;                                                ///< Readable dependent type name
+    alignas(unsigned int) unsigned char m_dependantCount[sizeof(unsigned int)]; ///< Current alive dependant count
 };
 
 } // namespace za::priv
@@ -119,7 +119,8 @@ private:
 /// Testing: while a `priv::LifetimeDependee::TestingModeGuard` for a
 /// dependee type name is alive, errors for that type are recorded (see
 /// `fatalErrorTriggered`) instead of aborting, and its counts are no
-/// longer updated. Dependant destructors that access their dependee
-/// should begin with `ZA_LIFETIME_RETURN_IF_TESTING_ERROR`.
+/// longer updated. Errors for other types still abort. Dependant
+/// destructors that access their dependee should begin with
+/// `ZA_LIFETIME_RETURN_IF_TESTING_ERROR`.
 ///
 ////////////////////////////////////////////////////////////

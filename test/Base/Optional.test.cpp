@@ -346,6 +346,50 @@ TEST_CASE("[Base] Base/Optional.hpp")
         STATIC_CHECK(!empty.hasValue());
     }
 
+    SECTION("valueOr")
+    {
+        za::Optional<int> o;
+        int               fallback = 1;
+
+        CHECK(&o.valueOr(fallback) == &fallback);
+        CHECK(static_cast<const za::Optional<int>&>(o).valueOr(2) == 2);
+        CHECK(za::Optional<int>{}.valueOr(3) == 3);
+
+        o.emplace(4);
+        CHECK(&o.valueOr(fallback) == &*o);
+        CHECK(static_cast<const za::Optional<int>&>(o).valueOr(2) == 4);
+        CHECK(za::Optional<int>{5}.valueOr(3) == 5);
+    }
+
+    SECTION("Comparisons: an empty optional is less than any engaged one")
+    {
+        const za::Optional<int> empty;
+        const za::Optional<int> one{1};
+        const za::Optional<int> two{2};
+
+        CHECK(empty == za::Optional<int>{});
+        CHECK(one == za::Optional<int>{1});
+        CHECK(!(empty == one));
+        CHECK(!(one == two));
+
+        CHECK(empty < one);
+        CHECK(one < two);
+        CHECK(!(one < empty));
+        CHECK(!(empty < empty));
+
+        CHECK(empty <= empty);
+        CHECK(empty <= one);
+        CHECK(!(two <= one));
+
+        CHECK(two > one);
+        CHECK(one > empty);
+        CHECK(!(empty > empty));
+
+        CHECK(empty >= empty);
+        CHECK(one >= empty);
+        CHECK(!(empty >= one));
+    }
+
 // Matches the condition under which `onBadOptionalAccess` throws rather than aborting
 #if (defined(__cpp_exceptions) || defined(_CPPUNWIND)) && !defined(ZA_SYSTEM_EMSCRIPTEN)
     SECTION("value() throws BadOptionalAccess if empty")

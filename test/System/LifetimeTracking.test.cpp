@@ -8,6 +8,14 @@
 
 #if defined(ZA_ENABLE_LIFETIME_TRACKING)
 
+    #if defined(__linux__)
+        #include <fcntl.h>
+        #include <sys/wait.h>
+        #include <unistd.h>
+
+        #include <csignal>
+    #endif
+
 namespace
 {
 ////////////////////////////////////////////////////////////
@@ -469,5 +477,34 @@ TEST_CASE("[System] Lifetime tracking: copying and moving dependees")
         CHECK(guard.fatalErrorTriggered("DummyDependee"));
     }
 }
+
+
+    #if defined(__linux__)
+TEST_CASE("[System] Lifetime tracking: errors for other dependee types still abort")
+{
+    const za::priv::LifetimeDependee::TestingModeGuard guard{"DummyDependee"};
+
+    const pid_t pid = fork();
+    REQUIRE(pid != -1);
+
+    if (pid == 0)
+    {
+        // Silence the diagnostic and the stack trace
+        dup2(open("/dev/null", O_WRONLY), STDERR_FILENO);
+
+        auto*                   dep = new DummyDependeeB;
+        DummyDefaultedDependant d(*dep);
+
+        delete dep; // not `DummyDependee`: must abort
+        _exit(0);
+    }
+
+    int status = 0;
+    REQUIRE(waitpid(pid, &status, 0) == pid);
+
+    CHECK(WIFSIGNALED(status));
+    CHECK(WTERMSIG(status) == SIGABRT);
+}
+    #endif
 
 #endif // ZA_ENABLE_LIFETIME_TRACKING

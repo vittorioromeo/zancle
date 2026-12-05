@@ -59,6 +59,8 @@ private:
     ///
     /// Must be used after every change of the pointer to the dependee,
     /// e.g. `ZA_LIFETIME_UPDATE_DEPENDENCY(this, Font, m_font)`.
+    /// Like `assert`, the arguments must have no side effects: `dependeePtr`
+    /// is evaluated twice here, and not at all without lifetime tracking.
     ///
     ////////////////////////////////////////////////////////////
     #define ZA_LIFETIME_UPDATE_DEPENDENCY(objectPtr, dependeeType, dependeePtr) \
