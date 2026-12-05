@@ -319,8 +319,8 @@ template <typename T>
 /// \brief `true` iff `p` lies outside the storage range `[begin, end)`
 ///
 /// Used to detect arguments that alias an element of the container
-/// being modified (e.g. debug assertions in `resize`, or to pick a
-/// safe path in `assignRange` and the copy/move assignments).
+/// being modified (e.g. the `reEmplace*` debug assertion, or to pick a
+/// safe path in `assignRange`, `insert` and the copy/move assignments).
 ///
 ////////////////////////////////////////////////////////////
 template <typename T, typename U>

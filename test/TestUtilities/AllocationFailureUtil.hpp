@@ -10,11 +10,21 @@
 //
 // Only available (`ALLOCATION_FAILURE_UTIL_AVAILABLE` defined) with C++
 // exceptions enabled, and where the allocation functions can be replaced:
-// not with libc++ on Windows, whose headers declare them `dllimport`.
+// not with libc++ on Windows, whose headers declare them `dllimport`. Not
+// under ASan either: the replacement would turn off its new/delete mismatch
+// checks for every test in the executable, which matter more than this.
 
 #pragma once
 
-#ifdef __cpp_exceptions
+#if defined(__SANITIZE_ADDRESS__)
+    #define ALLOCATION_FAILURE_UTIL_ASAN
+#elif defined(__has_feature)
+    #if __has_feature(address_sanitizer)
+        #define ALLOCATION_FAILURE_UTIL_ASAN
+    #endif
+#endif
+
+#if defined(__cpp_exceptions) && !defined(ALLOCATION_FAILURE_UTIL_ASAN)
     #include <new> // `_LIBCPP_VERSION`
 
     #if !(defined(_WIN32) && defined(_LIBCPP_VERSION))

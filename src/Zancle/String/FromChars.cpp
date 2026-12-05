@@ -638,13 +638,6 @@ template <typename T>
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] bool isNanSequenceChar(const char c) noexcept
-{
-    return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
-}
-
-
-////////////////////////////////////////////////////////////
 template <typename T>
 [[nodiscard]] FromCharsResult fromCharsImpl(const char* const first, const char* const last, T& value)
 {
