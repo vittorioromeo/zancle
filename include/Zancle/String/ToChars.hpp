@@ -55,38 +55,6 @@ inline constexpr unsigned char decimalDigitsFromTopBit[64] =
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Smallest values requiring a given decimal digit count
-///
-/// `decimalThreshold[t] == 10^(t-1)` is the smallest `t`-digit number, used to
-/// correct the over-estimate from `decimalDigitsFromTopBit`. Indices `0` and `1`
-/// are `0` so the correction is a no-op for the single-digit / zero case.
-///
-////////////////////////////////////////////////////////////
-inline constexpr unsigned long long decimalThreshold[21] =
-    {0ull,
-     0ull,
-     10ull,
-     100ull,
-     1000ull,
-     10'000ull,
-     100'000ull,
-     1'000'000ull,
-     10'000'000ull,
-     100'000'000ull,
-     1'000'000'000ull,
-     10'000'000'000ull,
-     100'000'000'000ull,
-     1'000'000'000'000ull,
-     10'000'000'000'000ull,
-     100'000'000'000'000ull,
-     1'000'000'000'000'000ull,
-     10'000'000'000'000'000ull,
-     100'000'000'000'000'000ull,
-     1'000'000'000'000'000'000ull,
-     10'000'000'000'000'000'000ull};
-
-
-////////////////////////////////////////////////////////////
 /// \brief Number of decimal digits needed to represent `value`
 ///
 /// Branchless: one count-leading-zeros to find the top set bit, a table lookup
@@ -101,15 +69,15 @@ template <typename T>
     static_assert(sizeof(T) <= sizeof(unsigned long long), "128-bit integers are not supported");
 
     // Widen to 64-bit so a single `clzll`-based path covers every unsigned width.
-    const unsigned long long n = x;
+    // `| 1ull` keeps `clzll` defined (`__builtin_clzll(0)` is UB) and never changes
+    // the digit count, as every power of ten above `1` is even.
+    const unsigned long long n = static_cast<unsigned long long>(x) | 1ull;
 
-    // `n | 1ull` keeps the operand nonzero: `__builtin_clzll(0)` is UB and the
-    // `0` and `1` cases share digit count `1`, so the `| 1` is load-bearing.
-    const int t = decimalDigitsFromTopBit[63 - ZA_CLZLL(n | 1ull)];
+    const int t = decimalDigitsFromTopBit[63 - ZA_CLZLL(n)];
 
     // Subtract one when the estimate over-counts (i.e. `n` is below the smallest
-    // `t`-digit value); `decimalThreshold[1] == 0` makes this a no-op for `t == 1`.
-    return t - (n < decimalThreshold[t]);
+    // `t`-digit value, `10^(t-1)`); never for `t == 1`, as `n >= 1 == 10^0`.
+    return t - (n < powersOf10[t - 1]);
 }
 
 
