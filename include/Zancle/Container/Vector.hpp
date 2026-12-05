@@ -108,22 +108,6 @@ private:
 
 
     ////////////////////////////////////////////////////////////
-    /// \brief Grow, copying the `count` elements starting at `ptr` (which may point into `*this`) into a gap at `index`
-    ///
-    ////////////////////////////////////////////////////////////
-    [[gnu::cold, gnu::noinline]] TItem* growAndInsertRange(const SizeT index, const TItem* const ptr, const SizeT count)
-    {
-        const SizeT  newCapacity = priv::VectorUtils::grownCapacity(capacity(), size() + count);
-        TItem* const newData     = priv::VectorUtils::allocate<TItem>(newCapacity);
-
-        priv::VectorUtils::copyRange(newData + index, ptr, ptr + count); // the old storage is still alive
-        adoptGrownStorage(newData, newCapacity, index, count);
-
-        return newData + index;
-    }
-
-
-    ////////////////////////////////////////////////////////////
     ZA_PRIV_DEFINE_GROWABLE_VECTOR_OPERATIONS;
 
 
@@ -402,7 +386,10 @@ public:
         const auto count = static_cast<SizeT>(last - first);
 
         if (count > capacity() - size()) [[unlikely]] // cannot wrap around, unlike `size() + count > capacity()`
-            return growAndInsertRange(index, first, count);
+        {
+            growAndInsert(index, first, count);
+            return m_data + index;
+        }
 
         TItem* const hole = m_data + index;
 

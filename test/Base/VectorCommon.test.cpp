@@ -569,6 +569,19 @@ TEMPLATE_TEST_CASE("[Base] Vector family: element counts that overflow abort in 
         volatile za::SizeT count = static_cast<za::SizeT>(-1); // hidden from GCC's `-Wstringop-overflow`
         v.emplaceBackRange(v.data(), count);
     }));
+
+    if constexpr (ZA_IS_SAME(TestType, VectorCommonTest::IntVector))
+    {
+        // No real range is that long, so its end is made up (`last - first == -1`, i.e. a count of `SIZE_MAX`)
+        CHECK(abortsProgram(+[]
+        {
+            TestType v;
+            v.pushBackMultiple(1, 2);
+
+            volatile za::UIntPtrT lastAddress = reinterpret_cast<za::UIntPtrT>(v.data()) - sizeof(int);
+            v.insert(v.begin(), v.data(), reinterpret_cast<const int*>(lastAddress));
+        }));
+    }
 }
 
 #endif

@@ -608,17 +608,23 @@ private:                                                                        
         adoptGrownStorage(newData, newCapacity, oldSize, newSize - oldSize);                                      \
     }                                                                                                             \
                                                                                                                   \
-    [[gnu::cold, gnu::noinline]] void growAndEmplaceBackRange(const TItem* const ptr, const SizeT count)          \
+    /* Grow, copying the `count` elements at `ptr` (which may point into `*this`) into a gap at `index` */        \
+    [[gnu::cold, gnu::noinline]] void growAndInsert(const SizeT index, const TItem* const ptr, const SizeT count) \
     {                                                                                                             \
-        ZA_ASSERT(count > 0u && ptr != nullptr); /* only called when growing, i.e. when appending something */    \
+        ZA_ASSERT(index <= size());                                                                               \
+        ZA_ASSERT(count > 0u && ptr != nullptr); /* only called when growing, i.e. when inserting something */    \
                                                                                                                   \
-        const SizeT  oldSize     = size();                                                                        \
-        const SizeT  minCapacity = priv::VectorUtils::checkedSizeSum(oldSize, count);                             \
+        const SizeT  minCapacity = priv::VectorUtils::checkedSizeSum(size(), count);                              \
         const SizeT  newCapacity = priv::VectorUtils::grownCapacity(capacity(), minCapacity);                     \
         TItem* const newData     = priv::VectorUtils::allocate<TItem>(newCapacity);                               \
                                                                                                                   \
-        priv::VectorUtils::copyRange(newData + oldSize, ptr, ptr + count);                                        \
-        adoptGrownStorage(newData, newCapacity, oldSize, count);                                                  \
+        priv::VectorUtils::copyRange(newData + index, ptr, ptr + count); /* the old storage is still alive */     \
+        adoptGrownStorage(newData, newCapacity, index, count);                                                    \
+    }                                                                                                             \
+                                                                                                                  \
+    [[gnu::always_inline]] void growAndEmplaceBackRange(const TItem* const ptr, const SizeT count)                \
+    {                                                                                                             \
+        growAndInsert(size(), ptr, count);                                                                        \
     }                                                                                                             \
                                                                                                                   \
     static_assert(true)
