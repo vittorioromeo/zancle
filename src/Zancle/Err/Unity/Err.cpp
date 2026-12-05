@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Err/SignalErrHandler.hpp"
+
 #include "Zancle/Concurrency/AtomicMutex.hpp"
 #include "Zancle/Concurrency/LockGuard.hpp"
 
@@ -96,6 +98,19 @@ void emitErr(const char* const data, const za::SizeT size, const bool trailing)
     // `fflush` is a fast path.
     if (currentSinkFn == &defaultErrSink)
         std::fflush(stderr);
+}
+
+
+////////////////////////////////////////////////////////////
+void tryPrintStackTraceForFatalSignal()
+{
+#ifdef ZA_ENABLE_STACK_TRACES
+    if (!sinkMutex().tryLock())
+        return;
+
+    za::priv::printStackTrace();
+    sinkMutex().unlock();
+#endif
 }
 
 
