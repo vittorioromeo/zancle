@@ -46,6 +46,11 @@ if (TARGET SDL3-static)
     target_compile_options(SDL3-static PRIVATE "-w" "-pthread")
     set_target_properties(SDL3-static PROPERTIES UNITY_BUILD OFF)
     target_link_libraries(SDL3-static PRIVATE Threads::Threads)
+
+    # Linked into the shared zancle-window
+    if(BUILD_SHARED_LIBS)
+        set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    endif()
 endif()
 
 if (TARGET SDL3-dynamic)

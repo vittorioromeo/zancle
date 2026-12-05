@@ -27,7 +27,7 @@ target_sources(imgui PUBLIC
     FILE_SET public_headers
     TYPE HEADERS
     BASE_DIRS ${imgui_SOURCE_DIR}
-    FILES ${imgui_SOURCE_DIR}/imgui.h)
+    FILES ${imgui_SOURCE_DIR}/imgui.h ${imgui_SOURCE_DIR}/imconfig.h)
 
 target_include_directories(imgui SYSTEM PUBLIC
     $<BUILD_INTERFACE:${imgui_SOURCE_DIR}>
@@ -50,4 +50,5 @@ endif()
 install(TARGETS imgui EXPORT ZancleImGui${_imgui_config_name}Targets FILE_SET public_headers)
 
 target_link_libraries(zancle-imgui PRIVATE ImGui::ImGui)
-target_compile_definitions(zancle-imgui PUBLIC IMGUI_USER_CONFIG="${PROJECT_SOURCE_DIR}/include/Zancle/ImGui/ImConfigZancle.hpp")
+# Found through the include path, so it also resolves in an install
+target_compile_definitions(zancle-imgui PUBLIC IMGUI_USER_CONFIG="Zancle/ImGui/ImConfigZancle.hpp")

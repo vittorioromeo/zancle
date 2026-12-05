@@ -13,7 +13,7 @@ if(PROJECT_IS_TOP_LEVEL)
         set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)
     endif()
 
-    find_package(Zancle 3.1.0 EXACT CONFIG REQUIRED COMPONENTS Graphics Network Audio)
+    find_package(Zancle 3.1.0 EXACT CONFIG REQUIRED COMPONENTS ImGui Graphics Network Audio)
 endif()
 
 add_executable(test-zancle-install Install.cpp)
