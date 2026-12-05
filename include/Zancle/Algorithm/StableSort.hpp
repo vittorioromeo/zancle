@@ -58,8 +58,8 @@ inline constexpr void mergeWithoutBuffer(const RandomIt first, const RandomIt mi
 
     const RandomIt newMiddle = ::za::rotate(firstCut, middle, secondCut);
 
-    mergeWithoutBuffer(first, firstCut, newMiddle, comp);
-    mergeWithoutBuffer(newMiddle, secondCut, last, comp);
+    ::za::priv::mergeWithoutBuffer(first, firstCut, newMiddle, comp);
+    ::za::priv::mergeWithoutBuffer(newMiddle, secondCut, last, comp);
 }
 
 
@@ -75,14 +75,14 @@ inline constexpr void stableSortImpl(const RandomIt first, const RandomIt last, 
 
     const RandomIt middle = first + (last - first) / 2;
 
-    stableSortImpl(first, middle, comp);
-    stableSortImpl(middle, last, comp);
+    ::za::priv::stableSortImpl(first, middle, comp);
+    ::za::priv::stableSortImpl(middle, last, comp);
 
     // Already in order (e.g. presorted input): nothing to merge
     if (!comp(*middle, *(middle - 1)))
         return;
 
-    mergeWithoutBuffer(first, middle, last, comp);
+    ::za::priv::mergeWithoutBuffer(first, middle, last, comp);
 }
 
 } // namespace za::priv

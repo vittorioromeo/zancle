@@ -177,8 +177,8 @@ struct Value
 
 
 ////////////////////////////////////////////////////////////
-// Same signatures as the `za` algorithms, found by ADL for `Value*` iterators (like `std::rotate` for
-// `std::vector` iterators): an unqualified call between `za` algorithms would be ambiguous
+// Same signatures as the `za` algorithms and their `priv` helpers, found by ADL for `Value*` iterators (like
+// `std::rotate` for `std::vector` iterators): an unqualified call between `za` algorithms would be ambiguous
 // clang-format off
 template <typename A, typename B> void iterSwap(A, B);
 template <typename It> It rotate(It, It, It);
@@ -193,6 +193,11 @@ template <typename It> void heapSort(It, It, auto&&);
 template <typename It> void quickSort(It, It, auto&&);
 template <typename It> void stableSort(It, It, auto&&);
 template <typename It> void nthElement(It, It, It, auto&&);
+template <typename It> It partitionAroundMedianOfThree(It, It, auto&&);
+template <typename It> void quickSortImpl(It, It, int, auto&&);
+template <typename It> void mergeWithoutBuffer(It, It, It, auto&&);
+template <typename It> void stableSortImpl(It, It, auto&&);
+template <typename It, typename D, typename P> It stablePartitionImpl(It, D, P&);
 // clang-format on
 
 } // namespace AlgorithmAdlTest
@@ -1033,6 +1038,7 @@ TEST_CASE("[Base] Algorithm/*.hpp - calls between algorithms do not use ADL")
     CHECK(values[10].v == 5);
 
     za::swapRanges(first, first + 10, first + 10);
+    CHECK(za::stablePartition(first, last, [](const Value& x) { return x.v >= 5; }) == first + 10);
     CHECK(za::removeIf(first, last, [](const Value& x) { return x.v < 5; }) == first + 10);
 
     za::Vector<Value> vector{{1}, {2}, {3}};

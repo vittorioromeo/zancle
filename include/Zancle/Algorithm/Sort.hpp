@@ -241,19 +241,19 @@ inline constexpr void quickSortImpl(RandomIt first, RandomIt last, int depthLimi
             return;
         }
 
-        const RandomIt i = partitionAroundMedianOfThree(first, last, comp);
+        const RandomIt i = ::za::priv::partitionAroundMedianOfThree(first, last, comp);
 
         // --- Tail-call optimization ---
         // Recurse on the smaller partition and loop on the larger one
         // to limit recursion depth to O(log n).
         if ((i - first) < (last - (i + 1)))
         {
-            quickSortImpl(first, i, depthLimit, comp);
+            ::za::priv::quickSortImpl(first, i, depthLimit, comp);
             first = i + 1; // loop on the larger right part
         }
         else
         {
-            quickSortImpl(i + 1, last, depthLimit, comp);
+            ::za::priv::quickSortImpl(i + 1, last, depthLimit, comp);
             last = i; // loop on the larger left part
         }
     }
