@@ -14,6 +14,17 @@
     ////////////////////////////////////////////////////////////
     #define ZA_ADD_LVALUE_REFERENCE(...) __add_lvalue_reference(__VA_ARGS__)
 
+namespace za::priv
+{
+////////////////////////////////////////////////////////////
+template <typename T>
+struct AddLvalueReferenceImpl
+{
+    using type = ZA_ADD_LVALUE_REFERENCE(T);
+};
+
+} // namespace za::priv
+
 #else
 
 ////////////////////////////////////////////////////////////
@@ -51,6 +62,10 @@ namespace za
 {
 ////////////////////////////////////////////////////////////
 template <typename T>
+#if defined(__GNUC__) && !defined(__clang__) // GCC rejects builtin traits in function signatures
+using AddLvalueReference = typename priv::AddLvalueReferenceImpl<T>::type;
+#else
 using AddLvalueReference = ZA_ADD_LVALUE_REFERENCE(T);
+#endif
 
 } // namespace za

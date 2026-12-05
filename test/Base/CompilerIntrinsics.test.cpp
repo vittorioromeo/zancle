@@ -2,6 +2,7 @@
 
 #include "Zancle/Base/CpuRelax.hpp"
 #include "Zancle/Base/IsConstantEvaluated.hpp"
+#include "Zancle/Base/Strnlen.hpp"
 
 
 namespace
@@ -39,4 +40,11 @@ TEST_CASE("[Base] Base/CpuRelax.hpp")
         ZA_CPU_RELAX();
     else
         ZA_CPU_RELAX();
+}
+
+
+TEST_CASE("[Base] Base/Strnlen.hpp")
+{
+    STATIC_CHECK(ZA_STRNLEN("hello", 3) == 3);
+    STATIC_CHECK(ZA_STRNLEN("hello", 16) == 5);
 }

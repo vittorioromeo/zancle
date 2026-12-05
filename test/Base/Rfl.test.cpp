@@ -199,6 +199,14 @@ concept CanGetField = requires(T&& t) { za::rfl::getField<0>(static_cast<T&&>(t)
 template <typename T>
 concept CanForEachField = requires(T&& t) { za::rfl::forEachField(static_cast<T&&>(t), [](auto&) {}); };
 
+////////////////////////////////////////////////////////////
+// `FieldType` in a signature: GCC rejects builtin traits there, when emitting the function
+template <typename T>
+za::rfl::FieldType<0, T> getFirstField(T& obj)
+{
+    return za::rfl::getField<0>(obj);
+}
+
 }; // namespace
 
 
@@ -375,6 +383,9 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp")
         STATIC_CHECK(za::isSame<za::rfl::FieldType<2, S3>, char>);
         STATIC_CHECK(za::isSame<za::rfl::FieldType<0, SWithPtrRef>, int*>);
         STATIC_CHECK(za::isSame<za::rfl::FieldType<1, SWithPtrRef>, const char*>);
+
+        S3 s3{1, 2.f, 'c'};
+        CHECK(getFirstField(s3) == 1);
     }
 
     SECTION("TieAsFieldNamesTuple")

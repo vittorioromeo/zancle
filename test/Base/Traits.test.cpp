@@ -1,3 +1,8 @@
+#include "Tst/Tst.hpp"
+
+#include "Zancle/Base/TypePackElement.hpp"
+
+#include "Zancle/Trait/AddLvalueReference.hpp"
 #include "Zancle/Trait/AddPointer.hpp"
 #include "Zancle/Trait/CommonType.hpp"
 #include "Zancle/Trait/Conditional.hpp"
@@ -215,6 +220,12 @@ struct Custom2
     }
 };
 
+struct NonMovable
+{
+    NonMovable()             = default;
+    NonMovable(NonMovable&&) = delete;
+};
+
 } // namespace TraitsTest
 } // namespace
 
@@ -389,6 +400,7 @@ static_assert(za::isVoid<volatile void>);
 static_assert(za::isVoid<const volatile void>);
 static_assert(!za::isVoid<void*>);
 static_assert(!za::isVoid<int>);
+static_assert(!ZA_IS_VOID(Pair<void, void>)); // commas in the argument
 
 static_assert(za::isPointer<int*>);
 static_assert(za::isPointer<int* const>);
@@ -411,6 +423,7 @@ static_assert(!za::isFunction<void>);
 static_assert(!za::isFunction<int[3]>);
 static_assert(!za::isFunction<TraitsTest::Custom0>);
 static_assert(!za::isFunction<decltype([] {})>);
+static_assert(!ZA_IS_FUNCTION(int*)); // `const` applies to the pointer, not to `int`
 
 static_assert(za::referenceConvertsFromTemporary<const int&, int>);   // prvalue: materialized as a temporary
 static_assert(za::referenceConvertsFromTemporary<int&&, int>);        // prvalue: materialized as a temporary
@@ -431,6 +444,9 @@ static_assert(!za::isInvocableR<int (*)(), const int&>);   // would dangle
 static_assert(!za::isInvocableR<long& (*)(), const int&>); // would dangle (converted temporary)
 static_assert(!za::isInvocableR<int (*)(int), int>);       // wrong arguments
 static_assert(!za::isInvocableR<int, int>);                // not callable
+static_assert(za::isInvocableR<TraitsTest::NonMovable (*)(), TraitsTest::NonMovable>); // no move: guaranteed elision
+static_assert(za::isInvocableR<const TraitsTest::NonMovable (*)(), TraitsTest::NonMovable>);
+static_assert(!za::isInvocableR<TraitsTest::NonMovable& (*)(), TraitsTest::NonMovable>); // would copy
 
 static_assert(za::isMemberPointer<int TraitsTest::Custom0::*>);
 static_assert(za::isMemberPointer<int TraitsTest::Custom0::* const>);
@@ -667,3 +683,33 @@ static_assert(za::isSame<za::MakeUnsigned<const TraitsTest::E128>, const __uint1
 #endif
 
 } // namespace
+
+
+namespace
+{
+namespace TraitsTest // for unity builds
+{
+////////////////////////////////////////////////////////////
+// In a signature: GCC rejects builtin traits there, when emitting the function
+template <typename T, typename E>
+    requires(sizeof(za::RemoveCVRef<T>) > 0)
+bool takesTraitAliases(za::Decay<T>,
+                       za::RemoveReference<T>,
+                       za::RemoveCV<T>,
+                       za::AddPointer<T>,
+                       za::AddLvalueReference<T>,
+                       za::UnderlyingType<E>,
+                       za::TypePackElement<1, E, T>)
+{
+    return true;
+}
+
+} // namespace TraitsTest
+} // namespace
+
+
+TEST_CASE("[Base] Trait aliases in function signatures")
+{
+    const int i = 0;
+    CHECK(TraitsTest::takesTraitAliases<const int&, TraitsTest::E>(i, i, i, &i, i, {}, i));
+}

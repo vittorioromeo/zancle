@@ -89,7 +89,6 @@ Pair(A, B) -> Pair<A, B>;
 template <typename A, typename B>
 [[nodiscard, gnu::always_inline]] constexpr auto makePair(A&& a, B&& b)
 {
-    // `Decay` in the body: GCC rejects built-in traits in function signatures
     return Pair<Decay<A>, Decay<B>>{ZA_FORWARD(a), ZA_FORWARD(b)};
 }
 

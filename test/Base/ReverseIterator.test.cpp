@@ -7,6 +7,8 @@
 
 #include "Zancle/Vocabulary/Span.hpp"
 
+#include "Zancle/Trait/IsConvertible.hpp"
+
 #include <algorithm>
 
 
@@ -94,6 +96,11 @@ TEST_CASE("[Base] Base/ReverseIterator.hpp")
 
         za::Vector<int> empty;
         CHECK(za::rbegin(empty) == za::rend(empty));
+
+        // Converts to an iterator over `const` elements, but not the other way around
+        const za::ReverseIterator<const int> constFirst = za::rbegin(vector);
+        CHECK(constFirst == za::rbegin(vector));
+        STATIC_CHECK(!za::isConvertible<za::ReverseIterator<const int>, za::ReverseIterator<int>>);
 
         // Usable by standard algorithms: sorting the reversed range sorts the vector in descending order
         za::Vector<int> numbers{3, 1, 4, 1, 5, 9, 2, 6};

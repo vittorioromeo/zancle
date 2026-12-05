@@ -461,7 +461,7 @@ template <SizeT I, typename T>
 ///
 ////////////////////////////////////////////////////////////
 template <SizeT I, typename T>
-using FieldType = ZA_REMOVE_REFERENCE(decltype(getField<I>(declVal<T&>())));
+using FieldType = za::RemoveReference<decltype(getField<I>(declVal<T&>()))>;
 
 
 ////////////////////////////////////////////////////////////
