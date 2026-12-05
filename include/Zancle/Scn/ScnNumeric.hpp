@@ -201,7 +201,7 @@ template <typename T, ScnSource S>
             {
                 append();
 
-                while (c && (priv::isDigit(*c) || (*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') || *c == '_'))
+                while (c && priv::isNanSequenceChar(*c))
                     append();
 
                 if (c && *c == ')')

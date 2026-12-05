@@ -20,9 +20,17 @@
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline constexpr bool isDigit(const char c) noexcept
+[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr bool isDigit(const char c) noexcept
 {
     return c >= '0' && c <= '9';
+}
+
+
+////////////////////////////////////////////////////////////
+// A character of the `n-char-sequence` in `nan(n-char-sequence)`
+[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr bool isNanSequenceChar(const char c) noexcept
+{
+    return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
 }
 
 
