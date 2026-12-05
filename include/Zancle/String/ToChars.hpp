@@ -13,7 +13,6 @@
 #include "Zancle/Base/Clzll.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/MulWide.hpp"
-#include "Zancle/Base/Signbit.hpp"
 
 #include "Zancle/Trait/IsFloatingPoint.hpp"
 #include "Zancle/Trait/IsIntegral.hpp"
@@ -359,13 +358,11 @@ template <typename T>
 ///
 /// `long double` values are formatted through `double`.
 ///
-/// NaN and infinities are detected from the bit pattern, so they are also
-/// handled under `-ffinite-math-only` (implied by `-ffast-math`).
+/// The sign, NaN and infinities are read from the bit pattern, so they are
+/// also handled under `-ffast-math` (which implies `-ffinite-math-only` and
+/// `-fno-signed-zeros`).
 ///
 /// \pre `precision >= 0 && precision <= 10` (otherwise `nullptr` is returned).
-///
-/// Under `-fno-signed-zeros` (also implied by `-ffast-math`), the compiler
-/// may drop the sign of negative zero: GCC then writes `"0.00"`.
 ///
 /// \return Pointer one past the last written character, or `nullptr` if the
 ///         buffer is too small or `precision` is out of range.
@@ -418,8 +415,9 @@ template <typename T>
             return p;
         }
 
-        // Sign via signbit so `-0.0` keeps its sign (matches `std::to_chars`).
-        if (ZA_SIGNBIT(value))
+        // Sign from the bits so `-0.0` keeps its sign (matches `std::to_chars`), also under
+        // `-fno-signed-zeros`, where GCC folds `ZA_SIGNBIT(value)` to `value < 0`.
+        if ((bits >> 63) != 0u)
         {
             if (p >= last)
                 return nullptr;

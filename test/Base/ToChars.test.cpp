@@ -324,16 +324,15 @@ TEST_CASE("[Base] ToChars.hpp")
         CHECK_FLOAT_CONVERSION(doubleFromBits(0xFF'F0'00'00'00'00'00'00ull), "-inf", 6);
     }
 
-#if !__FINITE_MATH_ONLY__
-    // Under `-ffast-math`, GCC drops the sign of negative zero (see the `toChars` note on `-fno-signed-zeros`).
     SECTION("Special values: negative zero")
     {
-        // Negative zero preserves its sign (matches `std::to_chars`)
-        CHECK_FLOAT_CONVERSION(-0.0, "-0.000000", 6);
-        CHECK_FLOAT_CONVERSION(-0.0, "-0.00", 2);
-        CHECK_FLOAT_CONVERSION(-0.0, "-0", 0);
+        const double negativeZero = ToCharsTest::doubleFromBits(0x80'00'00'00'00'00'00'00ull);
+
+        // Negative zero preserves its sign (matches `std::to_chars`), also under `-ffast-math`
+        CHECK_FLOAT_CONVERSION(negativeZero, "-0.000000", 6);
+        CHECK_FLOAT_CONVERSION(negativeZero, "-0.00", 2);
+        CHECK_FLOAT_CONVERSION(negativeZero, "-0", 0);
     }
-#endif
 
     SECTION("Banker's rounding (round-half-to-even)")
     {
