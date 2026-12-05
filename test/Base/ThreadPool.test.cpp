@@ -11,6 +11,7 @@
 
 #include "Zancle/Container/Vector.hpp"
 
+#include "Zancle/Base/ScopeGuard.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 #ifdef ALIGNED_ALLOCATION_UTIL_AVAILABLE
@@ -160,6 +161,81 @@ TEST_CASE("[Base] ThreadPool: postBulk and postCopies")
         }
 
         CHECK(result.loadRelaxed() == 1000);
+    }
+}
+
+
+TEST_CASE("[Base] ThreadPool: setWorkerSpin")
+{
+    struct Spin
+    {
+        int microseconds;
+        int maxSpinningWorkers;
+    };
+
+    ZA_SCOPE_GUARD({
+        za::ThreadPool::setWorkerSpin(za::ThreadPool::defaultWorkerSpinMicroseconds,
+                                      za::ThreadPool::defaultMaxSpinningWorkers);
+    });
+
+    SECTION("Rounds of tasks after short and long pauses all run, polling or not")
+    {
+        // Polling workers take some tasks while the others block (or are woken for nothing)
+        for (const Spin spin : {Spin{0, 0}, Spin{50, 0}, Spin{50, 1}, Spin{200, 2}, Spin{2000, 64}})
+        {
+            za::ThreadPool::setWorkerSpin(spin.microseconds, spin.maxSpinningWorkers);
+
+            za::Atomic<int> result{0};
+            int             expected = 0;
+
+            za::ThreadPool pool(4u);
+
+            for (int round = 0; round < 200; ++round)
+            {
+                const int count = round % 6;
+                pool.postCopies([&result] { result.fetchAddRelaxed(1); }, static_cast<za::SizeT>(count));
+                expected += count;
+
+                while (result.loadRelaxed() != expected)
+                    za::ThisThread::yield();
+
+                if (round % 10 == 9)
+                    za::ThisThread::sleepFor(za::milliseconds(1)); // let the pollers give up and block
+            }
+        }
+    }
+
+    SECTION("The idle hook runs after the polling, once per idle period")
+    {
+        static za::Atomic<int> hookCalls{0};
+        hookCalls.storeRelaxed(0);
+
+        za::ThreadPool::setWorkerSpin(2000, 1);
+        za::ThreadPool::setIdleHook([] { hookCalls.fetchAddRelaxed(1); }, 1);
+        ZA_SCOPE_GUARD({ za::ThreadPool::setIdleHook(nullptr, 0); });
+
+        {
+            za::ThreadPool pool(2u);
+
+            const auto waitForHookCalls = [](const int n)
+            {
+                const za::Clock clock;
+                while (hookCalls.loadRelaxed() < n && clock.getElapsedTime() < za::seconds(5))
+                    za::ThisThread::sleepFor(za::milliseconds(1));
+            };
+
+            waitForHookCalls(2); // each worker, once
+            CHECK(hookCalls.loadRelaxed() == 2);
+
+            za::Atomic<bool> ran{false};
+            pool.post([&ran] { ran.storeRelease(true); });
+
+            waitForHookCalls(3); // the worker that ran the task, once more
+            CHECK(ran.loadAcquire());
+
+            za::ThisThread::sleepFor(za::milliseconds(20));
+            CHECK(hookCalls.loadRelaxed() == 3);
+        }
     }
 }
 
