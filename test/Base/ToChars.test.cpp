@@ -5,6 +5,7 @@
 
 #include "Zancle/String/StringView.hpp"
 
+#include "Zancle/Base/BitCast.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Limits.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -34,6 +35,24 @@
         CHECK(end != nullptr);                                                               \
         CHECK(za::StringView(buffer, static_cast<za::SizeT>(end - buffer)) == expected_str); \
     } while (false)
+
+
+namespace
+{
+namespace ToCharsTest // for unity builds
+{
+////////////////////////////////////////////////////////////
+/// Helper: the `double` with the given bit pattern, built at runtime so that
+/// the release presets' `-ffast-math` cannot fold NaN, infinity or `-0.0`.
+////////////////////////////////////////////////////////////
+[[nodiscard]] double doubleFromBits(const za::U64 bits)
+{
+    const volatile za::U64 opaqueBits = bits;
+    return ZA_BIT_CAST(double, za::U64{opaqueBits});
+}
+
+} // namespace ToCharsTest
+} // namespace
 
 
 TEST_CASE("[Base] ToChars.hpp")
@@ -292,28 +311,28 @@ TEST_CASE("[Base] ToChars.hpp")
         CHECK_FLOAT_CONVERSION(0.7, "1", 0); // rint(0.7) is 1
     }
 
-#if !__FINITE_MATH_ONLY__
-    // These cases test behavior that `-ffinite-math-only` deliberately turns
-    // off: under that flag the compiler is allowed to assume NaN/inf never
-    // appear, and `numeric_limits<double>::infinity()` / `quiet_NaN()` (and
-    // even the `-0.0` literal) become UB. `toChars` documents the same
-    // precondition, so the special-value contract only applies when the flag
-    // is off.
-    SECTION("Special values: NaN, infinity, negative zero")
+    SECTION("Special values: NaN, infinity")
     {
+        using ToCharsTest::doubleFromBits;
+
         // NaN: "nan", no sign (matches `std::to_chars` / IEEE-754)
-        CHECK_FLOAT_CONVERSION(std::numeric_limits<double>::quiet_NaN(), "nan", 6);
+        CHECK_FLOAT_CONVERSION(doubleFromBits(0x7F'F8'00'00'00'00'00'00ull), "nan", 6);
+        CHECK_FLOAT_CONVERSION(doubleFromBits(0xFF'F8'00'00'00'00'00'00ull), "nan", 6);
 
         // +/- infinity
-        CHECK_FLOAT_CONVERSION(std::numeric_limits<double>::infinity(), "inf", 6);
-        CHECK_FLOAT_CONVERSION(-std::numeric_limits<double>::infinity(), "-inf", 6);
-
-        // Negative zero preserves its sign (matches `std::to_chars`)
-        CHECK_FLOAT_CONVERSION(-0.0, "-0.000000", 6);
-        CHECK_FLOAT_CONVERSION(-0.0, "-0.00", 2);
-        CHECK_FLOAT_CONVERSION(-0.0, "-0", 0);
+        CHECK_FLOAT_CONVERSION(doubleFromBits(0x7F'F0'00'00'00'00'00'00ull), "inf", 6);
+        CHECK_FLOAT_CONVERSION(doubleFromBits(0xFF'F0'00'00'00'00'00'00ull), "-inf", 6);
     }
-#endif
+
+    SECTION("Special values: negative zero")
+    {
+        const double negativeZero = ToCharsTest::doubleFromBits(0x80'00'00'00'00'00'00'00ull);
+
+        // Negative zero preserves its sign (matches `std::to_chars`), also under `-ffast-math`
+        CHECK_FLOAT_CONVERSION(negativeZero, "-0.000000", 6);
+        CHECK_FLOAT_CONVERSION(negativeZero, "-0.00", 2);
+        CHECK_FLOAT_CONVERSION(negativeZero, "-0", 0);
+    }
 
     SECTION("Banker's rounding (round-half-to-even)")
     {

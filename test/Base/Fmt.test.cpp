@@ -4,9 +4,11 @@
 
 #include "Zancle/Fmt/Fmt.hpp"
 
+#include "Zancle/Fmt/FmtAppendMixin.hpp"
 #include "Zancle/Fmt/FmtArgDefaultAlign.hpp"
 #include "Zancle/Fmt/FmtResult.hpp"
 #include "Zancle/Fmt/FmtSink.hpp"
+#include "Zancle/Fmt/FmtSinkRef.hpp"
 #include "Zancle/Fmt/FmtSpec.hpp"
 #include "Zancle/Fmt/FmtToString.hpp"
 
@@ -14,6 +16,8 @@
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
+#include "Zancle/Base/BitCast.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/NonDeduced.hpp"
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Strlen.hpp"
@@ -38,6 +42,17 @@ template <typename... Args>
     if (end == nullptr)
         return {};
     return za::StringView{buffer, static_cast<za::SizeT>(end - buffer)};
+}
+
+
+////////////////////////////////////////////////////////////
+/// Helper: the `double` with the given bit pattern, built at runtime so that
+/// the release presets' `-ffast-math` cannot fold NaN, infinity or `-0.0`.
+////////////////////////////////////////////////////////////
+[[nodiscard]] double doubleFromBits(const za::U64 bits)
+{
+    const volatile za::U64 opaqueBits = bits;
+    return ZA_BIT_CAST(double, za::U64{opaqueBits});
 }
 
 
@@ -322,11 +337,8 @@ TEST_CASE("[Base] Fmt.hpp - zero flag {:0N}")
     SECTION("Content that does not start with a digit is space-padded")
     {
         CHECK(za::fmtToString("[{:05}]", "ab") == za::String{"[   ab]"});
-
-#if !__FINITE_MATH_ONLY__
-        CHECK(za::fmtToString("[{:06}]", std::numeric_limits<double>::infinity()) == za::String{"[   inf]"});
-        CHECK(za::fmtToString("[{:06}]", -std::numeric_limits<double>::infinity()) == za::String{"[  -inf]"});
-#endif
+        CHECK(za::fmtToString("[{:06}]", doubleFromBits(0x7F'F0'00'00'00'00'00'00ull)) == za::String{"[   inf]"});
+        CHECK(za::fmtToString("[{:06}]", doubleFromBits(0xFF'F0'00'00'00'00'00'00ull)) == za::String{"[  -inf]"});
     }
 
     SECTION("Braces are not fill characters")
@@ -794,6 +806,57 @@ struct RetryTag
 
     return za::FmtResult::Ok;
 }
+
+
+////////////////////////////////////////////////////////////
+// Propagates `Overflow` from a nested fixed-size sink, which no outer capacity can fix.
+////////////////////////////////////////////////////////////
+struct NestedOverflowTag
+{
+    int* attemptCount;
+};
+
+[[nodiscard]] inline za::FmtResult fmtArg(za::FmtSink& sink, const NestedOverflowTag& t, const za::FmtSpec&) noexcept
+{
+    ++*t.attemptCount;
+
+    char        tmp[4];
+    za::FmtSink local{tmp, sizeof(tmp)};
+    ZA_FMT_TRY(local.fmt("{}", 123'456));
+
+    return sink.append(tmp, local.size());
+}
+
+
+////////////////////////////////////////////////////////////
+struct CountingSink
+{
+    za::String out;
+    int        appendCount = 0;
+
+    void append(const char* const data, const za::SizeT n)
+    {
+        out += za::StringView{data, n};
+        ++appendCount;
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+enum class IntEnum : int
+{
+    One = 1
+};
+
+enum class CharEnum : char
+{
+    X = 'x'
+};
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
+concept HasFmtArg = requires(za::FmtSink& sink, const T& value) { za::fmtArg(sink, value, za::FmtSpec{}); };
 } // namespace customtypes
 } // anonymous namespace
 
@@ -1210,3 +1273,121 @@ TEST_CASE("[Base] Fmt.hpp - composition + width interaction")
         CHECK(za::fmtToString("[{:>10}]", v) == za::String{"[    [7, 8]]"});
     }
 }
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - copying a non-const FmtSinkRef refers to the original sink")
+{
+    za::String     out;
+    za::FmtSinkRef ref{out};
+    za::FmtSinkRef copy = ref;
+
+    CHECK(copy.sink() == &out);
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - NaN and infinity")
+{
+    CHECK(za::fmtToString("{}", doubleFromBits(0x7F'F8'00'00'00'00'00'00ull)) == za::String{"nan"});
+    CHECK(za::fmtToString("{}", doubleFromBits(0xFF'F8'00'00'00'00'00'00ull)) == za::String{"nan"});
+    CHECK(za::fmtToString("{}", doubleFromBits(0x7F'F0'00'00'00'00'00'00ull)) == za::String{"inf"});
+    CHECK(za::fmtToString("[{:5}]", doubleFromBits(0xFF'F0'00'00'00'00'00'00ull)) == za::String{"[ -inf]"});
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - printLn into a sink is a single append")
+{
+    customtypes::CountingSink sink;
+
+    SECTION("Literal")
+    {
+        za::printLn(sink, "hello");
+        CHECK(sink.out == za::String{"hello\n"});
+        CHECK(sink.appendCount == 1);
+    }
+
+    SECTION("Formatted")
+    {
+        za::printLn(sink, "a{}b", 1);
+        CHECK(sink.out == za::String{"a1b\n"});
+        CHECK(sink.appendCount == 1);
+    }
+
+    SECTION("Heap fallback")
+    {
+        int attemptCount = 0;
+        za::printLn(sink, "{}", customtypes::RetryTag{&attemptCount});
+        CHECK(sink.out.size() == 601u);
+        CHECK(sink.out.data()[600] == '\n');
+        CHECK(sink.appendCount == 1);
+    }
+
+    SECTION("Formatter failure appends nothing")
+    {
+        za::printLn(sink, "{}", customtypes::FailTag{});
+        CHECK(sink.appendCount == 0);
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - overflow from a nested sink is not retried")
+{
+    int        attemptCount = 0;
+    za::String out          = "prefix";
+
+    CHECK(za::fmtTo(out, "{}", customtypes::NestedOverflowTag{&attemptCount}) == za::FmtResult::Failed);
+    CHECK(attemptCount == 2); // scratch buffer, then one heap attempt
+    CHECK(out == za::String{"prefix"});
+
+    attemptCount = 0;
+    CHECK(za::fmtArgTo(out, customtypes::NestedOverflowTag{&attemptCount}) == za::FmtResult::Failed);
+    CHECK(attemptCount == 2);
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - fmtArgTo and appendArg")
+{
+    za::String out;
+
+    CHECK(za::fmtArgTo(out, 42) == za::FmtResult::Ok);
+    CHECK(za::fmtArgTo(out, "-") == za::FmtResult::Ok);
+    out.appendArg(1.5);
+    CHECK(out == za::String{"42-1.500000"});
+
+    int attemptCount = 0;
+    CHECK(za::fmtArgTo(out, customtypes::RetryTag{&attemptCount}) == za::FmtResult::Ok);
+    CHECK(attemptCount == 2);
+    CHECK(out.size() == 11u + 600u);
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Fmt.hpp - enums format as their underlying type")
+{
+    using customtypes::CharEnum;
+    using customtypes::IntEnum;
+
+    static_assert(za::fmtArgDefaultAlign<IntEnum> == '>');
+    static_assert(za::fmtArgDefaultAlign<CharEnum> == '<');
+
+    CHECK(za::fmtToString("{}", IntEnum::One) == za::String{"1"});
+    CHECK(za::fmtToString("[{:3}]", IntEnum::One) == za::String{"[  1]"});
+    CHECK(za::fmtToString("[{:3}]", CharEnum::X) == za::String{"[x  ]"});
+}
+
+
+////////////////////////////////////////////////////////////
+// Only the types whose numeric `fmtArg` is instantiated in the library are formattable;
+// the others are rejected at compile time instead of failing to link.
+static_assert(customtypes::HasFmtArg<int> && customtypes::HasFmtArg<unsigned long long>);
+static_assert(customtypes::HasFmtArg<char> && customtypes::HasFmtArg<bool>);
+static_assert(customtypes::HasFmtArg<float> && customtypes::HasFmtArg<long double>);
+static_assert(!customtypes::HasFmtArg<char8_t> && !customtypes::HasFmtArg<char16_t>);
+static_assert(!customtypes::HasFmtArg<char32_t> && !customtypes::HasFmtArg<wchar_t>);
+#ifdef __SIZEOF_INT128__
+static_assert(!customtypes::HasFmtArg<__int128_t> && !customtypes::HasFmtArg<__uint128_t>);
+#endif

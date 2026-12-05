@@ -12,10 +12,7 @@
 #include "Zancle/Base/BitCast.hpp"
 #include "Zancle/Base/Clzll.hpp"
 #include "Zancle/Base/IntTypes.hpp"
-#include "Zancle/Base/IsInf.hpp"
-#include "Zancle/Base/IsNan.hpp"
 #include "Zancle/Base/MulWide.hpp"
-#include "Zancle/Base/Signbit.hpp"
 
 #include "Zancle/Trait/IsFloatingPoint.hpp"
 #include "Zancle/Trait/IsIntegral.hpp"
@@ -361,14 +358,11 @@ template <typename T>
 ///
 /// `long double` values are formatted through `double`.
 ///
-/// \pre `precision >= 0 && precision <= 10` (otherwise `nullptr` is returned).
-/// \pre `value` is finite when compiled with `-ffinite-math-only` (or
-///      `-ffast-math`, which implies it). Under that flag the compiler may
-///      legally fold `__builtin_isnan` / `__builtin_isinf` to `false`, so
-///      NaN/inf inputs would silently produce garbage output.
+/// The sign, NaN and infinities are read from the bit pattern, so they are
+/// also handled under `-ffast-math` (which implies `-ffinite-math-only` and
+/// `-fno-signed-zeros`).
 ///
-/// Under `-fno-signed-zeros` (also implied by `-ffast-math`), the compiler
-/// may drop the sign of negative zero: GCC then writes `"0.00"`.
+/// \pre `precision >= 0 && precision <= 10` (otherwise `nullptr` is returned).
 ///
 /// \return Pointer one past the last written character, or `nullptr` if the
 ///         buffer is too small or `precision` is out of range.
@@ -392,10 +386,25 @@ template <typename T>
     {
         char* p = first;
 
-#if !__FINITE_MATH_ONLY__
-        // NaN: emit "nan" with no sign. Under `-ffinite-math-only`, this branch folds
-        // to dead code: passing NaN under that flag is out of contract (see above).
-        if (ZA_ISNAN(value)) [[unlikely]]
+        // Not `ZA_ISNAN` / `ZA_ISINF`: `-ffinite-math-only` lets the compiler fold those to `false`.
+        constexpr U64 exponentMask = 0x7F'F0'00'00'00'00'00'00ull;
+        constexpr U64 mantissaMask = 0x00'0F'FF'FF'FF'FF'FF'FFull;
+
+        U64 bits = ZA_BIT_CAST(U64, value);
+
+#if __FINITE_MATH_ONLY__
+        // Clang still recognizes the bit checks below as a NaN test and folds it: hide the bits.
+        if !consteval
+        {
+            const volatile U64 opaqueBits = bits;
+            bits                          = opaqueBits;
+        }
+#endif
+
+        const bool isNanOrInf = (bits & exponentMask) == exponentMask;
+
+        // NaN: emit "nan" with no sign.
+        if (isNanOrInf && (bits & mantissaMask) != 0u) [[unlikely]]
         {
             if (last - p < 3)
                 return nullptr;
@@ -405,10 +414,10 @@ template <typename T>
             *p++ = 'n';
             return p;
         }
-#endif
 
-        // Sign via signbit so `-0.0` keeps its sign (matches `std::to_chars`).
-        if (ZA_SIGNBIT(value))
+        // Sign from the bits so `-0.0` keeps its sign (matches `std::to_chars`), also under
+        // `-fno-signed-zeros`, where GCC folds `ZA_SIGNBIT(value)` to `value < 0`.
+        if ((bits >> 63) != 0u)
         {
             if (p >= last)
                 return nullptr;
@@ -417,9 +426,8 @@ template <typename T>
             value = -value;
         }
 
-#if !__FINITE_MATH_ONLY__
         // Infinity: emit "inf" after any sign already written.
-        if (ZA_ISINF(value)) [[unlikely]]
+        if (isNanOrInf) [[unlikely]]
         {
             if (last - p < 3)
                 return nullptr;
@@ -429,7 +437,6 @@ template <typename T>
             *p++ = 'f';
             return p;
         }
-#endif
 
         // From `2^53` onwards, doubles are integers (possibly beyond 64 bits): no fractional digits
         constexpr double twoTo53 = 9'007'199'254'740'992.0;
