@@ -13,6 +13,8 @@
 
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Concurrency/Thread.hpp"
+
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 
@@ -29,6 +31,13 @@
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
 #include <string>
+
+#ifdef ZA_SYSTEM_LINUX
+    #include "Zancle/IO/FileInputStream.hpp"
+
+    #include <fcntl.h>
+    #include <unistd.h>
+#endif
 
 
 using za::testing::TemporaryFile;
@@ -787,11 +796,11 @@ namespace
 namespace IOReviewTest // for unity builds
 {
 ////////////////////////////////////////////////////////////
-[[nodiscard]] za::Path withTemporarySuffix(const za::Path& path)
+[[nodiscard]] za::SizeT countEntries(const za::Path& directory)
 {
-    za::Path result = path;
-    result += ".za-tmp";
-    return result;
+    za::SizeT count = 0u;
+    (void)directory.forEachEntry([&](const za::Path&) { ++count; });
+    return count;
 }
 
 
@@ -832,20 +841,21 @@ private:
 TEST_CASE("[System] za::writeToFile atomicity")
 {
     using namespace za::literals;
-    using IOReviewTest::withTemporarySuffix;
+    using IOReviewTest::countEntries;
 
     SECTION("Replaces existing contents and leaves no temporary file behind")
     {
-        const TemporaryFile temporaryFile("old contents, longer than the new ones");
-        const za::Path&     path = temporaryFile.getPath();
+        const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         path = directory.getPath() / za::Path{"file.txt"};
 
+        CHECK(za::writeToFile(path, "old contents, longer than the new ones"_sv));
         CHECK(za::writeToFile(path, "new"_sv));
 
         za::String contents;
         CHECK(za::readFromFile(path, contents));
         CHECK(contents == "new");
 
-        CHECK(!withTemporarySuffix(path).exists());
+        CHECK(countEntries(directory.getPath()) == 1u);
     }
 
     SECTION("Fails in a missing directory, leaving nothing behind")
@@ -854,23 +864,71 @@ TEST_CASE("[System] za::writeToFile atomicity")
 
         CHECK(!za::writeToFile(path, "data"_sv));
         CHECK(!path.exists());
-        CHECK(!withTemporarySuffix(path).exists());
     }
 
     SECTION("Fails if the target is a directory, which is left untouched")
     {
         const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         target = directory.getPath() / za::Path{"target"};
 
-        CHECK(za::writeToFile(directory.getPath() / za::Path{"inner.txt"}, "inner"_sv));
+        REQUIRE(target.createLeafDirectory());
 
-        CHECK(!za::writeToFile(directory.getPath(), "data"_sv));
-        CHECK(directory.getPath().isDirectory());
-        CHECK(!withTemporarySuffix(directory.getPath()).exists());
+        CHECK(!za::writeToFile(target, "data"_sv));
+        CHECK(target.isDirectory());
+        CHECK(countEntries(directory.getPath()) == 1u);
+    }
+
+    SECTION("Concurrent writers never mix their contents")
+    {
+        // Each call writes its own temporary file, so the last rename wins with a complete payload
+        const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         path = directory.getPath() / za::Path{"shared.txt"};
+
+        const za::String longPayload(1024u * 1024u, 'A');
+        const za::String shortPayload(64u * 1024u, 'B');
+
+        for (int round = 0; round < 50; ++round)
+        {
+            bool longOk  = false;
+            bool shortOk = false;
+
+            za::Thread longWriter{[&] { longOk = za::writeToFile(path, longPayload); }};
+            za::Thread shortWriter{[&] { shortOk = za::writeToFile(path, shortPayload); }};
+
+            longWriter.join();
+            shortWriter.join();
+
+            CHECK(longOk);
+            CHECK(shortOk);
+
+            za::String contents;
+            REQUIRE(za::readFromFile(path, contents));
+            CHECK((contents == longPayload || contents == shortPayload));
+        }
+
+        CHECK(countEntries(directory.getPath()) == 1u);
+    }
+
+#ifdef ZA_SYSTEM_LINUX
+    SECTION("A symbolic link at a predictable temporary name is not followed")
+    {
+        const IOReviewTest::TemporaryDirectory directory;
+        const za::Path                         victim = directory.getPath() / za::Path{"victim.txt"};
+        const za::Path                         target = directory.getPath() / za::Path{"target.cfg"};
+
+        REQUIRE(za::writeToFile(victim, "victim"_sv));
+
+        za::Path link = target;
+        link += ".za-tmp";
+        REQUIRE(::symlink(victim.c_str(), link.c_str()) == 0);
+
+        CHECK(za::writeToFile(target, "new"_sv));
 
         za::String contents;
-        CHECK(za::readFromFile(directory.getPath() / za::Path{"inner.txt"}, contents));
-        CHECK(contents == "inner");
+        CHECK(za::readFromFile(victim, contents));
+        CHECK(contents == "victim");
     }
+#endif
 }
 
 
@@ -1021,3 +1079,88 @@ TEST_CASE("[System] File names are UTF-8 in every API")
 
     CHECK(path.removeFromDisk());
 }
+
+
+#ifdef ZA_SYSTEM_LINUX
+TEST_CASE("[System] za::readFromFile of files whose size is not known up front")
+{
+    using namespace za::literals;
+
+    SECTION("/proc file (reported size 0)")
+    {
+        za::String contents;
+        CHECK(za::readFromFile(za::Path{"/proc/self/status"}, contents));
+        CHECK(za::StringView{contents}.startsWith("Name:"_sv));
+    }
+
+    SECTION("sysfs file (reported size 4096, shorter contents)")
+    {
+        const za::Path path{"/sys/devices/system/cpu/online"};
+
+        if (path.exists())
+        {
+            za::Vector<char> contents;
+            CHECK(za::readFromFile(path, contents));
+            CHECK(!contents.empty());
+            CHECK(contents.size() < 4096u);
+        }
+    }
+
+    SECTION("Pipes holding more than one read chunk")
+    {
+        std::string payload;
+        for (int i = 0; i < 10'000; ++i)
+            payload += static_cast<char>('a' + i % 26);
+
+        // `/dev/fd` path of a pipe holding `payload`, which fits in the pipe buffer (64 KiB), so nothing blocks
+        int        fds[2]{};
+        const auto makeFilledPipe = [&]
+        {
+            REQUIRE(::pipe(fds) == 0);
+            REQUIRE(::write(fds[1], payload.data(), payload.size()) == static_cast<::ssize_t>(payload.size()));
+            ::close(fds[1]);
+            return za::Path{"/dev/fd/" + std::to_string(fds[0])};
+        };
+
+        za::String string;
+        CHECK(za::readFromFile(makeFilledPipe(), string));
+        CHECK(za::StringView{string} == za::StringView{payload});
+        ::close(fds[0]);
+
+        za::Vector<char> vector;
+        vector.pushBack('>');
+        CHECK(za::appendFromFile(makeFilledPipe(), vector));
+        CHECK(za::StringView{vector} == za::StringView{">" + payload});
+        ::close(fds[0]);
+    }
+}
+
+
+TEST_CASE("[System] Files are opened with close-on-exec")
+{
+    const TemporaryFile temporaryFile("data");
+    const za::Path&     path = temporaryFile.getPath();
+
+    // `open` returns the lowest free descriptor, so each file below gets `fd`
+    const int fd = ::dup(STDERR_FILENO);
+    ::close(fd);
+
+    {
+        auto optFile = za::OutFile::open(path, za::FileOpenMode::bin | za::FileOpenMode::app);
+        REQUIRE(optFile.hasValue());
+        CHECK(::fcntl(fd, F_GETFD) == FD_CLOEXEC);
+    }
+
+    {
+        auto optFile = za::InFile::open(path, za::FileOpenMode::bin);
+        REQUIRE(optFile.hasValue());
+        CHECK(::fcntl(fd, F_GETFD) == FD_CLOEXEC);
+    }
+
+    {
+        auto optStream = za::FileInputStream::open(path);
+        REQUIRE(optStream.hasValue());
+        CHECK(::fcntl(fd, F_GETFD) == FD_CLOEXEC);
+    }
+}
+#endif

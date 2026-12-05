@@ -24,19 +24,31 @@ namespace za
 ////////////////////////////////////////////////////////////
 std::FILE* openFile(const Path& filename, const char* const mode)
 {
+    // `fopen` modes are short ASCII strings (e.g. "rb", "w+b"). The appended flag keeps the file
+    // from leaking into child processes (`O_CLOEXEC` on POSIX, non-inheritable handle on Windows).
 #ifdef ZA_SYSTEM_WINDOWS
-    // `fopen` modes are short ASCII strings (e.g. "rb", "w+b")
-    wchar_t wideMode[8]{};
+    using ModeChar                     = wchar_t;
+    constexpr ModeChar closeOnExecFlag = L'N';
+#else
+    using ModeChar                     = char;
+    constexpr ModeChar closeOnExecFlag = 'e';
+#endif
 
-    for (int i = 0; mode[i] != '\0'; ++i)
+    ModeChar fullMode[8]{};
+
+    int i = 0;
+    for (; mode[i] != '\0'; ++i)
     {
-        ZA_ASSERT(i < 7 && "unexpectedly long `fopen` mode");
-        wideMode[i] = static_cast<wchar_t>(mode[i]);
+        ZA_ASSERT(i < 6 && "unexpectedly long `fopen` mode");
+        fullMode[i] = static_cast<ModeChar>(mode[i]);
     }
 
-    return ::_wfopen(filename.c_str(), wideMode);
+    fullMode[i] = closeOnExecFlag;
+
+#ifdef ZA_SYSTEM_WINDOWS
+    return ::_wfopen(filename.c_str(), fullMode);
 #else
-    return std::fopen(filename.c_str(), mode);
+    return std::fopen(filename.c_str(), fullMode);
 #endif
 }
 
