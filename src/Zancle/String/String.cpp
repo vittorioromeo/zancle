@@ -10,6 +10,8 @@
 
 #include "Zancle/Container/Priv/VectorUtils.hpp"
 
+#include "Zancle/Math/MinMaxMacros.hpp"
+
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/Memcpy.hpp"
@@ -45,9 +47,12 @@ namespace za
 ////////////////////////////////////////////////////////////
 void String::grow(const SizeT minCapacity)
 {
-    const SizeT oldCapacity   = capacity();
-    const SizeT newCapacity   = oldCapacity + oldCapacity / 2u + 8u;
+    const SizeT oldCapacity   = capacity(); // at most `maxCapacity`, so the growth below cannot wrap around
+    const SizeT newCapacity   = ZA_MIN(oldCapacity + oldCapacity / 2u + 8u, HeapCapacityCodec::maxCapacity);
     const SizeT finalCapacity = newCapacity > minCapacity ? newCapacity : minCapacity;
+
+    if (finalCapacity > HeapCapacityCodec::maxCapacity) [[unlikely]] // also keeps `finalCapacity + 1u` from wrapping
+        priv::VectorUtils::sizeOverflow();
 
     char* newData = priv::VectorUtils::allocate<char>(finalCapacity + 1u); // +1 for null terminator
 
@@ -76,6 +81,9 @@ void String::createFrom(const char* const cStr, const SizeT count)
     }
     else
     {
+        if (count > HeapCapacityCodec::maxCapacity) [[unlikely]] // also keeps `count + 1` from wrapping around
+            priv::VectorUtils::sizeOverflow();
+
         char* const newData = priv::VectorUtils::allocate<char>(count + 1);
         ZA_MEMCPY(newData, cStr, count);
         setHeap(newData, count, count);

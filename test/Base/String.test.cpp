@@ -1,3 +1,4 @@
+#include "AbortUtil.hpp"
 #include "AllocationFailureUtil.hpp"
 #include "StringifyStringViewUtil.hpp" // IWYU pragma: keep
 #include "StringifyZbStringUtil.hpp"   // IWYU pragma: keep
@@ -100,6 +101,7 @@ TEST_CASE("[Base] Base/String.hpp")
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{24u}));
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{1u << 23}));
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U32{(1u << 31) - 1u}));
+        STATIC_CHECK(za::priv::StringHeapCapacityCodec<za::U32>::maxCapacity == (1u << 31) - 1u);
 
         STATIC_CHECK(heapCapacityEncodingRoundTrips(za::U64{24u}));
         STATIC_CHECK(heapCapacityEncodingRoundTrips((za::U64{1u} << 63) - 1u));
@@ -1865,3 +1867,21 @@ TEST_CASE("[Base] String.hpp - repeated characters, member swap, positional comp
         CHECK(s.compare("hello world") == 0);
     }
 }
+
+
+#ifdef ABORT_UTIL_AVAILABLE
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] String: capacities too large to store abort in all builds")
+{
+    CHECK(abortsProgram(+[] { za::String{}.reserve(static_cast<za::SizeT>(-1)); }));
+
+    CHECK(abortsProgram(+[]
+    {
+        volatile za::SizeT count = static_cast<za::SizeT>(-1); // hidden from GCC's `-Wstringop-overflow`
+
+        [[maybe_unused]] const za::String s{"x", count};
+    }));
+}
+
+#endif

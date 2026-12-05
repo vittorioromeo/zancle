@@ -41,6 +41,8 @@ namespace za::priv
 template <typename Word>
 struct StringHeapCapacityCodec
 {
+    static constexpr Word maxCapacity = Word(-1) >> 1u; // the flag takes one bit
+
 #if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
     static constexpr unsigned char flagInLastByte = 0x01u;
     static constexpr Word          flagMask       = Word{1u};
