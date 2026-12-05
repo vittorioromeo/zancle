@@ -1,3 +1,4 @@
+#include "AbortUtil.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/Err/Err.hpp"
@@ -6,6 +7,16 @@
 #include "Zancle/String/StringView.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
+
+#ifdef ABORT_UTIL_AVAILABLE
+    #include <csignal>
+
+namespace za::priv
+{
+// Declared in the private `src/Zancle/Err/SignalErrHandler.hpp`, which is not on the test include path.
+ZA_SYSTEM_API void installSignalErrHandler() noexcept;
+} // namespace za::priv
+#endif
 
 
 namespace
@@ -103,3 +114,29 @@ TEST_CASE("[System] priv::errMsg")
         CHECK(sink.captured.size() >= big.size());
     }
 }
+
+
+#ifdef ABORT_UTIL_AVAILABLE
+////////////////////////////////////////////////////////////
+TEST_CASE("[System] priv::installSignalErrHandler")
+{
+    SECTION("The process terminates with the original signal")
+    {
+        CHECK(terminationSignalOf([]
+        {
+            za::priv::installSignalErrHandler();
+            std::raise(SIGFPE);
+        }) == SIGFPE);
+    }
+
+    SECTION("A fatal signal raised while the err mutex is held terminates instead of hanging")
+    {
+        CHECK(terminationSignalOf([]
+        {
+            za::priv::installSignalErrHandler();
+            za::priv::setErrSink([](void*, const char*, za::SizeT) { std::raise(SIGSEGV); }, nullptr);
+            za::priv::errMsg("crashes inside the sink");
+        }) == SIGSEGV);
+    }
+}
+#endif
