@@ -4,7 +4,7 @@
 # Usage
 # -----
 #
-# When you try to locate the Zancle libraries, you must specify which modules you want to use (System, Window, Graphics, Network, Audio, Main).
+# When you try to locate the Zancle libraries, you must specify which modules you want to use (System, GLUtils, Window, Graphics, ImGui, Network, Audio, Main).
 # If none is given, no imported target will be created and you won't be able to link to Zancle libraries.
 # example:
 #   find_package(Zancle COMPONENTS Graphics Window System) # find the graphics, window and system modules
@@ -23,6 +23,11 @@
 # example:
 #   set(ZA_STATIC_LIBRARIES ON)
 #   find_package(Zancle 3 COMPONENTS Network System)
+#
+# The installed targets carry ZA_ENABLE_LIFETIME_TRACKING, which must match between Zancle and your code.
+# If it was left at its default (on in Debug, off otherwise) and only one configuration of Zancle is
+# installed, build your project in that same configuration, or install both Debug and Release.
+# Otherwise linking fails with an undefined zancleInternalAbiCheckLifetimeTracking* symbol.
 #
 # When searching for Zancle with find_package(), keep in mind that it will also find versions which are
 # in development (i.e. between two released versions), if you have them in your search path.
@@ -44,19 +49,20 @@
 # ------
 #
 # This script defines the following variables:
-# - For each specified module XXX (System, Window, Graphics, Network, Audio, Main):
+# - For each specified module XXX (System, GLUtils, Window, Graphics, ImGui, Network, Audio, Main):
 #   - ZA_XXX_FOUND:  true if either the debug or release library of the xxx module is found
 # - Zancle_FOUND:    true if all the required modules are found
 #
 # And the following targets:
-# - For each specified module XXX (System, Window, Graphics, Network, Audio, Main):
+# - For each specified module XXX (System, GLUtils, Window, Graphics, ImGui, Network, Audio, Main):
 #   - Zancle::XXX
 # The Zancle targets are the same for both Debug and Release build configurations and will automatically provide
 # correct settings based on your currently active build configuration. The Zancle targets name also do not change
 # when using dynamic or static Zancle libraries.
 #
 # When linking against a Zancle target, you do not need to specify indirect dependencies. For example, linking
-# against Zancle::Graphics will also automatically link against Zancle::Window and Zancle::System.
+# against Zancle::Graphics will also automatically link against Zancle::GLUtils, Zancle::Window and Zancle::System.
+# Requesting a component also loads the components it depends on (e.g. Graphics loads System, GLUtils and Window).
 #
 # example:
 #   find_package(Zancle 3 COMPONENTS Graphics Audio REQUIRED)
@@ -69,7 +75,7 @@ if(NOT Zancle_FIND_COMPONENTS)
     message(FATAL_ERROR "find_package(Zancle) called with no component")
 endif()
 
-set(ZA_SUPPORTED_COMPONENTS Audio Graphics Main Network System Window)
+set(ZA_SUPPORTED_COMPONENTS Audio GLUtils Graphics ImGui Main Network System Window)
 
 foreach(component ${Zancle_FIND_COMPONENTS})
     if(NOT component IN_LIST ZA_SUPPORTED_COMPONENTS)
@@ -99,8 +105,14 @@ set(FIND_ZANCLE_COMPONENTS_SORTED "")
 if("Audio" IN_LIST Zancle_FIND_COMPONENTS)
     list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "Audio")
 endif()
+if("GLUtils" IN_LIST Zancle_FIND_COMPONENTS)
+    list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "GLUtils")
+endif()
 if("Graphics" IN_LIST Zancle_FIND_COMPONENTS)
-    list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "Window" "Graphics")
+    list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "GLUtils" "Window" "Graphics")
+endif()
+if("ImGui" IN_LIST Zancle_FIND_COMPONENTS)
+    list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "GLUtils" "Window" "Graphics" "ImGui")
 endif()
 if("Main" IN_LIST Zancle_FIND_COMPONENTS)
     list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "Main")
@@ -112,7 +124,7 @@ if("System" IN_LIST Zancle_FIND_COMPONENTS)
     list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System")
 endif()
 if("Window" IN_LIST Zancle_FIND_COMPONENTS)
-    list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "Window")
+    list(APPEND FIND_ZANCLE_COMPONENTS_SORTED "System" "GLUtils" "Window")
 endif()
 list(REMOVE_DUPLICATES FIND_ZANCLE_COMPONENTS_SORTED)
 
