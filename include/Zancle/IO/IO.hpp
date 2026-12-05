@@ -42,9 +42,15 @@ namespace za
 ///
 /// The data is written to a new temporary file next to `filename` (same
 /// name, plus a unique `.za-tmp-*` suffix), which then replaces `filename`
-/// via a rename. Readers (and a crash, or a full disk) therefore never
-/// observe a partially-written file: `filename` holds either its old
-/// contents or the new ones. Every write, flush, and close error is detected.
+/// via a rename. Readers (and a crash of the program, or a full disk)
+/// therefore never observe a partially-written file: `filename` holds
+/// either its old contents or the new ones. Every write, flush, and close
+/// error is detected.
+///
+/// The data is not synced to the storage device (that can take tens of
+/// milliseconds), so this does not protect against an operating system
+/// crash or a power loss: afterwards, `filename` may be empty or hold
+/// partial contents.
 ///
 /// As the file is replaced, a symbolic link at `filename` is replaced by a
 /// regular file, and the new file has default permissions. Concurrent
