@@ -11,6 +11,7 @@
 
 #include "Zancle/Container/Vector.hpp"
 
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 #include <initializer_list>
@@ -236,7 +237,7 @@ TEST_CASE("[Base] ParallelFor.hpp")
         CHECK(total.loadRelaxed() == 1600u);
     }
 
-    SECTION("More nested calls than gates: the excess run on the calling thread")
+    SECTION("More nested calls than gates: all complete")
     {
         za::ThreadPool        pool(4u);
         za::ParallelForSlots  slots;
@@ -246,6 +247,70 @@ TEST_CASE("[Base] ParallelFor.hpp")
         ParallelForTest::nest(pool, slots, depth, total);
 
         CHECK(total.loadRelaxed() == 2u * static_cast<za::SizeT>(depth));
+    }
+
+    SECTION("A call made while the helper budget is used up gets its helper later")
+    {
+        za::ParallelForSlots slots;
+        za::Atomic<bool>     otherThreadRan{false};
+        bool                 budgetUsedUp     = false;
+        bool                 budgetFreed      = false;
+        bool                 helperPostedLate = false;
+
+        {
+            za::Atomic<bool> started{false};
+            za::Atomic<bool> release{false};
+            za::ThreadPool   pool(1u);
+
+            ParallelForTest::blockWorker(pool, started, release);
+
+            // Each call leaves its one helper queued behind the busy worker, until the budget is used up
+            for (za::SizeT i = 0u; i < za::ParallelForSlots::outstandingHelpersPerWorker; ++i)
+                za::parallelFor(pool, slots, 2u, [](za::SizeT, za::SizeT) {}, 1u);
+
+            budgetUsedUp = slots.getOutstandingHelpers() == za::ParallelForSlots::outstandingHelpersPerWorker &&
+                           slots.getSlotsInUse() == 0u;
+
+            const za::ThreadId caller = za::ThisThread::getId();
+
+            za::parallelFor(pool,
+                            slots,
+                            100u,
+                            [&](const za::SizeT begin, za::SizeT)
+            {
+                if (za::ThisThread::getId() != caller)
+                {
+                    otherThreadRan.storeRelease(true);
+                    return;
+                }
+
+                if (begin == 0u)
+                {
+                    // No helper could be posted: run the stale ones here, which frees the budget
+                    while (pool.tryRunPendingTask())
+                        ;
+
+                    budgetFreed = slots.getOutstandingHelpers() == 0u && slots.getSlotsInUse() == 1u;
+                }
+                else if (begin == 1u)
+                {
+                    // Posted after the first chunk: let the worker run it, and wait for it to do a chunk
+                    helperPostedLate = slots.getOutstandingHelpers() == 1u;
+                    release.storeRelease(true);
+
+                    while (helperPostedLate && !otherThreadRan.loadAcquire())
+                        za::ThisThread::yield();
+                }
+            },
+                            1u);
+        } // joins the worker
+
+        CHECK(budgetUsedUp);
+        CHECK(budgetFreed);
+        CHECK(helperPostedLate);
+        CHECK(otherThreadRan.loadAcquire());
+        CHECK(slots.getOutstandingHelpers() == 0u);
+        CHECK(slots.getSlotsInUse() == 0u);
     }
 
     SECTION("Concurrent calls from multiple threads")
@@ -564,6 +629,9 @@ void checkWakeStrategy()
             allCorrect &= visited.loadRelaxed() == 32u;
         }
 
+        CHECK(slots.getSlotsInUse() == 0u);
+        const za::U64 outstanding = slots.getOutstandingHelpers();
+
         // Only helpers are queued: run them here, counting them
         za::SizeT queuedHelpers = 0u;
         while (pool.tryRunPendingTask())
@@ -572,6 +640,8 @@ void checkWakeStrategy()
         CHECK(allCorrect);
         CHECK(queuedHelpers > 0u);
         CHECK(queuedHelpers <= za::ParallelForSlots::outstandingHelpersPerWorker * nWorkers); // 10,000 without a bound
+        CHECK(queuedHelpers == outstanding);
+        CHECK(slots.getOutstandingHelpers() == 0u);
 
         release.storeRelease(true);
     }
