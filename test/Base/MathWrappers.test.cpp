@@ -6,6 +6,7 @@
 #include "Zancle/Math/Atan2.hpp"
 #include "Zancle/Math/Cbrt.hpp"
 #include "Zancle/Math/Ceil.hpp"
+#include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Copysign.hpp"
 #include "Zancle/Math/Cos.hpp"
 #include "Zancle/Math/Cosh.hpp"
@@ -29,6 +30,7 @@
 #include "Zancle/Math/Sin.hpp"
 #include "Zancle/Math/Sqrt.hpp"
 #include "Zancle/Math/Tan.hpp"
+#include "Zancle/Math/Tanh.hpp"
 #include "Zancle/Math/Trunc.hpp"
 
 #include "Zancle/Base/BitCast.hpp"
@@ -82,6 +84,7 @@ TEMPLATE_TEST_CASE("[Base] Math wrappers", "", float, double, long double)
         STATIC_CHECK(za::isSame<decltype(za::hypot(T{}, T{})), T>);
         STATIC_CHECK(za::isSame<decltype(za::copysign(T{}, T{})), T>);
         STATIC_CHECK(za::isSame<decltype(za::trunc(T{})), T>);
+        STATIC_CHECK(za::isSame<decltype(za::tanh(T{})), T>);
     }
 
     SECTION("Trigonometric")
@@ -94,6 +97,7 @@ TEMPLATE_TEST_CASE("[Base] Math wrappers", "", float, double, long double)
         CHECK(static_cast<double>(za::atan(opaque(T{1}))) == approx<T>(0.7853981633974483));
         CHECK(static_cast<double>(za::atan2(opaque(T{1}), opaque(T{-1}))) == approx<T>(2.356194490192345));
         CHECK(static_cast<double>(za::cosh(opaque(T{1}))) == approx<T>(1.5430806348152437));
+        CHECK(static_cast<double>(za::tanh(opaque(T{0.5}))) == approx<T>(0.46211715726000974));
     }
 
     SECTION("Exponential and logarithmic")
@@ -171,6 +175,8 @@ TEST_CASE("[Base] Math limit constants")
     STATIC_CHECK(ZA_DOUBLE_MAX == std::numeric_limits<double>::max());
     STATIC_CHECK(ZA_LONG_DOUBLE_MAX == std::numeric_limits<long double>::max());
     STATIC_CHECK(ZA_FLOAT_EPSILON == std::numeric_limits<float>::epsilon());
+    STATIC_CHECK(za::piDouble == 3.141592653589793);
+    STATIC_CHECK(static_cast<float>(za::piDouble) == za::pi);
 }
 
 
