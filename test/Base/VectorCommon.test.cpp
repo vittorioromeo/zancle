@@ -1,3 +1,4 @@
+#include "AbortUtil.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/Container/InPlaceVector.hpp"
@@ -474,7 +475,7 @@ TEST_CASE("[Base] Vector family: traits")
 ////////////////////////////////////////////////////////////
 TEST_CASE("[Base] InPlaceVector: checked operations accept exactly full capacity")
 {
-    // Exceeding the capacity aborts (even in release builds), so only the boundary is tested here
+    // Exceeding the capacity aborts (even in release builds): see the test below
 
     SECTION("Constructors")
     {
@@ -514,6 +515,76 @@ TEST_CASE("[Base] InPlaceVector: checked operations accept exactly full capacity
         CHECK(v.back() == 8);
     }
 }
+
+
+#ifdef ABORT_UTIL_AVAILABLE
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Base] InPlaceVector: checked operations abort past full capacity")
+{
+    using Vec = za::InPlaceVector<int, 4>;
+
+    CHECK(abortsProgram(+[] { [[maybe_unused]] const Vec v(5u); }));
+    CHECK(abortsProgram(+[] { Vec{}.reserve(5u); }));
+    CHECK(abortsProgram(+[] { Vec{}.resize(5u); }));
+    CHECK(abortsProgram(+[] { Vec{1, 2, 3, 4}.pushBack(5); }));
+    CHECK(abortsProgram(+[] { Vec{1, 2, 3, 4}.reserveMore(1u); }));
+    CHECK(abortsProgram(+[] { Vec{1, 2, 3, 4}.pushBackMultiple(5); }));
+
+    CHECK(abortsProgram(+[]
+    {
+        Vec v{1, 2, 3, 4};
+        v.emplaceBackRange(v.data(), 1u);
+    }));
+}
+
+
+////////////////////////////////////////////////////////////
+TEMPLATE_TEST_CASE("[Base] Vector family: element counts that overflow abort in all builds",
+                   "",
+                   VectorCommonTest::IntVector,
+                   VectorCommonTest::IntSmallVector,
+                   VectorCommonTest::IntInPlaceVector)
+{
+    // The size in bytes of more than `maxCount` ints wraps around
+    static constexpr za::SizeT maxCount = static_cast<za::SizeT>(-1) / sizeof(int);
+
+    CHECK(abortsProgram(+[] { [[maybe_unused]] const TestType v(maxCount + 1u); }));
+    CHECK(abortsProgram(+[] { TestType{}.reserve(maxCount + 1u); }));
+    CHECK(abortsProgram(+[] { TestType{}.resize(maxCount + 1u); }));
+
+    // `size() + count` wraps around
+    CHECK(abortsProgram(+[]
+    {
+        TestType v;
+        v.pushBackMultiple(1, 2);
+        v.reserveMore(static_cast<za::SizeT>(-1));
+    }));
+
+    CHECK(abortsProgram(+[]
+    {
+        TestType v;
+        v.pushBackMultiple(1, 2);
+
+        volatile za::SizeT count = static_cast<za::SizeT>(-1); // hidden from GCC's `-Wstringop-overflow`
+        v.emplaceBackRange(v.data(), count);
+    }));
+
+    if constexpr (ZA_IS_SAME(TestType, VectorCommonTest::IntVector))
+    {
+        // No real range is that long, so its end is made up (`last - first == -1`, i.e. a count of `SIZE_MAX`)
+        CHECK(abortsProgram(+[]
+        {
+            TestType v;
+            v.pushBackMultiple(1, 2);
+
+            volatile za::UIntPtrT lastAddress = reinterpret_cast<za::UIntPtrT>(v.data()) - sizeof(int);
+            v.insert(v.begin(), v.data(), reinterpret_cast<const int*>(lastAddress));
+        }));
+    }
+}
+
+#endif
 
 
 ////////////////////////////////////////////////////////////

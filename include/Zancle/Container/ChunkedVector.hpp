@@ -74,7 +74,8 @@ namespace za
 /// slots. Existing elements are never relocated, so pointers/references
 /// to elements remain valid across insertions. Consequently, inserting
 /// or resizing from a reference to an existing element (e.g.
-/// `resize(n, v[0])` or `pushBack(v[0])`) is supported.
+/// `resize(n, v[0])` or `pushBack(v[0])`) is supported. Element counts
+/// too large to store abort the program in all builds.
 ///
 ///     pushBack / emplaceBack  -- amortized O(1)
 ///     operator[]              -- O(1)
@@ -116,8 +117,7 @@ private:
     ////////////////////////////////////////////////////////////
     [[nodiscard, gnu::always_inline]] static constexpr SizeT sizeToBlockCount(const SizeT n) noexcept
     {
-        ZA_ASSERT(n <= static_cast<SizeT>(-1) - blockMask); // `n + blockMask` must not wrap around
-        return (n + blockMask) >> blockShift;
+        return priv::VectorUtils::checkedSizeSum(n, blockMask) >> blockShift;
     }
 
 
@@ -743,7 +743,8 @@ public:
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] void reserveMore(const SizeT n)
     {
-        reserve(m_size + n);
+        if (n > capacity() - m_size) [[unlikely]] // cannot wrap around, unlike `m_size + n > capacity()`
+            reserveImpl(priv::VectorUtils::checkedSizeSum(m_size, n));
     }
 
 

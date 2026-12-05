@@ -43,6 +43,7 @@ namespace za
 ///   old storage, so their arguments may reference existing elements
 ///   (e.g. `v.pushBack(v[0])`, `v.resize(n, v[0])`,
 ///   `v.emplaceBackRange(v.data(), v.size())`).
+/// - Element counts too large to store abort the program in all builds.
 /// - `Vector` is itself trivially relocatable.
 /// - Trivially relocatable element types are moved with `memcpy` rather
 ///   than per-element move constructors.
@@ -103,22 +104,6 @@ private:
         m_data        = newData;
         m_endSize     = newData + oldSize + gapCount;
         m_endCapacity = newData + newCapacity;
-    }
-
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Grow, copying the `count` elements starting at `ptr` (which may point into `*this`) into a gap at `index`
-    ///
-    ////////////////////////////////////////////////////////////
-    [[gnu::cold, gnu::noinline]] TItem* growAndInsertRange(const SizeT index, const TItem* const ptr, const SizeT count)
-    {
-        const SizeT  newCapacity = priv::VectorUtils::grownCapacity(capacity(), size() + count);
-        TItem* const newData     = priv::VectorUtils::allocate<TItem>(newCapacity);
-
-        priv::VectorUtils::copyRange(newData + index, ptr, ptr + count); // the old storage is still alive
-        adoptGrownStorage(newData, newCapacity, index, count);
-
-        return newData + index;
     }
 
 
@@ -401,7 +386,10 @@ public:
         const auto count = static_cast<SizeT>(last - first);
 
         if (count > capacity() - size()) [[unlikely]] // cannot wrap around, unlike `size() + count > capacity()`
-            return growAndInsertRange(index, first, count);
+        {
+            growAndInsert(index, first, count);
+            return m_data + index;
+        }
 
         TItem* const hole = m_data + index;
 
@@ -585,7 +573,10 @@ public:
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline, gnu::flatten]] TItem*& reserveMore(const SizeT n)
     {
-        return reserve(size() + n);
+        if (n > capacity() - size()) [[unlikely]] // cannot wrap around, unlike `size() + n > capacity()`
+            reserveImpl(priv::VectorUtils::checkedSizeSum(size(), n));
+
+        return m_endSize;
     }
 
 
