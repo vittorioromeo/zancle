@@ -119,9 +119,8 @@ String::String(const String& other) : String{other.data(), other.size()}
 
 
 ////////////////////////////////////////////////////////////
-String::String(String&& other) noexcept : m_rep{}
+String::String(String&& other) noexcept : m_rep{other.m_rep}
 {
-    ZA_MEMCPY(&m_rep, &other.m_rep, sizeof(m_rep));
     other.resetToEmptySso(); // prevent double-free, and keep `other.cStr()` terminated
 }
 
@@ -146,7 +145,7 @@ String& String::operator=(String&& other) noexcept
     if (!isSso())
         priv::VectorUtils::deallocate(m_rep.heap.data, getHeapCapacity() + 1u);
 
-    ZA_MEMCPY(&m_rep, &other.m_rep, sizeof(m_rep));
+    m_rep = other.m_rep;
     other.resetToEmptySso(); // prevent double-free, and keep `other.cStr()` terminated
 
     return *this;
