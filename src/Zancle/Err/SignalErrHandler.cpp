@@ -7,8 +7,6 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Err/SignalErrHandler.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Base/SizeT.hpp"
 
 #include <csignal>
