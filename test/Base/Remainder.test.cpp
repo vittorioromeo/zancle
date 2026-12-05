@@ -8,10 +8,10 @@
 #include "Zancle/Math/Nextafter.hpp"
 
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/Limits.hpp"
 #include "Zancle/Base/Memcmp.hpp"
 
 #include <initializer_list>
-#include <limits>
 
 #include <cmath>
 #include <csetjmp>
@@ -189,7 +189,7 @@ TEST_CASE("[Base] Base/Remainder.hpp")
             CHECK(failsAssertion(remainderFn, -2147483904.f, 1.f)); // next float below `-2^31`
 
     #if !__FINITE_MATH_ONLY__
-            CHECK(failsAssertion(remainderFn, std::numeric_limits<float>::quiet_NaN(), 360.f));
+            CHECK(failsAssertion(remainderFn, ZA_FLOAT_NAN, 360.f));
     #endif
         }
 
