@@ -1,3 +1,4 @@
+#include "AbortUtil.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/Err/Err.hpp"
@@ -7,12 +8,7 @@
 
 #include "Zancle/Base/SizeT.hpp"
 
-#if defined(ZA_SYSTEM_LINUX_OR_BSD) || defined(ZA_SYSTEM_MACOS)
-    #include <fcntl.h>
-    #include <sys/resource.h>
-    #include <sys/wait.h>
-    #include <unistd.h>
-
+#ifdef ABORT_UTIL_AVAILABLE
     #include <csignal>
 
 namespace za::priv
@@ -120,52 +116,24 @@ TEST_CASE("[System] priv::errMsg")
 }
 
 
-#if defined(ZA_SYSTEM_LINUX_OR_BSD) || defined(ZA_SYSTEM_MACOS)
-namespace
-{
-////////////////////////////////////////////////////////////
-// Run `fn` in a child process with the fatal-signal handlers installed, and
-// return the signal that terminated it (`SIGALRM` if it hung)
-[[nodiscard]] int terminationSignalOfChild(void (*fn)())
-{
-    const pid_t pid = ::fork();
-    REQUIRE(pid != -1);
-
-    if (pid == 0)
-    {
-        const rlimit noCoreDump{0u, 0u};
-        (void)::setrlimit(RLIMIT_CORE, &noCoreDump);
-        (void)::alarm(10u);
-
-        // Keep the handler's message and stack trace out of the test output.
-        (void)::dup2(::open("/dev/null", O_WRONLY), STDERR_FILENO);
-
-        za::priv::installSignalErrHandler();
-        fn();
-
-        ::_exit(0);
-    }
-
-    int status = 0;
-    REQUIRE(::waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFSIGNALED(status));
-    return WTERMSIG(status);
-}
-} // namespace
-
-
+#ifdef ABORT_UTIL_AVAILABLE
 ////////////////////////////////////////////////////////////
 TEST_CASE("[System] priv::installSignalErrHandler")
 {
     SECTION("The process terminates with the original signal")
     {
-        CHECK(terminationSignalOfChild([] { std::raise(SIGFPE); }) == SIGFPE);
+        CHECK(terminationSignalOf([]
+        {
+            za::priv::installSignalErrHandler();
+            std::raise(SIGFPE);
+        }) == SIGFPE);
     }
 
     SECTION("A fatal signal raised while the err mutex is held terminates instead of hanging")
     {
-        CHECK(terminationSignalOfChild([]
+        CHECK(terminationSignalOf([]
         {
+            za::priv::installSignalErrHandler();
             za::priv::setErrSink([](void*, const char*, za::SizeT) { std::raise(SIGSEGV); }, nullptr);
             za::priv::errMsg("crashes inside the sink");
         }) == SIGSEGV);
