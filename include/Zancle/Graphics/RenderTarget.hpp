@@ -997,18 +997,23 @@ private:
     /// \param renderStatesTransform Transform to use for the MVP matrix
     /// \param viewTransform         View transform to use for the MVP matrix
     /// \param usedShader            Shader whose built-in MVP uniforms are updated
+    /// \param forceUpload           Upload the values even if they are the last uploaded ones
     ///
     ////////////////////////////////////////////////////////////
-    void setupDrawMVP(const Transform& renderStatesTransform, const Transform& viewTransform, const Shader& usedShader);
+    void setupDrawMVP(const Transform& renderStatesTransform,
+                      const Transform& viewTransform,
+                      const Shader&    usedShader,
+                      bool             forceUpload);
 
     ////////////////////////////////////////////////////////////
     /// \brief Setup environment for drawing: texture
     ///
-    /// \param states     Render states to use for drawing
-    /// \param usedShader Shader whose built-in `za_u_invTextureSize` uniform is updated
+    /// \param states      Render states to use for drawing
+    /// \param usedShader  Shader whose built-in `za_u_invTextureSize` uniform is updated
+    /// \param forceUpload Upload the value even if it is the last uploaded one
     ///
     ////////////////////////////////////////////////////////////
-    void setupDrawTexture(const RenderStates& states, const Shader& usedShader);
+    void setupDrawTexture(const RenderStates& states, const Shader& usedShader, bool forceUpload);
 
     ////////////////////////////////////////////////////////////
     /// \brief Clean up environment after drawing

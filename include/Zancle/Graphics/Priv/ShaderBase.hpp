@@ -682,6 +682,7 @@ private:
     mutable za::Array<float, 3> m_lastUploadedMVPRow0{};        //!< Last uploaded `za_u_mvpRow0` value
     mutable za::Array<float, 3> m_lastUploadedMVPRow1{};        //!< Last uploaded `za_u_mvpRow1` value
     mutable za::Array<float, 2> m_lastUploadedInvTextureSize{}; //!< Last uploaded `za_u_invTextureSize` value
+    mutable unsigned int        m_lastUploadContextId{0u}; //!< GL context that uploaded the values above, `0` if none
 
     bool m_hasBuiltInUniformMVPRow0;        //!< Whether the shader has the built-in `za_u_mvpRow0` uniform
     bool m_hasBuiltInUniformMVPRow1;        //!< Whether the shader has the built-in `za_u_mvpRow1` uniform
@@ -763,6 +764,12 @@ private:
 /// The special `Shader::CurrentTexture` argument maps the
 /// given \p sampler2D uniform to the current texture of the
 /// object being drawn (which cannot be known in advance).
+///
+/// If several windows draw with the same shader, activate the window that
+/// draws next with `setActive()` and set the uniforms again, even if their
+/// values did not change since the last window drew. Every window has its own
+/// OpenGL context, and some drivers (e.g. Mesa) do not show a value that was
+/// set in one context to another context that already used the shader.
 ///
 /// To apply a shader to a drawable, you must pass it as an
 /// additional parameter to the `RenderWindow::draw` function:

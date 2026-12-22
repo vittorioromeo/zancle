@@ -482,6 +482,7 @@ Shader& Shader::operator=(Shader&& rhs) noexcept
     m_lastUploadedMVPRow0             = rhs.m_lastUploadedMVPRow0;
     m_lastUploadedMVPRow1             = rhs.m_lastUploadedMVPRow1;
     m_lastUploadedInvTextureSize      = rhs.m_lastUploadedInvTextureSize;
+    m_lastUploadContextId             = rhs.m_lastUploadContextId;
     m_hasBuiltInUniformMVPRow0        = rhs.m_hasBuiltInUniformMVPRow0;
     m_hasBuiltInUniformMVPRow1        = rhs.m_hasBuiltInUniformMVPRow1;
     m_hasBuiltInUniformInvTextureSize = rhs.m_hasBuiltInUniformInvTextureSize;

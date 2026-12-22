@@ -1947,6 +1947,49 @@ void main()
             CHECK(rt.getTexture().copyToImage().getPixel({20, 20}) == za::Color{200, 200, 200});
         }
 
+        SECTION("Views and texture sizes are applied after another context drew with the same shader")
+        {
+            // Mesa keeps the old values of uniforms in a context that already drew with a shader, when another context
+            // changes them: the first context has to upload them again, even if the values are the latest ones
+            const auto smallImage = za::Image::create({2u, 1u}, za::Color::Red).value();
+            auto       largeImage = za::Image::create({4u, 1u}, za::Color::Red).value();
+            largeImage.setPixel({2u, 0u}, za::Color::Green);
+
+            const auto smallTexture = za::Texture::loadFromImage(smallImage).value();
+            const auto largeTexture = za::Texture::loadFromImage(largeImage).value();
+
+            auto rtA = za::RenderTexture::create({40, 40}).value();
+            auto rtB = za::RenderTexture::create({40, 40}).value();
+
+            const auto draw = [&](za::RenderTexture& rt, const za::Texture& texture, const float viewCenterX)
+            {
+                rt.clear(za::Color::Black);
+                rt.draw(za::RectangleShape{{.position    = {5.f, 5.f},
+                                            .textureRect = {{2.f, 0.f}, {1.f, 1.f}},
+                                            .size        = {10.f, 10.f}}},
+                        za::RenderStates{.view = {.center = {viewCenterX, 20.f}, .size = {40.f, 40.f}}, .texture = &texture});
+                rt.display();
+            };
+
+            const auto check = [&](const za::RenderTexture& rt)
+            {
+                const auto image = rt.getTexture().copyToImage();
+                CHECK(image.getPixel({10, 10}) == za::Color::Black);
+                CHECK(image.getPixel({30, 10}) == za::Color::Green);
+            };
+
+            draw(rtA, smallTexture, 20.f);
+
+            {
+                TestContext other;
+                draw(rtB, largeTexture, 0.f);
+                check(rtB);
+            }
+
+            draw(rtA, largeTexture, 0.f);
+            check(rtA);
+        }
+
         SECTION("Persistent GL states are reset when an RT moves to a context already owned by another RT")
         {
             // When `setActive(true)` is called on a context whose slot in
