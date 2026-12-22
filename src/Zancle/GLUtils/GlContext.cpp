@@ -205,6 +205,20 @@ unsigned int GlContext::getId() const
 
 
 ////////////////////////////////////////////////////////////
+unsigned int GlContext::getActiveRenderTargetId() const
+{
+    return m_activeRenderTargetId;
+}
+
+
+////////////////////////////////////////////////////////////
+void GlContext::setActiveRenderTargetId(const unsigned int renderTargetId)
+{
+    m_activeRenderTargetId = renderTargetId;
+}
+
+
+////////////////////////////////////////////////////////////
 GlContext::GlContext(unsigned int id, const ContextSettings& contextSettings) : m_settings(contextSettings), m_id{id}
 {
 }

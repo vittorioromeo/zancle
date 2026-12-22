@@ -75,6 +75,21 @@ public:
     [[nodiscard]] unsigned int getId() const;
 
     ////////////////////////////////////////////////////////////
+    /// \brief Get the unique ID of the render target that was activated last in this context, or `0` if there is none
+    ///
+    /// Tells a render target whether the OpenGL states of the context are still the ones that it set.
+    /// Must only be accessed by the thread on which the context is active.
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] unsigned int getActiveRenderTargetId() const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Set the ID returned by `getActiveRenderTargetId`
+    ///
+    ////////////////////////////////////////////////////////////
+    void setActiveRenderTargetId(unsigned int renderTargetId);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Present the rendered contents of the context (swap buffers)
     ///
     ////////////////////////////////////////////////////////////
@@ -259,6 +274,8 @@ private:
 
     const void* m_lastThread{nullptr}; //!< Identifies the thread that activated this context last
     za::U64     m_stateId{0u};         //!< Renewed when a different thread activates this context
+
+    unsigned int m_activeRenderTargetId{0u}; //!< Unique ID of the render target activated last, `0` if there is none
 };
 
 } // namespace za::priv

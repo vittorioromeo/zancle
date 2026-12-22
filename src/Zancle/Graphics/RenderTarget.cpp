@@ -9,6 +9,7 @@
 
 #include "Zancle/GLUtils/GLCheck.hpp"
 #include "Zancle/GLUtils/GLVAOGroup.hpp"
+#include "Zancle/GLUtils/GlContext.hpp"
 #include "Zancle/GLUtils/Glad.hpp"
 
 #include "Zancle/Graphics/BatchedGeometry.hpp"
@@ -86,35 +87,14 @@ using IdType = unsigned int;
 
 
 ////////////////////////////////////////////////////////////
-// Unique identifier, used for identifying RenderTargets when
-// tracking the currently active RenderTarget within a given context
+// Unique identifier, used for identifying RenderTargets when tracking the
+// currently active RenderTarget within a given context (see `GlContext`)
 constinit za::Atomic<IdType> nextUniqueId{1ul};
 
 
 ////////////////////////////////////////////////////////////
 // Invalid/null render target or context id value
 constexpr IdType invalidId{0ul};
-
-
-////////////////////////////////////////////////////////////
-// Maximum supported number of render targets or contexts
-constexpr za::SizeT maxIdCount{256ul};
-
-
-////////////////////////////////////////////////////////////
-// Map to help us detect whether a different RenderTarget has been activated within a single context
-constinit za::Array<za::Atomic<IdType>, maxIdCount> contextRenderTargetMap{};
-
-
-////////////////////////////////////////////////////////////
-// Check if a render target with the given ID is active in the current context
-[[nodiscard]] bool isActive(const IdType contextId, const IdType id)
-{
-    ZA_ASSERT(contextId < maxIdCount);
-
-    const auto renderTargetId = contextRenderTargetMap[contextId].loadSeqCst();
-    return (renderTargetId != invalidId) && (renderTargetId == id);
-}
 
 
 ////////////////////////////////////////////////////////////
@@ -989,35 +969,40 @@ void RenderTarget::drawInstancedIndexedVertices(const DrawInstancedIndexedVertic
 ////////////////////////////////////////////////////////////
 bool RenderTarget::setActive(const bool active)
 {
-    // Mark this RenderTarget as active or no longer active in the tracking map
-    const RenderTargetImpl::IdType contextId = GraphicsContext::getActiveThreadLocalGlContextId();
+    priv::GlContext* const glContext = priv::GlContext::getActiveThreadLocalGlContextPtr();
+
+    if (glContext == nullptr)
+    {
+        if (active)
+            priv::errMsg("Failed to activate a render target: no GL context is active on this thread");
+
+        return !active;
+    }
+
+    const RenderTargetImpl::IdType contextId = glContext->getId();
 
     // If this RenderTarget is already active on the current GL context, do nothing. The cache must also be about that
     // context: a target that was used on another one in the meantime is still registered as active here.
-    if (const bool isAlreadyActive = RenderTargetImpl::isActive(contextId, m_impl->id);
+    if (const bool isAlreadyActive = glContext->getActiveRenderTargetId() == m_impl->id;
         (active && isAlreadyActive && m_impl->cache.contextId == contextId) || (!active && !isAlreadyActive))
         return true;
-
-    ZA_ASSERT(contextId < RenderTargetImpl::maxIdCount);
-    za::Atomic<RenderTargetImpl::IdType>& renderTargetId = RenderTargetImpl::contextRenderTargetMap[contextId];
 
     // Deactivation
     if (!active)
     {
-        renderTargetId.storeSeqCst(RenderTargetImpl::invalidId);
+        glContext->setActiveRenderTargetId(RenderTargetImpl::invalidId);
 
         m_impl->cache.enable = false;
         return true;
     }
 
-    // The slot held `invalidId` (first activation in this context), a
-    // different RT id (another RT was last active here), or this RT was last
-    // active on a different context. In all cases this RT's persistent
-    // GL state (cull, depth, color mask, ...) is not guaranteed to match
-    // the cache -- it was set under whichever context the previous draw ran
-    // on, or never set at all. Force a full `resetGLStatesImpl` on the next
-    // `setupDraw`.
-    renderTargetId.storeSeqCst(m_impl->id);
+    // No RT was active in this context yet, another RT was last active here,
+    // or this RT was last active on a different context. In all cases this
+    // RT's persistent GL state (cull, depth, color mask, ...) is not
+    // guaranteed to match the cache -- it was set under whichever context the
+    // previous draw ran on, or never set at all. Force a full
+    // `resetGLStatesImpl` on the next `setupDraw`.
+    glContext->setActiveRenderTargetId(m_impl->id);
 
     m_impl->cache.contextId = contextId;
     m_impl->cache.enable    = false;

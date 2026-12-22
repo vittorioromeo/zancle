@@ -1992,12 +1992,12 @@ void main()
 
         SECTION("Persistent GL states are reset when an RT moves to a context already owned by another RT")
         {
-            // When `setActive(true)` is called on a context whose slot in
-            // `contextRenderTargetMap` already holds a *different* RT id (not
-            // `invalidId`), the next `setupDraw` must run `resetGLStatesImpl`:
-            // the persistent states owned only by that helper (`GL_CULL_FACE`,
-            // `GL_DEPTH_TEST`, `GL_COLOR_MASK`, the active texture unit) are
-            // whatever the previous occupant or raw GL code left in the context.
+            // When `setActive(true)` is called on a context in which a
+            // *different* RT was active, the next `setupDraw` must run
+            // `resetGLStatesImpl`: the persistent states owned only by that
+            // helper (`GL_CULL_FACE`, `GL_DEPTH_TEST`, `GL_COLOR_MASK`, the
+            // active texture unit) are whatever the previous occupant or raw
+            // GL code left in the context.
             //
             // We exercise the case using `GL_CULL_FACE` + `glCullFace(GL_FRONT_AND_BACK)`,
             // which culls every triangle until something disables it.
@@ -2007,9 +2007,9 @@ void main()
             const za::RectangleShape full{{.fillColor = za::Color::Green, .size = {40.f, 40.f}}};
 
             // 1) Prime rtA on the shared graphics context. After this draw
-            //    rtA's states cache is enabled, slot[shared] = rtA.id, and the
-            //    shared context's GL state is the one `resetGLStatesImpl`
-            //    establishes (cull off, etc.).
+            //    rtA's states cache is enabled, rtA is the active RT of the
+            //    shared context, whose GL state is the one that
+            //    `resetGLStatesImpl` establishes (cull off, etc.).
             rtA.clear(za::Color::Red);
             rtA.draw(full);
             rtA.display();
@@ -2018,10 +2018,10 @@ void main()
                 TestContext fresh;
                 CHECK(fresh.getId() != 0u);
 
-                // 2) Activate rtB on `fresh`. slot[fresh] starts invalid, so
+                // 2) Activate rtB on `fresh`, which has no active RT yet:
                 //    rtB's states cache is disabled → `setupDraw` runs
                 //    `resetGLStatesImpl` on `fresh` → `fresh`'s persistent
-                //    GL state is sane. After this, slot[fresh] = rtB.id.
+                //    GL state is sane.
                 rtB.clear(za::Color::Black);
                 rtB.draw(full);
                 rtB.display();
@@ -2034,11 +2034,11 @@ void main()
                 glCheck(glEnable(GL_CULL_FACE));
                 glCheck(glCullFace(GL_FRONT_AND_BACK));
 
-                // 4) Activate rtA on `fresh`. setActive sees slot[fresh] = rtB.id,
-                //    which is neither `invalidId` nor `rtA.id`: it must disable
-                //    rtA's states cache (carried over from step 1), so that the
-                //    draw resets the persistent state and the green quad
-                //    actually rasterizes.
+                // 4) Activate rtA on `fresh`. setActive sees that rtB is the
+                //    active RT of the context: it must disable rtA's states
+                //    cache (carried over from step 1), so that the draw resets
+                //    the persistent state and the green quad actually
+                //    rasterizes.
                 rtA.clear(za::Color::Red);
                 rtA.draw(full);
                 rtA.display();
