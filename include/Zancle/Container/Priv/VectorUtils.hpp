@@ -21,6 +21,7 @@
 #include "Zancle/Base/Memset.hpp"
 #include "Zancle/Base/PlacementNew.hpp"
 #include "Zancle/Base/SizeT.hpp"
+#include "Zancle/Base/Swap.hpp"
 
 #include "Zancle/Trait/IsIntegral.hpp"
 #include "Zancle/Trait/IsTriviallyCopyable.hpp"
@@ -366,14 +367,30 @@ template <typename T, typename U>
 
 
 ////////////////////////////////////////////////////////////
+/// \brief Reverse the order of the elements of `[first, last)` in place
+///
+////////////////////////////////////////////////////////////
+template <typename T>
+inline constexpr void reverseRange(T* first, T* last)
+{
+    while (last - first > 1)
+    {
+        --last;
+        genericSwap(*first, *last);
+        ++first;
+    }
+}
+
+
+////////////////////////////////////////////////////////////
 /// \brief Operations shared by `Vector`, `SmallVector`, and `InPlaceVector`
 ///
 /// Requires the vector type to provide `data()`, `size()`, `capacity()`,
-/// `reserve(n)`, `reserveExact(n)`, `clear()`, `unsafeSetSize(n)`,
-/// `erase(first, last)`, `unsafePushBackMultiple(xs...)`,
-/// `unsafeEmplaceBackRange(ptr, count)`, `growAndPushBackMultiple(xs...)`,
-/// and `growAndEmplaceBackRange(ptr, count)`. Must be the last thing in
-/// the class, as it ends with a `private:` section.
+/// `reserve(n)`, `reserveExact(n)`, `resize(n, args...)`, `clear()`,
+/// `unsafeSetSize(n)`, `erase(first, last)`,
+/// `unsafePushBackMultiple(xs...)`, `unsafeEmplaceBackRange(ptr, count)`,
+/// `growAndPushBackMultiple(xs...)`, and `growAndInsert(index, ptr, count)`.
+/// Must be the last thing in the class, as it ends with a `private:` section.
 ///
 ////////////////////////////////////////////////////////////
 #define ZA_PRIV_DEFINE_COMMON_VECTOR_OPERATIONS(vectorType)                                                                         \
@@ -496,7 +513,7 @@ template <typename T, typename U>
     [[gnu::always_inline]] constexpr void emplaceBackRange(const TItem* const ptr, const SizeT count)                               \
     {                                                                                                                               \
         if (count > capacity() - size()) [[unlikely]] /* cannot wrap around, unlike `size() + count > capacity()` */                \
-            return growAndEmplaceBackRange(ptr, count);                                                                             \
+            return growAndInsert(size(), ptr, count);                                                                               \
                                                                                                                                     \
         unsafeEmplaceBackRange(ptr, count);                                                                                         \
     }                                                                                                                               \
@@ -504,6 +521,75 @@ template <typename T, typename U>
     [[gnu::always_inline, gnu::flatten]] constexpr void unsafeEmplaceOther(const vectorType& rhs)                                   \
     {                                                                                                                               \
         unsafeEmplaceBackRange(rhs.data(), rhs.size());                                                                             \
+    }                                                                                                                               \
+                                                                                                                                    \
+    /* Insert copies of `[first, last)`, which may be a subrange of `*this`, before `pos`, and return an */                         \
+    /* iterator to the first one (`pos` if the range is empty). Invalidates iterators on growth. */                                 \
+    /* On growth, and for trivially relocatable elements copied from outside `*this`, the tail is moved once and */                 \
+    /* the copies are constructed in place. Otherwise, the copies are appended, then rotated into place with */                     \
+    /* `O(size() - index + count)` element swaps. */                                                                                \
+    constexpr TItem* insert(const TItem* const pos, const TItem* const first, const TItem* const last)                              \
+    {                                                                                                                               \
+        ZA_ASSERT(pos >= begin() && pos <= end());                                                                                  \
+        ZA_ASSERT(first <= last);                                                                                                   \
+                                                                                                                                    \
+        TItem* const oldData = data();                                                                                              \
+        const SizeT  oldSize = size();                                                                                              \
+        const auto   index   = static_cast<SizeT>(pos - oldData);                                                                   \
+        const auto   count   = static_cast<SizeT>(last - first);                                                                    \
+                                                                                                                                    \
+        if (count > capacity() - oldSize) [[unlikely]] /* cannot wrap around, unlike `oldSize + count > capacity()` */              \
+        {                                                                                                                           \
+            growAndInsert(index, first, count);                                                                                     \
+            return data() + index;                                                                                                  \
+        }                                                                                                                           \
+                                                                                                                                    \
+        TItem* const hole = oldData + index;                                                                                        \
+                                                                                                                                    \
+        if (count == 0u)                                                                                                            \
+            return hole;                                                                                                            \
+                                                                                                                                    \
+        if constexpr (ZA_IS_TRIVIALLY_RELOCATABLE(TItem))                                                                           \
+        {                                                                                                                           \
+            /* The capacity of an `InPlaceVector` is a constant, which spares GCC a false `-Wrestrict` */                           \
+            if (priv::VectorUtils::isOutsideStorage(oldData, oldData + capacity(), first)) [[likely]]                               \
+            {                                                                                                                       \
+                ZA_MEMMOVE(static_cast<void*>(hole + count), hole, (oldSize - index) * sizeof(TItem));                              \
+                                                                                                                                    \
+                unsafeSetSize(index); /* the hole is not destroyed if a copy constructor throws */                                  \
+                priv::VectorUtils::copyRange(hole, first, last);                                                                    \
+                unsafeSetSize(oldSize + count);                                                                                     \
+                                                                                                                                    \
+                return hole;                                                                                                        \
+            }                                                                                                                       \
+        }                                                                                                                           \
+                                                                                                                                    \
+        /* Source inside `*this`, or not trivially relocatable: append, then rotate into place by three reversals */                \
+        unsafeEmplaceBackRange(first, count);                                                                                       \
+                                                                                                                                    \
+        TItem* const oldEnd = oldData + oldSize;                                                                                    \
+        TItem* const newEnd = oldEnd + count;                                                                                       \
+                                                                                                                                    \
+        priv::VectorUtils::reverseRange(hole, oldEnd);                                                                              \
+        priv::VectorUtils::reverseRange(oldEnd, newEnd);                                                                            \
+        priv::VectorUtils::reverseRange(hole, newEnd);                                                                              \
+                                                                                                                                    \
+        return hole;                                                                                                                \
+    }                                                                                                                               \
+                                                                                                                                    \
+    /* Insert copies of the elements of `list` before `pos`, and return an iterator to the first one */                             \
+    constexpr TItem* insert(const TItem* const pos, const std::initializer_list<TItem> list)                                        \
+    {                                                                                                                               \
+        return insert(pos, list.begin(), list.end());                                                                               \
+    }                                                                                                                               \
+                                                                                                                                    \
+    /* Replace the contents with `count` copies of `value` (which may be an element of `*this`) */                                  \
+    constexpr void assign(const SizeT count, const TItem& value)                                                                    \
+    {                                                                                                                               \
+        const TItem copy(value); /* `value` may be an element of `*this`, destroyed by `clear` */                                   \
+                                                                                                                                    \
+        clear();                                                                                                                    \
+        resize(count, copy);                                                                                                        \
     }                                                                                                                               \
                                                                                                                                     \
     /* Replace the contents with copies of `[b, e)`, which may be a subrange of `*this` */                                          \
@@ -642,11 +728,6 @@ private:                                                                        
                                                                                                                   \
         priv::VectorUtils::copyRange(newData + index, ptr, ptr + count); /* the old storage is still alive */     \
         adoptGrownStorage(newData, newCapacity, index, count);                                                    \
-    }                                                                                                             \
-                                                                                                                  \
-    [[gnu::always_inline]] void growAndEmplaceBackRange(const TItem* const ptr, const SizeT count)                \
-    {                                                                                                             \
-        growAndInsert(size(), ptr, count);                                                                        \
     }                                                                                                             \
                                                                                                                   \
     static_assert(true)

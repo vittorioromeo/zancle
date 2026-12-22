@@ -594,6 +594,14 @@ TEST_CASE("[Base] InPlaceVector: checked operations abort past full capacity")
         Vec v{1, 2, 3, 4};
         v.emplaceBackRange(v.data(), 1u);
     }));
+
+    CHECK(abortsProgram(+[]
+    {
+        Vec v{1, 2, 3};
+        v.insert(v.begin() + 1, {8, 9});
+    }));
+
+    CHECK(abortsProgram(+[] { Vec{}.assign(5u, 1); }));
 }
 
 
@@ -628,18 +636,15 @@ TEMPLATE_TEST_CASE("[Base] Vector family: element counts that overflow abort in 
         v.emplaceBackRange(v.data(), count);
     }));
 
-    if constexpr (ZA_IS_SAME(TestType, VectorCommonTest::IntVector))
+    // No real range is that long, so its end is made up (`last - first == -1`, i.e. a count of `SIZE_MAX`)
+    CHECK(abortsProgram(+[]
     {
-        // No real range is that long, so its end is made up (`last - first == -1`, i.e. a count of `SIZE_MAX`)
-        CHECK(abortsProgram(+[]
-        {
-            TestType v;
-            v.pushBackMultiple(1, 2);
+        TestType v;
+        v.pushBackMultiple(1, 2);
 
-            volatile za::UIntPtrT lastAddress = reinterpret_cast<za::UIntPtrT>(v.data()) - sizeof(int);
-            v.insert(v.begin(), v.data(), reinterpret_cast<const int*>(lastAddress));
-        }));
-    }
+        volatile za::UIntPtrT lastAddress = reinterpret_cast<za::UIntPtrT>(v.data()) - sizeof(int);
+        v.insert(v.begin(), v.data(), reinterpret_cast<const int*>(lastAddress));
+    }));
 }
 
 #endif

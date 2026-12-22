@@ -492,8 +492,8 @@ private:
 
 
     ////////////////////////////////////////////////////////////
-    // Only called by `emplaceBackRange` when the range does not fit
-    [[noreturn, gnu::always_inline]] constexpr void growAndEmplaceBackRange(const TItem*, SizeT) noexcept
+    // Only called by `insert` and `emplaceBackRange` when the range does not fit
+    [[noreturn, gnu::always_inline]] constexpr void growAndInsert(SizeT, const TItem*, SizeT) noexcept
     {
         priv::inPlaceVectorCapacityExceeded();
     }
