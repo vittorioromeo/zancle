@@ -3,13 +3,6 @@ set(SRCROOT ${PROJECT_SOURCE_DIR}/src/Zancle/Audio)
 
 file(GLOB SRC CONFIGURE_DEPENDS "${INCROOT}/*.hpp" "${INCROOT}/*.inl"  "${SRCROOT}/*.hpp" "${SRCROOT}/*.inl" "${SRCROOT}/*.cpp")
 
-# Ensure certain files are compiled as Objective-C++
-# See: https://miniaud.io/docs/manual/index.html#Building
-if(ZA_OS_IOS)
-    enable_language(OBJCXX)
-    set_source_files_properties(${SRCROOT}/MiniaudioUnity.cpp PROPERTIES LANGUAGE OBJCXX)
-endif()
-
 # find external libraries
 if(ZA_USE_SYSTEM_DEPS)
     find_package(Vorbis REQUIRED)
@@ -110,11 +103,6 @@ else()
     # define NDEBUG when building FLAC to suppress console debug output
     target_compile_definitions(FLAC PRIVATE NDEBUG)
 
-    # _FILE_OFFSET_BITS=64 is not supported with older (<24) Android API levels
-    if(ZA_OS_ANDROID)
-        target_compile_definitions(FLAC PRIVATE _FILE_OFFSET_BITS=32)
-    endif()
-
     # aliases were introduced only after 1.3.7 was released
     add_library(Vorbis::vorbis ALIAS vorbis)
     add_library(Vorbis::vorbisenc ALIAS vorbisenc)
@@ -143,19 +131,11 @@ target_link_libraries(zancle-audio
                       PUBLIC Zancle::System
                       PRIVATE Vorbis::vorbis Vorbis::vorbisfile Vorbis::vorbisenc FLAC::FLAC Threads::Threads)
 
-if(ZA_OS_IOS)
-    target_link_libraries(zancle-audio PRIVATE "-framework Foundation" "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox" "-framework AVFoundation")
-endif()
-
 # miniaudio sources
 target_include_directories(zancle-audio SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/miniaudio")
 
 # minimp3 sources
 target_include_directories(zancle-audio SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/minimp3")
-
-if(ZA_OS_ANDROID)
-    target_link_libraries(zancle-audio PRIVATE android OpenSLES)
-endif()
 
 if(ZA_OS_LINUX)
     target_link_libraries(zancle-audio PRIVATE dl)

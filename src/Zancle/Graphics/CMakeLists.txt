@@ -20,12 +20,6 @@ target_link_libraries(zancle-graphics PRIVATE $<BUILD_INTERFACE:zancle-glad-head
 target_include_directories(zancle-graphics SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/qoi")
 
 # find external libraries
-if(ZA_OS_ANDROID)
-    target_link_libraries(zancle-graphics PRIVATE z)
-elseif(ZA_OS_IOS)
-    target_link_libraries(zancle-graphics PRIVATE z bz2)
-endif()
-
 if(ZA_USE_SYSTEM_DEPS)
     find_package(Freetype REQUIRED)
 else()

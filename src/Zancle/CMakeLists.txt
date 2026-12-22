@@ -10,7 +10,7 @@ set(LIBRARY_OUTPUT_PATH "${PROJECT_BINARY_DIR}/lib")
 add_subdirectory(System)
 
 # zancle-main
-if(ZA_OS_WINDOWS OR ZA_OS_ANDROID OR ZA_OS_IOS)
+if(ZA_OS_WINDOWS)
     add_subdirectory(Main)
 endif()
 

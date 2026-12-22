@@ -13,11 +13,6 @@ function(set_public_symbols_hidden target)
     endif()
 endfunction()
 
-# This little macro lets you set any Xcode specific property
-macro(zancle_set_xcode_property TARGET XCODE_PROPERTY XCODE_VALUE)
-    set_property(TARGET ${TARGET} PROPERTY XCODE_ATTRIBUTE_${XCODE_PROPERTY} ${XCODE_VALUE})
-endmacro()
-
 # set the appropriate standard library on each platform for the given target
 # example: zancle_set_stdlib(zancle-system)
 function(zancle_set_stdlib target)
@@ -32,25 +27,6 @@ function(zancle_set_stdlib target)
                 set_property(TARGET ${target} PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
             endif()
         endif()
-    endif()
-endfunction()
-
-function(zancle_set_common_ios_properties target)
-    # enable automatic reference counting on iOS
-    zancle_set_xcode_property(${target} CLANG_ENABLE_OBJC_ARC YES)
-    zancle_set_xcode_property(${target} IPHONEOS_DEPLOYMENT_TARGET "${ZA_IOS_DEPLOYMENT_TARGET}")
-    zancle_set_xcode_property(${target} CODE_SIGN_IDENTITY "${ZA_CODE_SIGN_IDENTITY}")
-
-    get_target_property(target_type ${target} TYPE)
-    if(target_type STREQUAL "EXECUTABLE")
-        set_target_properties(${target} PROPERTIES
-            MACOSX_BUNDLE ON # Bare executables are not usable on iOS, only bundle applications
-            MACOSX_BUNDLE_GUI_IDENTIFIER "org.zancle.${target}" # If missing, trying to launch an example in simulator will make Xcode < 9.3 crash
-            MACOSX_BUNDLE_BUNDLE_NAME "${target}"
-            MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
-            MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION_MAJOR}"
-            MACOSX_BUNDLE_LONG_VERSION_STRING "${PROJECT_VERSION}"
-        )
     endif()
 endfunction()
 
@@ -119,8 +95,7 @@ function(_zancle_collect_module_headers module outvar)
             "${PROJECT_SOURCE_DIR}/include/Zancle/Config.hpp"
             "${PROJECT_SOURCE_DIR}/include/Zancle/HasBuiltin.hpp"
             "${PROJECT_SOURCE_DIR}/include/Zancle/OpenGL.hpp"
-            "${PROJECT_SOURCE_DIR}/include/Zancle/GpuPreference.hpp"
-            "${PROJECT_SOURCE_DIR}/include/Zancle/Main.hpp")
+            "${PROJECT_SOURCE_DIR}/include/Zancle/GpuPreference.hpp")
         foreach(_um IN LISTS UTILITY_MODULES)
             file(GLOB_RECURSE _h CONFIGURE_DEPENDS
                 "${PROJECT_SOURCE_DIR}/include/Zancle/${_um}/*.hpp"
@@ -258,21 +233,17 @@ function(_zancle_apply_postfix_and_version target)
         )
     endif()
 
-    # SOVERSION/VERSION (Android strips these so skip there)
-    if(NOT ZA_OS_ANDROID)
-        set_target_properties(${target} PROPERTIES
-            SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-            VERSION   ${PROJECT_VERSION}
-        )
-    endif()
-
-    set_target_properties(${target} PROPERTIES FOLDER "Zancle")
+    set_target_properties(${target} PROPERTIES
+        SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+        VERSION   ${PROJECT_VERSION}
+        FOLDER    "Zancle"
+    )
     zancle_set_stdlib(${target})
 endfunction()
 
-# Apple framework/bundle props and Android PIC requirement.
+# Apple framework/bundle props.
 function(_zancle_apply_apple_packaging target)
-    if((ZA_OS_MACOS OR ZA_OS_IOS) AND BUILD_SHARED_LIBS AND NOT THIS_STATIC)
+    if(ZA_OS_MACOS AND BUILD_SHARED_LIBS AND NOT THIS_STATIC)
         if(ZA_BUILD_FRAMEWORKS)
             set_target_properties(${target} PROPERTIES
                 FRAMEWORK                             ON
@@ -294,16 +265,6 @@ function(_zancle_apply_apple_packaging target)
                 set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_NAME_DIR ON)
             endif()
         endif()
-    endif()
-
-    if(ZA_OS_IOS)
-        zancle_set_common_ios_properties(${target})
-    endif()
-
-    # On Android everything ends up in a shared library, so static archives must
-    # still be position-independent code.
-    if(ZA_OS_ANDROID)
-        set_target_properties(${target} PROPERTIES POSITION_INDEPENDENT_CODE ON)
     endif()
 endfunction()
 
@@ -476,10 +437,6 @@ function(_zancle_finish_executable target kind)
         target_link_libraries(${target} PRIVATE Threads::Threads)
     endif()
 
-    if(ZA_OS_IOS)
-        zancle_set_common_ios_properties(${target})
-    endif()
-
     if(ZA_OS_WINDOWS AND ZA_USE_MESA3D)
         add_dependencies(${target} "install-mesa3d")
     endif()
@@ -493,39 +450,18 @@ endfunction()
 # add a new target which is a Zancle example
 # example: zancle_add_example(ftp
 #                           SOURCES ftp.cpp ...
-#                           BUNDLE_RESOURCES MainMenu.nib ...    # Files to be added in target but not installed next to the executable
 #                           DEPENDS Zancle::Network)
 macro(zancle_add_example target)
 
     # parse the arguments
-    cmake_parse_arguments(THIS "GUI_APP" "" "SOURCES;BUNDLE_RESOURCES;DEPENDS" ${ARGN})
-
-    # check whether resources must be added in target
-    set(target_input ${THIS_SOURCES})
-    if(THIS_BUNDLE_RESOURCES)
-        set(target_input ${target_input} ${THIS_BUNDLE_RESOURCES})
-    endif()
+    cmake_parse_arguments(THIS "GUI_APP" "" "SOURCES;DEPENDS" ${ARGN})
 
     # create the target
     if(THIS_GUI_APP AND ZA_OS_WINDOWS AND NOT DEFINED CMAKE_CONFIGURATION_TYPES AND ${CMAKE_BUILD_TYPE} STREQUAL "Release")
-        add_executable(${target} WIN32 ${target_input})
-        target_link_libraries(${target} PRIVATE Zancle::Main)
-    elseif(THIS_GUI_APP AND ZA_OS_IOS)
-
-        # For iOS apps we need the launch screen storyboard,
-        # and a custom info.plist to use it
-        set(LAUNCH_SCREEN "${PROJECT_SOURCE_DIR}/examples/assets/LaunchScreen.storyboard")
-        set(LOGO "${PROJECT_SOURCE_DIR}/examples/assets/logo.png")
-        set(INFO_PLIST "${PROJECT_SOURCE_DIR}/examples/assets/info.plist")
-        set(ICONS "${PROJECT_SOURCE_DIR}/examples/assets/icon.icns")
-        add_executable(${target} MACOSX_BUNDLE ${target_input} ${LAUNCH_SCREEN} ${LOGO} ${ICONS})
-        set(RESOURCES ${LAUNCH_SCREEN} ${LOGO} ${ICONS})
-        set_target_properties(${target} PROPERTIES RESOURCE "${RESOURCES}"
-                                                   MACOSX_BUNDLE_INFO_PLIST ${INFO_PLIST}
-                                                   MACOSX_BUNDLE_ICON_FILE icon.icns)
+        add_executable(${target} WIN32 ${THIS_SOURCES})
         target_link_libraries(${target} PRIVATE Zancle::Main)
     else()
-        add_executable(${target} ${target_input})
+        add_executable(${target} ${THIS_SOURCES})
     endif()
 
     target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/examples/include)
@@ -566,19 +502,15 @@ endmacro()
 
 # add a new target which is a Zancle test
 #
-# zancle_add_test(test-name SOURCES ... DEPENDS ... [BUNDLE_NAME ... RESOURCES ...])
-# Resources are bundled on iOS and preloaded via --preload-file on Emscripten.
+# zancle_add_test(test-name SOURCES ... DEPENDS ... [RESOURCES ...])
+# Resources are preloaded via --preload-file on Emscripten.
 # --preload-file is used (not --embed-file) so non-ASCII filenames don't break
 # emscripten's generated symbols.
 function(zancle_add_test target)
-    cmake_parse_arguments(THIS "" "BUNDLE_NAME" "SOURCES;DEPENDS;RESOURCES" ${ARGN})
+    cmake_parse_arguments(THIS "" "" "SOURCES;DEPENDS;RESOURCES" ${ARGN})
 
     if(NOT "${THIS_UNPARSED_ARGUMENTS}" STREQUAL "")
         message(FATAL_ERROR "Extra unparsed arguments when calling zancle_add_test: ${THIS_UNPARSED_ARGUMENTS}")
-    endif()
-
-    if(THIS_RESOURCES AND NOT THIS_BUNDLE_NAME)
-        message(FATAL_ERROR "zancle_add_test: RESOURCES given without BUNDLE_NAME (needed for iOS MACOSX_PACKAGE_LOCATION)")
     endif()
 
     add_executable(${target} ${THIS_SOURCES})
@@ -608,24 +540,14 @@ function(zancle_add_test target)
         endforeach()
     endif()
 
-    # On Android, use a custom shell script to invoke commands via adb shell
-    if(ZA_OS_ANDROID AND CMAKE_CROSSCOMPILING)
-        set_target_properties(${target} PROPERTIES CROSSCOMPILING_EMULATOR "${PROJECT_BINARY_DIR}/run-in-adb-shell.sh")
-    endif()
-
-    # Bundle and (on Emscripten) preload resources. See the function header
-    # for why tests use --preload-file (non-ASCII filenames break --embed-file).
-    if(THIS_RESOURCES AND (ZA_OS_IOS OR ZA_OS_EMSCRIPTEN))
-        target_sources(${target} PRIVATE ${THIS_RESOURCES})
-        set_source_files_properties(${THIS_RESOURCES} PROPERTIES MACOSX_PACKAGE_LOCATION "${THIS_BUNDLE_NAME}")
-
-        if(ZA_OS_EMSCRIPTEN)
-            set(_staging "${CMAKE_CURRENT_BINARY_DIR}/staging_${target}")
-            foreach(_r IN LISTS THIS_RESOURCES)
-                file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/${_r}" DESTINATION "${_staging}")
-            endforeach()
-            target_link_options(${target} PRIVATE "SHELL:--preload-file ${_staging}@/")
-        endif()
+    # Preload resources on Emscripten. See the function header for why tests
+    # use --preload-file (non-ASCII filenames break --embed-file).
+    if(THIS_RESOURCES AND ZA_OS_EMSCRIPTEN)
+        set(_staging "${CMAKE_CURRENT_BINARY_DIR}/staging_${target}")
+        foreach(_r IN LISTS THIS_RESOURCES)
+            file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/${_r}" DESTINATION "${_staging}")
+        endforeach()
+        target_link_options(${target} PRIVATE "SHELL:--preload-file ${_staging}@/")
     endif()
 
     _zancle_finish_executable(${target} test)

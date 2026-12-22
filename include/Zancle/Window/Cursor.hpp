@@ -244,9 +244,6 @@ private:
 /// \class za::Cursor
 /// \ingroup window
 ///
-/// \warning Features related to Cursor are not supported on
-///          iOS and Android.
-///
 /// This class abstracts the operating system resources
 /// associated with either a native system cursor or a custom
 /// cursor.

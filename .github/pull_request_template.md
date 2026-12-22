@@ -22,8 +22,6 @@ This PR is related to the issue #
 -   [ ] Tested on Linux
 -   [ ] Tested on Windows
 -   [ ] Tested on macOS
--   [ ] Tested on iOS
--   [ ] Tested on Android
 
 ## How to test this PR?
 

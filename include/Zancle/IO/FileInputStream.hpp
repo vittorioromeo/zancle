@@ -12,17 +12,8 @@
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
-#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
-
-
-#ifdef ZA_SYSTEM_ANDROID
-namespace za::priv
-{
-class ZA_SYSTEM_API ResourceStream;
-}
-#endif
 
 
 namespace za
@@ -107,21 +98,10 @@ public:
     ////////////////////////////////////////////////////////////
     explicit FileInputStream(za::PassKey<FileInputStream>&&, void* file) noexcept;
 
-#ifdef ZA_SYSTEM_ANDROID
-    ////////////////////////////////////////////////////////////
-    /// \private
-    ////////////////////////////////////////////////////////////
-    explicit FileInputStream(za::PassKey<FileInputStream>&&, za::UniquePtr<priv::ResourceStream>&& androidFile);
-#endif
-
 private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-#ifdef ZA_SYSTEM_ANDROID
-    za::UniquePtr<priv::ResourceStream> m_androidFile;
-#endif
-
     void* m_file{}; //!< Owned stdio `FILE*` (type-erased to keep `<cstdio>` out of this header), or null
 };
 

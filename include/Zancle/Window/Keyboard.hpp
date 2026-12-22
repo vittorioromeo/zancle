@@ -675,8 +675,8 @@ struct ZA_WINDOW_API Keyboard
     /// \brief Show or hide the virtual keyboard
     ///
     /// \warning The virtual keyboard is not supported on all
-    ///          systems. It will typically be implemented on mobile OSes
-    ///          (Android, iOS) but not on desktop OSes (Windows, Linux, etc...).
+    ///          systems. It is typically available on handheld devices
+    ///          (e.g. Steam Deck) but not on desktop OSes (Windows, Linux, etc...).
     ///
     /// If the virtual keyboard is not available, this function does
     /// nothing.

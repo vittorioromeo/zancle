@@ -8,5 +8,4 @@ extlibs/**/* -text -eol linguist-vendored
 *.ogg -text -eol
 *.flac -text -eol
 *.ttf -text -eol
-*.icns -text -eol
 *.rtf -text -eol

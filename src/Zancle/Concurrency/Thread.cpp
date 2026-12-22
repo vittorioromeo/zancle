@@ -24,9 +24,8 @@
 ////////////////////////////////////////////////////////////
 // Platform backend selection
 ////////////////////////////////////////////////////////////
-#if defined(ZA_SYSTEM_LINUX) || defined(ZA_SYSTEM_ANDROID) || defined(ZA_SYSTEM_MACOS) || defined(ZA_SYSTEM_IOS) || \
-    defined(ZA_SYSTEM_FREEBSD) || defined(ZA_SYSTEM_OPENBSD) || defined(ZA_SYSTEM_NETBSD) ||                        \
-    defined(ZA_SYSTEM_EMSCRIPTEN)
+#if defined(ZA_SYSTEM_LINUX) || defined(ZA_SYSTEM_ANDROID) || defined(ZA_SYSTEM_MACOS) || defined(ZA_SYSTEM_FREEBSD) || \
+    defined(ZA_SYSTEM_OPENBSD) || defined(ZA_SYSTEM_NETBSD) || defined(ZA_SYSTEM_EMSCRIPTEN)
     #define ZA_THREAD_POSIX 1
 #elif defined(ZA_SYSTEM_WINDOWS)
     #define ZA_THREAD_WIN32 1
@@ -47,7 +46,7 @@
     #include <cerrno>
     #include <ctime>
 
-    #if defined(ZA_SYSTEM_MACOS) || defined(ZA_SYSTEM_IOS)
+    #if defined(ZA_SYSTEM_MACOS)
         #include <sys/sysctl.h>
     #endif
 

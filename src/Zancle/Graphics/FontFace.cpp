@@ -54,10 +54,6 @@
 #include <freetype/ftsystem.h>
 #include <freetype/fttypes.h>
 
-#ifdef ZA_SYSTEM_ANDROID
-    #include "Zancle/Window/Android/ResourceStream.hpp"
-#endif
-
 
 namespace
 {
@@ -569,7 +565,6 @@ za::Optional<FontFace> FontFace::openFromFile(const Path& filename)
 {
     za::Optional<FontFace> result;
 
-#ifndef ZA_SYSTEM_ANDROID
     auto optStream = FileInputStream::open(filename);
     if (!optStream.hasValue())
     {
@@ -577,20 +572,9 @@ za::Optional<FontFace> FontFace::openFromFile(const Path& filename)
         return result;
     }
 
-    auto                  stream = za::makeUnique<FileInputStream>(ZA_MOVE(*optStream));
-    constexpr const char* type   = "file";
-#else
-    auto stream = za::makeUnique<priv::ResourceStream>();
-    if (!stream->open(filename))
-    {
-        priv::errMsg("Failed to load font face ({}): failed to open file", priv::PathDebugFormatter{filename});
-        return result;
-    }
+    auto stream = za::makeUnique<FileInputStream>(ZA_MOVE(*optStream));
+    result      = openFromStreamImpl(*stream, "file");
 
-    constexpr const char* type = "Android resource stream";
-#endif
-
-    result = openFromStreamImpl(*stream, type);
     if (result.hasValue())
         result->m_impl->setOwnedStream(ZA_MOVE(stream));
     else

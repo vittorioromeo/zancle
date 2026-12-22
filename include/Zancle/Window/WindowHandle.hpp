@@ -31,16 +31,6 @@ using WindowHandle = unsigned long;
 // Window handle is NSWindow or NSView (void*) on macOS - Cocoa
 using WindowHandle = void*;
 
-#elifdef ZA_SYSTEM_IOS
-
-// Window handle is UIWindow (void*) on iOS - UIKit
-using WindowHandle = void*;
-
-#elifdef ZA_SYSTEM_ANDROID
-
-// Window handle is ANativeWindow* (void*) on Android
-using WindowHandle = void*;
-
 #elifdef ZA_SYSTEM_EMSCRIPTEN
 
 // Window handle is string on Emscripten
@@ -67,8 +57,6 @@ using WindowHandle = "platform-specific";
 /// Windows         | \p HWND
 /// Linux/FreeBSD   | \p %Window (X11)
 /// macOS           | either \p NSWindow* or \p NSView*, disguised as \p void*
-/// iOS             | \p UIWindow*, disguised as \p void*
-/// Android         | \p ANativeWindow*, disguised as \p void*
 /// Emscripten      | CSS selector string (e.g. `"#canvas"`)
 ///
 /// \par macOS Specification

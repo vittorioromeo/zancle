@@ -7,12 +7,6 @@ if(PROJECT_IS_TOP_LEVEL)
         set(ZA_STATIC_LIBRARIES ON)
     endif()
 
-    # cmake by default will only search inside the iOS SDK for packages/libraries, so we need to tell it to look elsewhere
-    if(IOS)
-        set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
-        set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY BOTH)
-    endif()
-
     find_package(Zancle 3.1.0 EXACT CONFIG REQUIRED COMPONENTS ImGui Graphics Network Audio)
 endif()
 

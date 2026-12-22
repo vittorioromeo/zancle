@@ -22,13 +22,6 @@ elseif(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
             ${SRCROOT}/EGL/EGLGlad.hpp
         )
     endif()
-elseif(ZA_OS_IOS)
-    enable_language(OBJCXX)
-elseif(ZA_OS_ANDROID)
-    set(PLATFORM_SRC
-        ${SRCROOT}/EGL/EGLCheck.cpp
-        ${SRCROOT}/EGL/EGLCheck.hpp
-    )
 endif()
 
 # define the zancle-glutils target
@@ -59,10 +52,6 @@ elseif(ZA_OS_LINUX)
     target_link_libraries(zancle-glutils PRIVATE dl) # used by glad's EGL loader
 elseif(ZA_OS_MACOS)
     target_link_libraries(zancle-glutils PRIVATE ${ZA_APPLE_FRAMEWORK_LIBS})
-elseif(ZA_OS_IOS)
-    target_link_libraries(zancle-glutils PUBLIC ${ZA_APPLE_FRAMEWORK_LIBS})
-elseif(ZA_OS_ANDROID)
-    target_link_libraries(zancle-glutils PRIVATE android)
 endif()
 
 if(ZA_FATAL_OPENGL_ERRORS)

@@ -17,7 +17,6 @@ foreach(mod ${UTILITY_MODULES})
     # Files under any `Unity/` subdirectory are unity-build bundles included
     # by sibling `*Unity.cpp` host translation units, not compiled standalone.
     list(FILTER MOD_SRC EXCLUDE REGEX "/Unity/")
-    list(FILTER MOD_SRC EXCLUDE REGEX "/Android/")
 
     list(APPEND SRC ${MOD_SRC})
 endforeach()
@@ -43,19 +42,12 @@ if (ZA_ENABLE_PCH)
     target_precompile_headers(zancle-system PRIVATE ${PROJECT_SOURCE_DIR}/src/Zancle/PCH.hpp)
 endif()
 
-if(ZA_OS_ANDROID)
-    # glad sources
-    target_link_libraries(zancle-system PRIVATE $<BUILD_INTERFACE:zancle-glad-headers>)
-endif()
-
 target_link_libraries(zancle-system PRIVATE Threads::Threads)
 
 if(ZA_OS_LINUX)
     target_link_libraries(zancle-system PRIVATE rt)
 elseif(ZA_OS_WINDOWS)
     target_link_libraries(zancle-system PRIVATE winmm synchronization)
-elseif(ZA_OS_ANDROID)
-    target_link_libraries(zancle-system PRIVATE android log)
 endif()
 
 if(ZA_ENABLE_STACK_TRACES AND NOT ZA_OS_EMSCRIPTEN)

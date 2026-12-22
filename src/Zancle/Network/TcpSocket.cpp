@@ -190,8 +190,7 @@ constexpr za::SizeT maxTransferSize = 1'073'741'824u;
     };
 
     return loadStore("ROOT") && loadStore("CA");
-#elif (defined(ZA_SYSTEM_LINUX) || defined(ZA_SYSTEM_ANDROID) || defined(ZA_SYSTEM_FREEBSD) || \
-       defined(ZA_SYSTEM_OPENBSD) || defined(ZA_SYSTEM_NETBSD))
+#elif defined(ZA_SYSTEM_LINUX_OR_BSD)
     auto loadStore = [&](const char* path)
     {
         // Just trying to load all known paths is simpler than specifying paths per distribution
@@ -212,8 +211,6 @@ constexpr za::SizeT maxTransferSize = 1'073'741'824u;
     #if defined(ZA_SYSTEM_LINUX)
     return loadStore("/etc/ssl/") && loadStore("/etc/ssl/certs/") && loadStore("/etc/pki/ca-trust/extracted/pem/") &&
            loadStore("/etc/pki/tls/") && loadStore("/etc/pki/tls/certs/");
-    #elif defined(ZA_SYSTEM_ANDROID)
-    return loadStore("/system/etc/security/cacerts/") && loadStore("/data/misc/keychain/cacerts-added/");
     #elif defined(ZA_SYSTEM_FREEBSD)
     return loadStore("/usr/local/share/certs");
     #elif defined(ZA_SYSTEM_OPENBSD)

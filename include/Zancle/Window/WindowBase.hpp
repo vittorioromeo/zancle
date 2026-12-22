@@ -397,9 +397,6 @@ public:
     /// \warning The cursor must not be destroyed while in use by
     ///          the window.
     ///
-    /// \warning Features related to Cursor are not supported on
-    ///          iOS and Android.
-    ///
     /// \param cursor Native system cursor type to display
     ///
     /// \see `za::Cursor::loadFromSystem`, `za::Cursor::loadFromPixels`

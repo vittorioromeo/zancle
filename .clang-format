@@ -165,7 +165,7 @@ IncludeCategories:
   - Priority: -100
     Regex: '^\"(.+)\"$'
   - Priority: 100
-    Regex: '^<(imgui|glad|gl|X11|jni|android|stb_|GLES2|vorbis|miniaudio|blockingconcurrentqueue|concurrentqueue|SDL3|boost)'
+    Regex: '^<(imgui|glad|gl|X11|stb_|GLES2|vorbis|miniaudio|blockingconcurrentqueue|concurrentqueue|SDL3|boost)'
   - Priority: 101
     Regex: '^<(AudioUtil|SystemUtil|GraphicsUtil|WindowUtil|StringifyVectorUtil|StringifyOptionalUtil|StringifyPathUtil|StringifyStdStringUtil|StringifyStringViewUtil|StringifyArrayUtil|StringifyIpAddressUtil|StringifyZbStringUtil|LoadIntoMemoryUtil)'
   - Priority: 102
@@ -238,18 +238,5 @@ LineEnding: LF
 # RemoveEmptyLinesInUnwrappedLines: true
 RemoveSemicolon: true
 # SeparateDefinitionBlocks: Always
-
----
-Language: ObjC
-IndentWidth: 4
-BreakBeforeBraces: Custom
-BraceWrapping:
-    AfterObjCDeclaration: true
-
-ObjCBinPackProtocolList: Never
-ObjCBlockIndentWidth: 4
-ObjCBreakBeforeNestedBlockParam: true
-ObjCSpaceAfterProperty: true
-ObjCSpaceBeforeProtocolList: false
 
 ...

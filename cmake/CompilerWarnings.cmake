@@ -54,7 +54,6 @@ function(set_target_warnings target)
             -Wimplicit-fallthrough # warn when a missing break causes control flow to continue at the next case in a switch statement
             -Wnull-dereference # warn if a null dereference is detected
             -Wpedantic # warn if non-standard C++ is used
-            $<$<BOOL:${ZA_OS_ANDROID}>:-Wno-main> # allow main() to be called
 
             # C++-only diagnostics -- wrapped so GCC/Clang don't whine when
             # the same target compiles a C source (e.g. `cJSON.c`).

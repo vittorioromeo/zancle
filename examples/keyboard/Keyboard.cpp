@@ -55,22 +55,8 @@
 #include "Zancle/Base/SizeT.hpp"
 
 
-#ifdef ZA_SYSTEM_IOS
-    #include <Zancle/Main.hpp>
-#endif
-
-
 namespace
 {
-za::Path resourcesDir()
-{
-#ifdef ZA_SYSTEM_IOS
-    return "";
-#else
-    return "resources";
-#endif
-}
-
 // Get the C++ enumerator name of the given `za::Keyboard::Key` value including `Key::` prefix
 constexpr const char* keyIdentifier(za::Keyboard::Key code)
 {
@@ -1078,9 +1064,9 @@ int main()
     auto windowView = computeAspectRatioAwareView(window.getSize().toVec2f(), windowSize);
 
     // Load sound buffers
-    const auto errorSoundBuffer    = za::SoundBuffer::loadFromFile(resourcesDir() / "error_005.ogg").value();
-    const auto pressedSoundBuffer  = za::SoundBuffer::loadFromFile(resourcesDir() / "mouseclick1.ogg").value();
-    const auto releasedSoundBuffer = za::SoundBuffer::loadFromFile(resourcesDir() / "mouserelease1.ogg").value();
+    const auto errorSoundBuffer    = za::SoundBuffer::loadFromFile("resources/error_005.ogg").value();
+    const auto pressedSoundBuffer  = za::SoundBuffer::loadFromFile("resources/mouseclick1.ogg").value();
+    const auto releasedSoundBuffer = za::SoundBuffer::loadFromFile("resources/mouserelease1.ogg").value();
 
     // Create sound objects to play them upon keyboard events
     za::Sound errorSound(playbackDevice, errorSoundBuffer);
@@ -1088,7 +1074,7 @@ int main()
     za::Sound releasedSound(playbackDevice, releasedSoundBuffer);
 
     // Open the font used for all texts
-    const auto font = za::Font::openFromFile(resourcesDir() / "Tuffy.ttf").value();
+    const auto font = za::Font::openFromFile("resources/Tuffy.ttf").value();
 
     // Create object to display all scancodes descriptions, related events and real-time state
     KeyboardView keyboardView(font);

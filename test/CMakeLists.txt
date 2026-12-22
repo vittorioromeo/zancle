@@ -36,8 +36,8 @@ zancle_set_option(ZA_RUN_AUDIO_DEVICE_TESTS ON BOOL "ON to run tests that requir
 target_compile_definitions(zancle-test-main PUBLIC
     $<$<BOOL:${ZA_RUN_DISPLAY_TESTS}>:ZA_RUN_DISPLAY_TESTS>
     $<$<BOOL:${ZA_RUN_AUDIO_DEVICE_TESTS}>:ZA_RUN_AUDIO_DEVICE_TESTS>
-    $<$<NOT:$<BOOL:${ZA_OS_IOS}>>:ZA_RUN_CONNECTION_TESTS>
-    $<$<NOT:$<BOOL:${ZA_OS_IOS}>>:ZA_RUN_LOOPBACK_TESTS>
+    ZA_RUN_CONNECTION_TESTS
+    ZA_RUN_LOOPBACK_TESTS
 )
 
 add_subdirectory(Audio)
@@ -48,47 +48,6 @@ add_subdirectory(ImGui)
 add_subdirectory(Network)
 add_subdirectory(System)
 add_subdirectory(Window)
-
-
-if(ZA_OS_ANDROID AND DEFINED ENV{LIBCXX_SHARED_SO})
-    # Because we can only write to the tmp directory on the Android virtual device we will need to build our directory tree under it
-    set(TARGET_DIR "/data/local/tmp/$<TARGET_FILE_DIR:test-zancle-system>")
-
-    # Generate script that copies necessary files over to the Android virtual device
-    file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/prepare-android-files.sh" CONTENT
-        "#!/bin/bash\n\
-        adb shell \"mkdir -p ${TARGET_DIR}\"\n\
-        adb push $<TARGET_FILE:test-zancle-audio>       ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-base>        ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-graphics>    ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-imgui>       ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-network>     ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-system>      ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-glutils>     ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:test-zancle-window>      ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:Zancle::Audio>           ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:Zancle::Graphics>        ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:Zancle::ImGui>           ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:Zancle::Network>         ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:Zancle::System>          ${TARGET_DIR}\n\
-        adb push $<TARGET_FILE:Zancle::Window>          ${TARGET_DIR}\n\
-        adb push $ENV{LIBCXX_SHARED_SO}               ${TARGET_DIR}\n\
-        adb push ${CMAKE_CURRENT_LIST_DIR}/Audio/.    ${TARGET_DIR}\n\
-        adb push ${CMAKE_CURRENT_LIST_DIR}/Graphics/. ${TARGET_DIR}\n\
-        adb push ${CMAKE_CURRENT_LIST_DIR}/System/.   ${TARGET_DIR}\n\
-        adb push ${CMAKE_CURRENT_LIST_DIR}/Window/.   ${TARGET_DIR}\n\
-        adb shell \"chmod -R 775 ${TARGET_DIR} && ls -la ${TARGET_DIR}\"\n"
-        FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
-
-    # Add the target to invoke the file copy script
-    add_custom_target(prepare-android-files COMMAND "${PROJECT_BINARY_DIR}/prepare-android-files.sh")
-
-    # Generate proxy script that translates CTest commands into adb shell commands
-    file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/run-in-adb-shell.sh" CONTENT
-        "#!/bin/bash\n\
-        adb shell \"cd ${TARGET_DIR}; LD_LIBRARY_PATH=${TARGET_DIR} /data/local/tmp/$1 \\\"$2\\\" \\\"$3\\\" \\\"$4\\\" \\\"$5\\\" \\\"$6\\\" \\\"$7\\\" \\\"$8\\\" \\\"$9\\\"\"\n"
-        FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
-endif()
 
 if(ZA_ENABLE_COVERAGE AND ZA_OS_WINDOWS AND NOT ZA_COMPILER_GCC)
     # Try to find and use OpenCppCoverage for coverage reporting when building with MSVC

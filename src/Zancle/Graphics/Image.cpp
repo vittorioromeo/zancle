@@ -36,11 +36,6 @@
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Swap.hpp"
 
-#ifdef ZA_SYSTEM_ANDROID
-    #include "Zancle/Window/Android/Activity.hpp"
-    #include "Zancle/Window/Android/ResourceStream.hpp"
-#endif
-
 #define QOI_IMPLEMENTATION
 
 // Avoid conflicts when static linking:
@@ -237,20 +232,6 @@ Image::Image(za::PassKey<Image>&&, Vec2u size, const za::U8* itBegin, const za::
 za::Optional<Image> Image::loadFromFile(const Path& filename)
 {
     za::Optional<Image> result; // Use a single local variable for NRVO
-
-#ifdef ZA_SYSTEM_ANDROID
-
-    if (priv::getActivityStatesPtr() != nullptr)
-    {
-        priv::ResourceStream stream;
-
-        if (!stream.open(filename))
-            return result; // Empty optional
-
-        return loadFromStream(stream);
-    }
-
-#endif
 
     // Read the entire file into the thread-local scratch buffer in a single
     // native I/O call, then delegate to `loadFromMemory` which is the single

@@ -79,15 +79,6 @@ namespace
 constexpr auto windowWidth  = 800u;
 constexpr auto windowHeight = 600u;
 
-za::Path resourcesDir()
-{
-#ifdef ZA_SYSTEM_IOS
-    return "";
-#else
-    return "resources";
-#endif
-}
-
 
 ////////////////////////////////////////////////////////////
 // Base class for effects
@@ -1123,10 +1114,10 @@ int main()
     auto windowView = computeAspectRatioAwareView(window.getSize().toVec2f(), windowSize);
 
     // Load the application font and pass it to the Effect class
-    const auto font = za::Font::openFromFile(resourcesDir() / "tuffy.ttf").value();
+    const auto font = za::Font::openFromFile("resources/tuffy.ttf").value();
 
     // Exit early if music file not found
-    const auto musicPath = resourcesDir() / "doodle_pop.ogg";
+    const za::Path musicPath = "resources/doodle_pop.ogg";
     if (!musicPath.exists())
     {
         za::printErrLn("Music file '{}' not found, aborting", musicPath);
@@ -1186,7 +1177,7 @@ int main()
     effects[current]->start(getCurrentPlaybackDevice(), musicReader);
 
     // Create the messages background
-    const auto textBackgroundTexture = za::Texture::loadFromFile(resourcesDir() / "text-background.png").value();
+    const auto textBackgroundTexture = za::Texture::loadFromFile("resources/text-background.png").value();
 
     // Create the description text
     za::Text description(font,

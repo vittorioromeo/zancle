@@ -20,7 +20,7 @@ endif()
 # Collect the sources (all the `.h` files in these folders are 3rd party code)
 set(SOURCES "")
 foreach(FOLDER IN ITEMS examples include src test tools)
-    file(GLOB_RECURSE folder_files "${FOLDER}/*.hpp" "${FOLDER}/*.inl" "${FOLDER}/*.cpp" "${FOLDER}/*.mm" "${FOLDER}/*.m")
+    file(GLOB_RECURSE folder_files "${FOLDER}/*.hpp" "${FOLDER}/*.inl" "${FOLDER}/*.cpp")
     list(FILTER folder_files EXCLUDE REGEX "AnkerlUnorderedDense.hpp") # 3rd party code
     list(APPEND SOURCES ${folder_files})
 endforeach()

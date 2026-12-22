@@ -43,7 +43,7 @@ using ErrSinkFn = void (*)(void* ctx, const char* data, za::SizeT size);
 
 ////////////////////////////////////////////////////////////
 /// \brief Install a custom error sink. `nullptr` restores the default
-/// (writes to `stderr`). Used by Android (logcat) and tests.
+/// (writes to `stderr`). Used by tests.
 ////////////////////////////////////////////////////////////
 ZA_SYSTEM_API void setErrSink(ErrSinkFn fn, void* ctx);
 

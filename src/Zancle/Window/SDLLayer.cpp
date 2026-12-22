@@ -468,10 +468,6 @@ namespace za::priv
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X11_WINDOW_NUMBER, static_cast<Sint64>(handle));
 #elif defined(ZA_SYSTEM_MACOS)
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_COCOA_WINDOW_POINTER, handle);
-#elif defined(ZA_SYSTEM_IOS)
-    // TODO P0: doesn't seem to be implemented in SDL
-#elif defined(ZA_SYSTEM_ANDROID)
-    // TODO P0: doesn't seem to be implemented in SDL
 #elif defined(ZA_SYSTEM_EMSCRIPTEN)
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_CANVAS_ID_STRING, handle);
 #endif

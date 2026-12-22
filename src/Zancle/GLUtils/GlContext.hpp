@@ -29,9 +29,8 @@ namespace za::priv
 /// \brief Abstract base class representing an OpenGL context
 ///
 /// Provides the common interface used by `WindowContext` to manage
-/// platform-specific GL contexts (such as `SDLGlContext` on desktop or
-/// `EglContext` on Emscripten/Android). Each instance carries the
-/// settings it was created with as well as a unique numeric ID
+/// GL contexts (implemented by `SDLGlContext`). Each instance carries
+/// the settings it was created with as well as a unique numeric ID
 /// assigned by `WindowContext` for cross-context bookkeeping.
 ///
 ////////////////////////////////////////////////////////////

@@ -69,28 +69,6 @@ if(ZA_OS_WINDOWS)
         ${SRCROOT}/Win32/Utils.hpp
         ${SRCROOT}/Win32/Utils.cpp
     )
-elseif(ZA_OS_IOS)
-    enable_language(OBJCXX)
-    set(PLATFORM_SRC
-        ${SRCROOT}/iOS/SensorImpl.mm
-        ${SRCROOT}/iOS/SensorImpl.hpp
-        ${SRCROOT}/iOS/ObjCType.hpp
-        ${SRCROOT}/iOS/SFAppDelegate.hpp
-        ${SRCROOT}/iOS/SFAppDelegate.mm
-        ${SRCROOT}/iOS/SFView.hpp
-        ${SRCROOT}/iOS/SFView.mm
-        ${SRCROOT}/iOS/SFViewController.hpp
-        ${SRCROOT}/iOS/SFViewController.mm
-        ${SRCROOT}/iOS/SFMain.hpp
-        ${SRCROOT}/iOS/SFMain.mm
-    )
-elseif(ZA_OS_ANDROID)
-    set(PLATFORM_SRC
-        ${SRCROOT}/Android/SensorImpl.cpp
-        ${SRCROOT}/Android/SensorImpl.hpp
-        ${SRCROOT}/EGL/EGLContext.cpp
-        ${SRCROOT}/EGL/EGLContext.hpp
-    )
 endif()
 
 # define the zancle-window target
@@ -120,8 +98,4 @@ if(ZA_OS_WINDOWS)
     target_link_libraries(zancle-window PRIVATE ${ZA_WINDOWS_GL_LIBS})
 elseif(ZA_OS_MACOS)
     target_link_libraries(zancle-window PRIVATE ${ZA_APPLE_FRAMEWORK_LIBS})
-elseif(ZA_OS_IOS)
-    target_link_libraries(zancle-window PUBLIC ${ZA_APPLE_FRAMEWORK_LIBS})
-elseif(ZA_OS_ANDROID)
-    target_link_libraries(zancle-window PRIVATE android)
 endif()

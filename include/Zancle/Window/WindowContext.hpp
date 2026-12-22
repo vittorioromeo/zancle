@@ -20,7 +20,6 @@
 ////////////////////////////////////////////////////////////
 namespace za::priv
 {
-class EglContext;
 class GlContext;
 class JoystickManager;
 class SDLGlContext;
@@ -181,7 +180,6 @@ private:
     /// Friend declarations
     ///
     ////////////////////////////////////////////////////////////
-    friend priv::EglContext;      // for `setActiveThreadLocalGlContext` and `cleanupUnsharedFrameBuffers`
     friend priv::SDLGlContext;    // for `cleanupUnsharedFrameBuffers`
     friend priv::JoystickManager; // for `getSDLLayer`
     friend priv::SDLWindowImpl;   // for `getJoystickManager` and `getSDLLayer`

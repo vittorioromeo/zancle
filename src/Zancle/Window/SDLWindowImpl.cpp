@@ -186,7 +186,7 @@ struct SDLWindowImpl::Impl
             return;
         }
 
-        // On platforms with a screen keyboard (Android, iOS, Steam Deck) `SDL_StartTextInput` shows
+        // On platforms with a screen keyboard (e.g. Steam Deck) `SDL_StartTextInput` shows
         // the on-screen keyboard immediately; defer that to `Keyboard::setVirtualKeyboardVisible`.
         // On desktop it just enables `TEXT_INPUT` events without any visual side-effect.
         if (!SDL_HasScreenKeyboardSupport() && !SDL_StartTextInput(sdlWindow))
@@ -570,16 +570,9 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(WindowSettings windowSettings
         }
     }
 
-// Check validity of style according to the underlying platform
-#if defined(ZA_SYSTEM_IOS) || defined(ZA_SYSTEM_ANDROID)
-    if (windowSettings.fullscreen)
-        windowSettings.hasTitlebar = false;
-    else
-        windowSettings.hasTitlebar = true;
-#else
+    // Closing and resizing need a title bar
     if (windowSettings.closable || windowSettings.resizable)
         windowSettings.hasTitlebar = true;
-#endif
 
     // Respect the size limits from the start: resizing an existing window is asynchronous on some platforms (e.g. X11)
     constexpr auto noLimit = static_cast<unsigned int>(-1);
@@ -1131,10 +1124,6 @@ WindowHandle SDLWindowImpl::getNativeHandle() const
             : static_cast<WindowHandle>(SDL_GetNumberProperty(props, SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0))
 #elif defined(ZA_SYSTEM_MACOS)
         SDL_GetPointerProperty(props, SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, nullptr)
-#elif defined(ZA_SYSTEM_IOS)
-        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, nullptr)
-#elif defined(ZA_SYSTEM_ANDROID)
-        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr)
 #elif defined(ZA_SYSTEM_EMSCRIPTEN)
         SDL_GetStringProperty(props, SDL_PROP_WINDOW_EMSCRIPTEN_CANVAS_ID_STRING, nullptr)
 #endif

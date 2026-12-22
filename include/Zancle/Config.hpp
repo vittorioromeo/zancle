@@ -29,10 +29,7 @@
     // Apple platform, see which one it is
     #include "TargetConditionals.h"
 
-    #if TARGET_OS_IPHONE || TARGET_IPHONE_SIMULATOR
-        #define ZA_SYSTEM_IOS
-
-    #elif TARGET_OS_MAC
+    #if TARGET_OS_OSX
         #define ZA_SYSTEM_MACOS
 
     #else
@@ -46,6 +43,8 @@
 
     // UNIX system, see which one it is
     #if defined(__ANDROID__)
+
+        // Only the utility modules (`zancle-system`), and without CMake support
         #define ZA_SYSTEM_ANDROID
 
     #elif defined(__linux__)
