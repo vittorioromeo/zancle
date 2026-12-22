@@ -112,6 +112,17 @@ cmake --build build_${PRESET}
 ```
 
 
+### Building with a local SDL
+
+CMake downloads the version of SDL that Zancle is tested with. To build another checkout instead, set the environment variable `ZA_SDL_SOURCE_DIR` to its folder before a build directory is configured for the first time, or pass it to CMake at any time:
+
+```bash
+cmake --preset vrdev_clang -DZA_SDL_SOURCE_DIR=/path/to/SDL
+```
+
+The configuration prints which SDL is used.
+
+
 ## External dependencies
 
 -   [_stb_image_ and _stb_image_write_](https://github.com/nothings/stb) are [public domain](https://github.com/nothings/stb/blob/master/LICENSE)

@@ -28,17 +28,21 @@ set(SDL_SENSOR OFF)
 set(SDL_STORAGE OFF)
 set(SDL_TRAY OFF)
 
-if(EXISTS "${PROJECT_SOURCE_DIR}/../SDL/CMakeLists.txt")
-    message(STATUS "Found local SDL dependency. Adding it from ../SDL.")
-    add_subdirectory("${PROJECT_SOURCE_DIR}/../SDL" sdl SYSTEM)
-else()
-    CPMAddPackage(
-        NAME sdl
-        GITHUB_REPOSITORY vittorioromeo/SDL
-        GIT_TAG 6b010e2856c98ab6743d9dc6244cffd987151c32
-        SYSTEM TRUE
-    )
+# The environment variable of the same name is the default, so that it can be set once for all build folders
+set(ZA_SDL_SOURCE_DIR "$ENV{ZA_SDL_SOURCE_DIR}" CACHE PATH "Folder with the SDL sources to build, empty to download the version that Zancle is tested with")
+if(ZA_SDL_SOURCE_DIR)
+    file(TO_CMAKE_PATH "${ZA_SDL_SOURCE_DIR}" CPM_sdl_SOURCE)
 endif()
+
+CPMAddPackage(
+    NAME sdl
+    GITHUB_REPOSITORY vittorioromeo/SDL
+    GIT_TAG 6b010e2856c98ab6743d9dc6244cffd987151c32
+    SYSTEM TRUE
+)
+
+get_directory_property(sdl_version DIRECTORY "${sdl_SOURCE_DIR}" DEFINITION SDL3_VERSION)
+message(STATUS "Using SDL ${sdl_version} from ${sdl_SOURCE_DIR}")
 
 if (TARGET SDL3-static)
     get_property(sdl3_include_dirs TARGET SDL3-static PROPERTY INTERFACE_INCLUDE_DIRECTORIES)
