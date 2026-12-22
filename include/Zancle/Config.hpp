@@ -201,7 +201,8 @@ struct [[maybe_unused]] ABICheckTrigger
 {
     ABICheckTrigger()
     {
-        [[maybe_unused]] volatile auto* dummy = reinterpret_cast<void*>(abiCheckFuncPtr);
+        // The pointer itself is `volatile`, so that optimized builds keep the store, and with it the symbol reference
+        [[maybe_unused]] auto* volatile dummy = reinterpret_cast<void*>(abiCheckFuncPtr);
     }
 };
 
