@@ -243,6 +243,11 @@ private:
 /// short `bytesRead` (possibly 0) when EOF is reached without error.
 /// Use `isEOF()` (matching `feof`) to detect EOF after such a read.
 ///
+/// Positions need `FileOpenMode::bin` on Windows. In text mode, the C
+/// runtime assumes that every line ends with CRLF: if the lines end with
+/// LF, `tellPos` fails or returns a wrong position after reading, and
+/// seeking from `SeekDir::cur` fails or continues at the wrong place.
+///
 /// For full-file loads, prefer the `za::readFromFile` helpers in this
 /// header -- they take native fast paths on Windows/POSIX. Use `InFile`
 /// when you need streaming reads, seeking, or per-byte parsing via
@@ -260,8 +265,8 @@ public:
     /// \brief Open a file for input.
     ///
     /// Supported flags: `in` (implied), `ate` (start at the end), and
-    /// `bin` (no newline translation on Windows). `out`, `app`, and
-    /// `trunc` are not supported.
+    /// `bin` (no newline translation on Windows, needed for positions).
+    /// `out`, `app`, and `trunc` are not supported.
     ///
     /// \return `InFile` on success, `za::nullOpt` on open failure.
     ///
