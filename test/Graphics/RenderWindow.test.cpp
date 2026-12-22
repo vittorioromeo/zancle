@@ -134,6 +134,15 @@ TEST_CASE("[Graphics] za::RenderWindow" * tst::skip(skipDisplayTests))
         static PFNGLFLUSHMAPPEDNAMEDBUFFERRANGEPROC originalFlush     = nullptr;
         static unsigned int                         flushingContextId = 0u;
 
+        struct FlushHook // not a lambda: OpenGL functions have another calling convention on 32-bit Windows
+        {
+            static void GLAD_API_PTR flush(const GLuint buffer, const GLintptr offset, const GLsizeiptr length)
+            {
+                flushingContextId = TestContext::getActiveThreadLocalGlContextId();
+                originalFlush(buffer, offset, length);
+            }
+        };
+
         auto window = za::RenderWindow::create({.size{64u, 64u}, .title = "RenderWindow Tests", .visible = false}).value();
         window.setAutoBatchMode(za::RenderTarget::AutoBatchMode::GPUStorage);
         window.clear();
@@ -145,11 +154,7 @@ TEST_CASE("[Graphics] za::RenderWindow" * tst::skip(skipDisplayTests))
         CHECK(TestContext::getActiveThreadLocalGlContextId() != windowContextId);
 
         originalFlush                      = glad_glFlushMappedNamedBufferRange;
-        glad_glFlushMappedNamedBufferRange = [](GLuint buffer, GLintptr offset, GLsizeiptr length)
-        {
-            flushingContextId = TestContext::getActiveThreadLocalGlContextId();
-            originalFlush(buffer, offset, length);
-        };
+        glad_glFlushMappedNamedBufferRange = &FlushHook::flush;
 
         window.flush();
         glad_glFlushMappedNamedBufferRange = originalFlush;
