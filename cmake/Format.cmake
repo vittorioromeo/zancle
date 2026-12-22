@@ -21,7 +21,7 @@ endif()
 set(SOURCES "")
 foreach(FOLDER IN ITEMS examples include src test tools)
     file(GLOB_RECURSE folder_files "${FOLDER}/*.hpp" "${FOLDER}/*.inl" "${FOLDER}/*.cpp" "${FOLDER}/*.mm" "${FOLDER}/*.m")
-    list(FILTER folder_files EXCLUDE REGEX "AnkerlUnorderedDense.hpp|PrecomputedQuadIndices.inl") # 3rd party and generated code
+    list(FILTER folder_files EXCLUDE REGEX "AnkerlUnorderedDense.hpp") # 3rd party code
     list(APPEND SOURCES ${folder_files})
 endforeach()
 

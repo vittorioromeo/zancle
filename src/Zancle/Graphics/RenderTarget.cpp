@@ -62,7 +62,6 @@
 #include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Base/Assert.hpp"
-#include "Zancle/Base/GetArraySize.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/OffsetOf.hpp"
@@ -175,12 +174,28 @@ void setupVertexAttribPointers()
 
 
 ////////////////////////////////////////////////////////////
-// Emits the winding-corrected `(0,1,2)(2,1,3)` pattern per quad -- the same
-// convention as `DrawableBatchUtils::appendQuadIndices`, so the immediate
-// (`drawQuads`) and batched paths produce identically-wound triangles.
-constexpr unsigned int precomputedQuadIndices[]{
-#include "Zancle/Graphics/PrecomputedQuadIndices.inl"
+// Indices of the largest number of quads that `drawQuads` draws at once
+struct QuadIndexTable
+{
+    za::IndexType indices[za::RenderTarget::drawQuadsMaxQuadsPerCall * 6u];
+
+    QuadIndexTable()
+    {
+        auto* ptr = indices;
+
+        for (za::IndexType vertex = 0u; vertex < za::RenderTarget::drawQuadsMaxVerticesPerCall; vertex += 4u)
+            za::DrawableBatchUtils::appendQuadIndices(ptr, vertex);
+    }
 };
+
+
+////////////////////////////////////////////////////////////
+// The table takes 1.5 MB, that are filled by the first call
+[[nodiscard]] const za::IndexType* getQuadIndices()
+{
+    static const QuadIndexTable table;
+    return table.indices;
+}
 
 
 ////////////////////////////////////////////////////////////
@@ -918,13 +933,11 @@ void RenderTarget::drawIndexedVertices(const DrawIndexedVerticesSettings& settin
 ////////////////////////////////////////////////////////////
 void RenderTarget::drawQuads(const DrawQuadsSettings& settings, const RenderStates& states)
 {
-    // Keep the public per-call constants in sync with the precomputed index array.
-    static_assert(drawQuadsMaxQuadsPerCall * 6u == za::getArraySize(RenderTargetImpl::precomputedQuadIndices));
-    static_assert(drawQuadsMaxVerticesPerCall == drawQuadsMaxQuadsPerCall * 4u);
-
     const auto totalVertexCount = settings.vertexSpan.size();
 
     ZA_ASSERT(totalVertexCount % 4u == 0u);
+
+    const IndexType* const quadIndices = RenderTargetImpl::getQuadIndices();
 
     // Split draws exceeding the precomputed index table into multiple calls
     // (e.g. `Text` with 65'536+ quads); an unsplit call would build an index
@@ -936,7 +949,7 @@ void RenderTarget::drawQuads(const DrawQuadsSettings& settings, const RenderStat
         drawIndexedVertices(
             {
                 .vertexSpan    = {settings.vertexSpan.data() + offset, vertexCount},
-                .indexSpan     = {RenderTargetImpl::precomputedQuadIndices, vertexCount / 4u * 6u},
+                .indexSpan     = {quadIndices, vertexCount / 4u * 6u},
                 .primitiveType = settings.primitiveType,
             },
             states);

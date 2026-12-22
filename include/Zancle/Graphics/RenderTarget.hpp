@@ -86,8 +86,9 @@ public:
     ////////////////////////////////////////////////////////////
     enum : za::SizeT
     {
-        drawQuadsMaxQuadsPerCall = 65'536u, //!< Max quad count for `drawQuads` (precomputed-index-buffer capacity).
-        drawQuadsMaxVerticesPerCall = drawQuadsMaxQuadsPerCall * 4u, //!< Max vertex count for `drawQuads` (multiple of 4).
+        drawQuadsMaxQuadsPerCall    = 65'536u, //!< Max quad count for a single draw call of `drawQuads`.
+        drawQuadsMaxVerticesPerCall = drawQuadsMaxQuadsPerCall *
+                                      4u, //!< Max vertex count for a single draw call of `drawQuads`.
     };
 
     ////////////////////////////////////////////////////////////

@@ -11,6 +11,7 @@
 #include "Zancle/Graphics/Color.hpp"
 #include "Zancle/Graphics/DepthStencilFormat.hpp"
 #include "Zancle/Graphics/DrawInstancedIndexedVerticesSettings.hpp"
+#include "Zancle/Graphics/DrawQuadsSettings.hpp"
 #include "Zancle/Graphics/DrawableBatch.hpp"
 #include "Zancle/Graphics/Font.hpp"
 #include "Zancle/Graphics/Glsl.hpp"
@@ -37,6 +38,8 @@
 #include "Zancle/Window/WindowContext.hpp"
 
 #include "Zancle/Concurrency/Thread.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
@@ -1284,6 +1287,41 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
             CHECK(image.getPixel({65u, 15u}) == za::Color::Red);
         }
 #endif
+    }
+
+    SECTION("drawQuads draws every quad, also beyond the limit of a single call")
+    {
+        constexpr za::Vec2u    size{300u, 220u};
+        constexpr za::SizeT    quadCount = za::RenderTarget::drawQuadsMaxQuadsPerCall + 10u;
+        constexpr za::Color    color     = za::Color::Green;
+        za::Vector<za::Vertex> vertices;
+
+        // One quad for each of the first `quadCount` pixels
+        for (za::SizeT i = 0u; i < quadCount; ++i)
+        {
+            const auto x = static_cast<float>(i % size.x);
+            const auto y = static_cast<float>(i / size.x);
+
+            vertices.pushBack({.position = {x, y}, .color = color});
+            vertices.pushBack({.position = {x + 1.f, y}, .color = color});
+            vertices.pushBack({.position = {x, y + 1.f}, .color = color});
+            vertices.pushBack({.position = {x + 1.f, y + 1.f}, .color = color});
+        }
+
+        auto rt = za::RenderTexture::create(size).value();
+        rt.clear(za::Color::Black);
+        rt.drawQuads({.vertexSpan = vertices, .primitiveType = za::PrimitiveType::Triangles});
+        rt.display();
+
+        const auto image = rt.getTexture().copyToImage();
+
+        za::SizeT wrongPixelCount = 0u;
+        for (unsigned int y = 0u; y < size.y; ++y)
+            for (unsigned int x = 0u; x < size.x; ++x)
+                if (image.getPixel({x, y}) != (y * size.x + x < quadCount ? color : za::Color::Black))
+                    ++wrongPixelCount;
+
+        CHECK(wrongPixelCount == 0u);
     }
 
     SECTION("State-cache regression tests")
