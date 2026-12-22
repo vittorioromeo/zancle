@@ -94,7 +94,6 @@ function(_zancle_collect_module_headers module outvar)
         set(_headers
             "${PROJECT_SOURCE_DIR}/include/Zancle/Config.hpp"
             "${PROJECT_SOURCE_DIR}/include/Zancle/HasBuiltin.hpp"
-            "${PROJECT_SOURCE_DIR}/include/Zancle/OpenGL.hpp"
             "${PROJECT_SOURCE_DIR}/include/Zancle/GpuPreference.hpp")
         foreach(_um IN LISTS UTILITY_MODULES)
             file(GLOB_RECURSE _h CONFIGURE_DEPENDS

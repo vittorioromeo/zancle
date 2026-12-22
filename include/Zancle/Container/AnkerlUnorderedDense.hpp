@@ -507,12 +507,10 @@ template <class Key,
           class Hash,
           class KeyEqual,
           class Bucket,
-          class BucketContainer,
-          bool IsSegmented>
+          class BucketContainer>
 class table : public za::Conditional<is_map_v<T>, base_table_type_map<T>, base_table_type_set>
 {
     using underlying_value_type     = typename za::Conditional<is_map_v<T>, detail::pair<Key, T>, Key>;
-    static_assert(!IsSegmented, "segmented containers are not supported");
     using underlying_container_type = detail::vector<underlying_value_type>;
 
 public:
@@ -1933,14 +1931,14 @@ template <class Key,
           class KeyEqual        = detail::EqualTo<Key>,
           class Bucket          = bucket_type::standard,
           class BucketContainer = detail::default_container_t>
-using map = detail::table<Key, T, Hash, KeyEqual, Bucket, BucketContainer, false>;
+using map = detail::table<Key, T, Hash, KeyEqual, Bucket, BucketContainer>;
 
 template <class Key,
           class Hash            = hash<Key>,
           class KeyEqual        = detail::EqualTo<Key>,
           class Bucket          = bucket_type::standard,
           class BucketContainer = detail::default_container_t>
-using set = detail::table<Key, void, Hash, KeyEqual, Bucket, BucketContainer, false>;
+using set = detail::table<Key, void, Hash, KeyEqual, Bucket, BucketContainer>;
 
 } // namespace ankerl::unordered_dense::inline v4_8_1
 

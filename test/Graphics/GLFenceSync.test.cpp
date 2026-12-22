@@ -55,14 +55,11 @@ TEST_CASE("[GLUtils] za::priv::GLFenceSync / FenceUtils" * tst::skip(skipDisplay
         CHECK(fence.getNativeHandle() == nullptr);
     }
 
-    SECTION("reset and deleteFenceIfNeeded are safe no-ops on an empty fence")
+    SECTION("reset is a safe no-op on an empty fence")
     {
         Fence fence;
 
         fence.reset();
-        CHECK(!fence);
-
-        za::priv::deleteFenceIfNeeded(fence);
         CHECK(!fence);
     }
 
@@ -74,15 +71,15 @@ TEST_CASE("[GLUtils] za::priv::GLFenceSync / FenceUtils" * tst::skip(skipDisplay
         CHECK(fence.getNativeHandle() != nullptr);
     }
 
-    SECTION("deleteFenceIfNeeded consumes the fence and is idempotent")
+    SECTION("reset releases the fence and is idempotent")
     {
         Fence fence = za::priv::makeFence();
         REQUIRE(static_cast<bool>(fence));
 
-        za::priv::deleteFenceIfNeeded(fence);
+        fence.reset();
         CHECK(!fence);
 
-        za::priv::deleteFenceIfNeeded(fence);
+        fence.reset();
         CHECK(!fence);
     }
 
@@ -132,8 +129,6 @@ TEST_CASE("[GLUtils] za::priv::GLFenceSync / FenceUtils" * tst::skip(skipDisplay
         CHECK(!source);
         CHECK(static_cast<bool>(dest));
         CHECK(dest.getNativeHandle() == originalHandle);
-
-        za::priv::deleteFenceIfNeeded(dest);
     }
 
     SECTION("Move assignment transfers ownership and clears the source")
@@ -150,8 +145,6 @@ TEST_CASE("[GLUtils] za::priv::GLFenceSync / FenceUtils" * tst::skip(skipDisplay
         CHECK(!source);
         CHECK(static_cast<bool>(dest));
         CHECK(dest.getNativeHandle() == sourceHandle);
-
-        za::priv::deleteFenceIfNeeded(dest);
     }
 }
 

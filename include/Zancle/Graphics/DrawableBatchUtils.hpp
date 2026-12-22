@@ -25,16 +25,6 @@
 namespace za::DrawableBatchUtils
 {
 ////////////////////////////////////////////////////////////
-[[gnu::always_inline, gnu::flatten]] inline constexpr void appendTriangleIndices(IndexType*&     indexPtr,
-                                                                                 const IndexType startIndex) noexcept
-{
-    *indexPtr++ = startIndex + 0u;
-    *indexPtr++ = startIndex + 1u;
-    *indexPtr++ = startIndex + 2u;
-}
-
-
-////////////////////////////////////////////////////////////
 [[gnu::always_inline, gnu::flatten]] inline constexpr void appendTriangleFanIndices(
     IndexType*&     indexPtr,
     const IndexType startIndex,
@@ -235,16 +225,6 @@ namespace za::DrawableBatchUtils
     appendTransformedVertices(transform, outlineData, outlineSize, vertexPtr);
 }
 
-
-////////////////////////////////////////////////////////////
-[[gnu::always_inline, gnu::flatten]] inline constexpr void appendIncreasingIndices(const IndexType count,
-                                                                                   const IndexType nextIndex,
-                                                                                   IndexType*      indexPtr) noexcept
-{
-    for (IndexType i = 0u; i < count; ++i)
-        *indexPtr++ = nextIndex + i;
-}
-
 } // namespace za::DrawableBatchUtils
 
 
@@ -257,16 +237,15 @@ namespace za::DrawableBatchUtils
 /// implementation to append index and vertex data into raw
 /// arrays. They are intended for use by `za::CPUDrawableBatch`,
 /// `za::PersistentGPUDrawableBatch`, and other custom batchers
-/// that need maximum throughput when generating quad, triangle,
+/// that need maximum throughput when generating quad,
 /// triangle-fan, or triangle-strip primitives.
 ///
 /// The helpers that emit the indices of a single primitive
-/// (`appendTriangleIndices`, `appendTriangleFanIndices`,
-/// `appendTriangleStripIndices`, `appendQuadIndices`) take the
-/// index pointer **by reference** and advance it past the data
-/// they wrote, so they can be chained together cheaply inside a
-/// tight loop. All others take their pointers by value: advancing
-/// them is up to the caller.
+/// (`appendTriangleFanIndices`, `appendTriangleStripIndices`,
+/// `appendQuadIndices`) take the index pointer **by reference**
+/// and advance it past the data they wrote, so they can be chained
+/// together cheaply inside a tight loop. All others take their
+/// pointers by value: advancing them is up to the caller.
 ///
 /// Most application code does not need this header; it is
 /// exposed for advanced users that build their own batching

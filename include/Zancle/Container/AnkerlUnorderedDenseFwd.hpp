@@ -12,7 +12,7 @@ namespace detail
 template <typename A, typename B>
 struct pair;
 
-template <class Key, class T, class Hash, class KeyEqual, class Bucket, class BucketContainer, bool IsSegmented>
+template <class Key, class T, class Hash, class KeyEqual, class Bucket, class BucketContainer>
 class table;
 
 } // namespace detail

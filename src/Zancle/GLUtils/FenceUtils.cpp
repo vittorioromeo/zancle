@@ -45,12 +45,6 @@ GLFenceSync makeFence()
 }
 
 ////////////////////////////////////////////////////////////
-void deleteFenceIfNeeded(GLFenceSync& fence) noexcept
-{
-    fence.reset();
-}
-
-////////////////////////////////////////////////////////////
 bool tryWaitOnFence(GLFenceSync& fenceToWaitOn)
 {
     if (!fenceToWaitOn)

@@ -37,7 +37,7 @@ namespace za
 /// \tparam TFuncs Policy class providing the four static functions
 ///                described above
 ///
-/// \see `GLBufferObject`, `GLVertexArrayObject`, `GLRenderBufferObject`
+/// \see `GLBufferObject`, `GLRenderBufferObject`
 ///
 ////////////////////////////////////////////////////////////
 template <typename TFuncs>
