@@ -72,6 +72,44 @@ TEST_CASE("[Network] za::Http")
             STATIC_CHECK(ZA_IS_MOVE_CONSTRUCTIBLE(za::Http::Request));
             STATIC_CHECK(ZA_IS_NOTHROW_MOVE_ASSIGNABLE(za::Http::Request));
         }
+
+        SECTION("Requests with a line break in the header are not sent")
+        {
+            using Status = za::Http::Response::Status;
+
+            za::Http          http; // Without a host, a valid request fails to connect
+            za::Http::Request request;
+
+            const auto statusOf = [&] { return http.sendRequest(request).getStatus(); };
+
+            SECTION("None")
+            {
+                request.setField("X-Name", "name");
+                request.setBody("two\r\nlines");
+                CHECK(statusOf() == Status::ConnectionFailed);
+            }
+
+            SECTION("Value")
+            {
+                for (const char* const value : {"name\r\nX-Admin: 1", "name\nX-Admin: 1", "name\r", "\n"})
+                {
+                    request.setField("X-Name", value);
+                    CHECK(statusOf() == Status::BadRequest);
+                }
+            }
+
+            SECTION("Name")
+            {
+                request.setField("X-Admin: 1\r\nX-Name", "name");
+                CHECK(statusOf() == Status::BadRequest);
+            }
+
+            SECTION("URI")
+            {
+                request.setUri("/ HTTP/1.0\r\nX-Admin: 1\r\n");
+                CHECK(statusOf() == Status::BadRequest);
+            }
+        }
     }
 
     SECTION("Response")

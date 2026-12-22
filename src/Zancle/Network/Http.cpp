@@ -12,6 +12,8 @@
 #include "Zancle/Network/Socket.hpp"
 #include "Zancle/Network/TcpSocket.hpp"
 
+#include "Zancle/Err/Err.hpp"
+
 #include "Zancle/Scn/Scn.hpp"
 #include "Zancle/Scn/ScnString.hpp"
 #include "Zancle/Scn/ScnStringSource.hpp"
@@ -99,6 +101,26 @@ void parseFields(za::ScnStringSource& scanner, FieldTable& fields)
         // Add the field
         fields[toLower(field)] = za::String{value};
     }
+}
+
+
+////////////////////////////////////////////////////////////
+/// \brief Check if a part of the header contains a line break, which would let it add header lines of its own
+///
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool hasLineBreakInHeader(const FieldTable& fields, const za::String& uri)
+{
+    const auto hasLineBreak = [](const za::String& str)
+    { return str.toStringView().findFirstOf("\r\n") != za::StringView::nPos; };
+
+    if (hasLineBreak(uri))
+        return true;
+
+    for (const auto& [fieldKey, fieldValue] : fields)
+        if (hasLineBreak(fieldKey) || hasLineBreak(fieldValue))
+            return true;
+
+    return false;
 }
 
 
@@ -496,6 +518,13 @@ Http::Response Http::sendRequest(const Http::Request& request, Time timeout, con
 
     // Prepare the response
     Response received;
+
+    if (hasLineBreakInHeader(toSend.m_impl->fields, toSend.m_impl->uri))
+    {
+        priv::errMsg("Failed to send HTTP request: its URI or one of its fields contains a line break");
+        received.m_impl->status = Response::Status::BadRequest;
+        return received;
+    }
 
     if (!m_impl->host.hasValue())
         return received;

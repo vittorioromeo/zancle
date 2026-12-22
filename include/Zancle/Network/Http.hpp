@@ -418,6 +418,10 @@ public:
     /// of `Time{}` means that the client will use the system default timeout
     /// (which is usually pretty long).
     ///
+    /// Nothing is sent if the URI, or the name or the value of a field,
+    /// contains a line break, as it could add fields of its own. The
+    /// status of the response is then `Response::Status::BadRequest`.
+    ///
     /// \param request      Request to send
     /// \param timeout      Maximum time to wait
     /// \param verifyServer Verify the server if using HTTPS
