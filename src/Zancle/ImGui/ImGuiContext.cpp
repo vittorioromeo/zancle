@@ -283,6 +283,8 @@ struct [[nodiscard]] ImGuiContext::Impl
 
     bool windowHasFocus{false};
 
+    unsigned int mouseButtonsDown{0u}; //!< Bit mask, as `io.MouseDown` does not know about the events of this frame yet
+
     ImGuiMouseCursor lastCursor{ImGuiMouseCursor_COUNT};
 
     unsigned int joystickId;
@@ -499,7 +501,8 @@ struct [[nodiscard]] ImGuiContext::Impl
         if (event.is<Event::FocusLost>())
         {
             io.AddFocusEvent(false);
-            windowHasFocus = false;
+            windowHasFocus   = false;
+            mouseButtonsDown = 0u;
             return;
         }
 
@@ -516,6 +519,12 @@ struct [[nodiscard]] ImGuiContext::Impl
             io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
             io.AddMousePosEvent(static_cast<float>(eMouseMoved->position.x), static_cast<float>(eMouseMoved->position.y));
         }
+        else if (event.is<Event::MouseLeft>())
+        {
+            // Nothing is hovered without a position. A drag that goes on outside the window needs one, though.
+            if (mouseButtonsDown == 0u)
+                io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        }
         else if (const auto* mouseButtonPressed = event.getIf<Event::MouseButtonPressed>())
         {
             const int button = static_cast<int>(mouseButtonPressed->button);
@@ -523,6 +532,7 @@ struct [[nodiscard]] ImGuiContext::Impl
             {
                 io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
                 io.AddMouseButtonEvent(button, true);
+                mouseButtonsDown |= 1u << button;
             }
         }
         else if (const auto* mouseButtonReleased = event.getIf<Event::MouseButtonReleased>())
@@ -532,6 +542,7 @@ struct [[nodiscard]] ImGuiContext::Impl
             {
                 io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
                 io.AddMouseButtonEvent(button, false);
+                mouseButtonsDown &= ~(1u << button);
             }
         }
         else if (const auto* eTouchMoved = event.getIf<Event::TouchMoved>())

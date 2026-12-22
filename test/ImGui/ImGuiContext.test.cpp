@@ -52,4 +52,84 @@ TEST_CASE("[ImGui] za::ImGuiContext" * tst::skip(skipDisplayTests))
         CHECK(image.getPixel({30u, 30u}) == za::Color::Black);
         CHECK(image.getPixel({50u, 50u}) == za::Color::Green);
     }
+
+    SECTION("Widgets are not hovered after the mouse left the window")
+    {
+        auto window = za::RenderWindow::create({.size{100u, 100u}, .title = "ImGui", .visible = false}).value();
+
+        struct Result
+        {
+            bool buttonHovered;
+            bool buttonHeld;
+            bool wantCaptureMouse;
+        };
+
+        const auto runFrame = [&]
+        {
+            imGuiContext.update(window, rt, frameTime);
+
+            ImGui::SetNextWindowPos({0.f, 0.f});
+            ImGui::SetNextWindowSize({80.f, 80.f});
+            ImGui::Begin("Test", nullptr, ImGuiWindowFlags_NoDecoration);
+            ImGui::Button("Button", {60.f, 60.f});
+
+            const Result result{ImGui::IsItemHovered(), ImGui::IsItemActive(), ImGui::GetIO().WantCaptureMouse};
+
+            ImGui::End();
+            ImGui::EndFrame();
+
+            return result;
+        };
+
+        // Windows are hovered from the second frame on
+        const auto runFrames = [&]
+        {
+            (void)runFrame();
+            return runFrame();
+        };
+
+        const za::Vec2i insideButton{30, 30};
+
+        imGuiContext.processEvent(window, za::Event::MouseMoved{.position = insideButton});
+
+        const auto inside = runFrames();
+        CHECK(inside.buttonHovered);
+        CHECK(inside.wantCaptureMouse);
+
+        SECTION("Without a mouse button")
+        {
+            imGuiContext.processEvent(window, za::Event::MouseLeft{});
+
+            const auto outside = runFrames();
+            CHECK(!outside.buttonHovered);
+            CHECK(!outside.wantCaptureMouse);
+
+            imGuiContext.processEvent(window, za::Event::MouseMoved{.position = insideButton});
+            CHECK(runFrames().buttonHovered);
+        }
+
+        SECTION("While dragging")
+        {
+            imGuiContext.processEvent(window,
+                                      za::Event::MouseButtonPressed{.button   = za::Mouse::Button::Left,
+                                                                    .position = insideButton});
+            imGuiContext.processEvent(window, za::Event::MouseLeft{});
+
+            const auto dragging = runFrames();
+            CHECK(dragging.buttonHeld);
+            CHECK(dragging.wantCaptureMouse);
+            CHECK(ImGui::GetIO().MousePos.x == 30.f);
+
+            // SDL reports that the mouse left the window right after the button is released
+            imGuiContext.processEvent(window,
+                                      za::Event::MouseButtonReleased{.button   = za::Mouse::Button::Left,
+                                                                     .position = insideButton});
+            imGuiContext.processEvent(window, za::Event::MouseLeft{});
+
+            const auto outside = runFrames();
+            CHECK(!outside.buttonHeld);
+            CHECK(!outside.buttonHovered);
+            CHECK(!outside.wantCaptureMouse);
+        }
+    }
 }
