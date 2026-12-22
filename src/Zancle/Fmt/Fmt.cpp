@@ -113,7 +113,7 @@ namespace
 /// call is inlined into the loop.
 ////////////////////////////////////////////////////////////
 template <typename FormatFn>
-[[nodiscard, gnu::always_inline]] inline FmtResult heapFallbackLoop(FmtSinkRef userSink, FormatFn&& formatFn)
+[[nodiscard]] FmtResult heapFallbackLoop(const FmtSinkRef userSink, const FormatFn& formatFn)
 {
     String    buf;
     SizeT     cap    = fmtScratchSize * 2u;
@@ -177,19 +177,31 @@ void writeLine(std::FILE* const file, const char* const data, const SizeT size)
 
 
 ////////////////////////////////////////////////////////////
-FmtResult fmtToHeapFallback(const FmtSinkRef              userSink,
-                            const FmtSpan                 fmtStr,
-                            const void* const* const      args,
-                            const ErasedDispatchFn* const dispatchers,
-                            const SizeT                   argCount,
-                            const bool                    newline)
+FmtResult fmtToErased(const FmtSinkRef              userSink,
+                      const FmtSpan                 fmtStr,
+                      const void* const* const      args,
+                      const ErasedDispatchFn* const dispatchers,
+                      const SizeT                   argCount,
+                      const bool                    newline)
 {
-    return heapFallbackLoop(userSink,
-                            [&](FmtSink& sink)
+    const auto formatFn = [&](FmtSink& sink)
     {
         ZA_FMT_TRY(fmtAssembleImpl(sink, fmtStr, args, dispatchers, argCount));
         return newline ? sink.appendChar('\n') : FmtResult::Ok;
-    });
+    };
+
+    char    scratch[fmtScratchSize];
+    FmtSink sink{scratch, scratch + sizeof(scratch)};
+
+    const FmtResult result = formatFn(sink);
+
+    if (result == FmtResult::Ok) [[likely]]
+        return userSink.append(scratch, sink.size());
+
+    if (result == FmtResult::Failed)
+        return FmtResult::Failed;
+
+    return heapFallbackLoop(userSink, formatFn);
 }
 
 

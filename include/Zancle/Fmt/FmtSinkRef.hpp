@@ -115,7 +115,7 @@ private:
 ////////////////////////////////////////////////////////////
 /// \file
 /// `FmtSinkRef` is the public face of the existing internal
-/// "void* + appendFn" pattern used inside `fmtToHeapFallback`. Promoting
+/// "void* + appendFn" pattern used inside `priv::fmtToErased`. Promoting
 /// it to a first-class value type lets external code (jsoncpp's
 /// `StyledWriter`, custom serializers, etc.) accept any append-style
 /// sink without depending on `<Zancle/Fmt/Fmt.hpp>`.
