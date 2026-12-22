@@ -213,46 +213,13 @@ if(ZA_ENABLE_HARDENING_FLAGS AND NOT MSVC)
     )
 endif()
 
-# Output directory + IDE folders + pkg-config install
+# Output directory + IDE folders
 # set the output directory for Zancle DLLs and executables
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 
 # enable project folders
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMake")
-
-# on Linux and BSD-like OS, install pkg-config files by default
-set(ZA_INSTALL_PKGCONFIG_DEFAULT OFF)
-
-if(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    set(ZA_INSTALL_PKGCONFIG_DEFAULT ON)
-endif()
-
-zancle_set_option(ZA_INSTALL_PKGCONFIG_FILES ${ZA_INSTALL_PKGCONFIG_DEFAULT} BOOL "ON to automatically install pkg-config files so other projects can find Zancle")
-
-if(ZA_INSTALL_PKGCONFIG_FILES)
-    # account for CMAKE_INSTALL_LIBDIR potentially being an absolute path
-    file(RELATIVE_PATH ZA_RELATIVE_INSTALL_LIBDIR ${CMAKE_INSTALL_PREFIX} ${CMAKE_INSTALL_FULL_LIBDIR})
-
-    # set pkgconfig install directory
-    # this could be e.g. macports on mac or msys2 on windows etc.
-    set(ZA_PKGCONFIG_DIR "${ZA_RELATIVE_INSTALL_LIBDIR}/pkgconfig")
-
-    if(ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-        set(ZA_PKGCONFIG_DIR "libdata/pkgconfig")
-    endif()
-
-    zancle_set_option(ZA_PKGCONFIG_INSTALL_DIR "${ZA_PKGCONFIG_DIR}" PATH "Install directory for Zancle's pkg-config .pc files")
-
-    if(ZA_BUILD_AUDIO AND ZA_BUILD_NETWORK AND ZA_BUILD_GRAPHICS AND ZA_BUILD_WINDOW)
-        configure_file(
-            "tools/pkg-config/zancle-all.pc.in"
-            "tools/pkg-config/zancle-all.pc"
-            @ONLY)
-        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tools/pkg-config/zancle-all.pc"
-            DESTINATION "${ZA_PKGCONFIG_INSTALL_DIR}")
-    endif()
-endif()
 
 # Sanity checks
 if(ZA_ENABLE_PCH AND BUILD_SHARED_LIBS)

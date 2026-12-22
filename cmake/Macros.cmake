@@ -308,7 +308,7 @@ function(_zancle_apply_pdb target)
     endif()
 endfunction()
 
-# install(TARGETS), pkg-config, Dependencies.cmake.in, ZA_STATIC, include dirs,
+# install(TARGETS), Dependencies.cmake.in, ZA_STATIC, include dirs,
 # UTF-8 source flag, and global module-bookkeeping for zancle_export_targets().
 function(_zancle_install_and_export target module)
     if(BUILD_SHARED_LIBS)
@@ -351,16 +351,6 @@ function(_zancle_install_and_export target module)
                 FRAMEWORK DESTINATION "."                          COMPONENT bin
                 FILE_SET zancle_public_headers
                           DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}  COMPONENT devel)
-    endif()
-
-    # pkg-config
-    if(ZA_INSTALL_PKGCONFIG_FILES AND NOT ${target} STREQUAL "zancle-main")
-        configure_file(
-            "${PROJECT_SOURCE_DIR}/tools/pkg-config/${target}.pc.in"
-            "${CMAKE_CURRENT_BINARY_DIR}/tools/pkg-config/${target}.pc"
-            @ONLY)
-        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tools/pkg-config/${target}.pc"
-                DESTINATION "${ZA_PKGCONFIG_INSTALL_DIR}")
     endif()
 
     # Frameworks must be set up before any install(EXPORT) call, so defer
