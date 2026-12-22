@@ -38,7 +38,7 @@ namespace za
 /// at the call site to bring in the template body.
 ///
 ////////////////////////////////////////////////////////////
-class [[nodiscard]] ZA_GSL_OWNER(char) Utf8String : public za::FmtAppendMixin
+class [[nodiscard]] ZA_GSL_OWNER(char) Utf8String : public za::FmtAppendMixin<Utf8String>
 {
 public:
     ////////////////////////////////////////////////////////////
@@ -617,6 +617,8 @@ private:
     ////////////////////////////////////////////////////////////
     za::String m_bytes; //!< UTF-8 encoded byte storage
 };
+
+static_assert(sizeof(Utf8String) == sizeof(String), "`Utf8String` must not be larger than the `String` it wraps");
 
 
 ////////////////////////////////////////////////////////////

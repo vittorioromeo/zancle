@@ -95,7 +95,7 @@ namespace za
 ///   not `String s = view;`.
 ///
 ////////////////////////////////////////////////////////////
-class [[nodiscard]] ZA_GSL_OWNER(char) ZA_SYSTEM_API String : public FmtAppendMixin
+class [[nodiscard]] ZA_GSL_OWNER(char) ZA_SYSTEM_API String : public FmtAppendMixin<String>
 {
 public:
     ////////////////////////////////////////////////////////////
