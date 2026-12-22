@@ -37,12 +37,12 @@ namespace za
 ////////////////////////////////////////////////////////////
 /// \brief Replace the contents of a file (creating it if needed) with `contents`, atomically
 ///
-/// The data is written to a new temporary file next to `filename` (same
-/// name, plus a unique `.za-tmp-*` suffix), which then replaces `filename`
-/// via a rename. Readers (and a crash of the program, or a full disk)
-/// therefore never observe a partially-written file: `filename` holds
-/// either its old contents or the new ones. Every write, flush, and close
-/// error is detected.
+/// The data is written to a new temporary file next to `filename` (with a
+/// short, unique name: `.za*`), which then replaces `filename` via a
+/// rename. Readers (and a crash of the program, or a full disk) therefore
+/// never observe a partially-written file: `filename` holds either its old
+/// contents or the new ones. Every write, flush, and close error is
+/// detected. Only a crash leaves the temporary file behind.
 ///
 /// The data is not synced to the storage device (that can take tens of
 /// milliseconds), so this does not protect against an operating system

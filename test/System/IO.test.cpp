@@ -896,6 +896,52 @@ TEST_CASE("[System] za::writeToFile atomicity")
         CHECK(countEntries(directory.getPath()) == 1u);
     }
 
+    SECTION("Accepts a file name of the maximum length")
+    {
+        // The name of the temporary file used to be even longer
+        const IOReviewTest::TemporaryDirectory directory;
+
+#ifdef ZA_SYSTEM_WINDOWS
+        const za::Path root = za::Path{L"\\\\?\\"} + directory.getPath(); // lifts the `MAX_PATH` limit
+#else
+        const za::Path root = directory.getPath();
+#endif
+
+        const za::Path path = root / za::Path{za::String(255u, 'n')};
+
+        CHECK(za::writeToFile(path, "old"_sv));
+        CHECK(za::writeToFile(path, "new"_sv));
+
+        za::String contents;
+        CHECK(za::readFromFile(path, contents));
+        CHECK(contents == "new");
+
+        CHECK(countEntries(root) == 1u);
+        CHECK(path.removeFromDisk());
+    }
+
+#ifdef ZA_SYSTEM_WINDOWS
+    SECTION("Accepts a short file name in a directory with a path of the maximum length")
+    {
+        constexpr za::SizeT maxDirectoryLength = 247u; // `MAX_PATH`, minus an 8.3 file name and the terminator
+
+        const IOReviewTest::TemporaryDirectory parent;
+        const za::SizeT                        parentLength = parent.getPath().to<std::wstring>().size();
+
+        const za::Path directory = parent.getPath() / za::Path{za::String(maxDirectoryLength - parentLength - 1u, 'd')};
+        REQUIRE(directory.createLeafDirectory());
+
+        const za::Path path = directory / za::Path{"a"};
+        CHECK(za::writeToFile(path, "contents"_sv));
+
+        za::String contents;
+        CHECK(za::readFromFile(path, contents));
+        CHECK(contents == "contents");
+
+        CHECK(path.removeFromDisk());
+    }
+#endif
+
     SECTION("Concurrent writers never mix their contents")
     {
         // Each call writes its own temporary file, so the last rename wins with a complete payload

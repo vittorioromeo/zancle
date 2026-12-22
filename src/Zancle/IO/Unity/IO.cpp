@@ -298,12 +298,12 @@ bool readFromFileImpl(const za::Path& filename, T& target, const bool isAppend)
 
 ////////////////////////////////////////////////////////////
 // Unique among the live processes, so that their temporary file names rarely collide
-[[nodiscard]] unsigned long getProcessId()
+[[nodiscard]] unsigned int getProcessId()
 {
 #ifdef ZA_SYSTEM_WINDOWS
-    return static_cast<unsigned long>(::GetCurrentProcessId());
+    return static_cast<unsigned int>(::GetCurrentProcessId());
 #else
-    return static_cast<unsigned long>(::getpid());
+    return static_cast<unsigned int>(::getpid());
 #endif
 }
 
@@ -344,8 +344,12 @@ bool writeToFile(const Path& filename, za::StringView contents)
     // Write everything to a new temporary file in the same directory (a rename is only atomic within
     // a filesystem), then replace `filename` with it. Exclusive creation gives each call its own
     // file, and refuses to follow a symbolic link planted at the temporary name.
+    //
+    // The temporary name does not contain the one of `filename`, which may be as long as the OS allows. It
+    // has at most 11 characters, which fit in every directory that Windows creates within `MAX_PATH`.
     static constinit za::Atomic<unsigned int> nextTemporaryFileId{0u};
 
+    const Path directory = filename.getParent();
     Path       temporaryFilename;
     std::FILE* file = nullptr;
 
@@ -353,10 +357,11 @@ bool writeToFile(const Path& filename, za::StringView contents)
 
     for (int attempt = 1; file == nullptr; ++attempt)
     {
-        temporaryFilename = filename;
-        temporaryFilename += za::fmtToString(".za-tmp-{}-{}", getProcessId(), nextTemporaryFileId.fetchAddRelaxed(1u));
+        // The multiplication keeps the names of processes with similar ids apart
+        const unsigned int id = getProcessId() * 0x9E'37'79'B1u + nextTemporaryFileId.fetchAddRelaxed(1u);
 
-        file = createNewFile(temporaryFilename);
+        temporaryFilename = directory / za::fmtToString(".za{:x}", id);
+        file              = createNewFile(temporaryFilename);
 
         if (file == nullptr && (errno != EEXIST || attempt == maxAttempts))
         {
