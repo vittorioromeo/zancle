@@ -120,12 +120,13 @@ constexpr unsigned int maxIncludeFilenameLength = 256;
             {
                 if (stackPath == includePath)
                 {
-                    za::priv::errMsg("Circular GLSL #include detected for '{}':\n", static_cast<const char*>(filenameBuf));
+                    za::priv::ErrMsgScope scope;
+                    scope.fmt("Circular GLSL #include detected for '{}':", static_cast<const char*>(filenameBuf));
 
                     for (const auto& p : includeStack)
-                        za::priv::errMsgMulti("  {} ->\n", p);
+                        scope.fmt("\n  {} ->", p);
 
-                    za::priv::errMsgMulti("  {}{}", includePath, '\n');
+                    scope.fmt("\n  {}", includePath);
                     return false;
                 }
             }
@@ -135,15 +136,12 @@ constexpr unsigned int maxIncludeFilenameLength = 256;
 
             if (!optFileContents.hasValue())
             {
-                za::priv::errMsg("Failed to open GLSL #include file '{}'", static_cast<const char*>(filenameBuf));
+                za::priv::ErrMsgScope scope;
+                scope.fmt("Failed to open GLSL #include file '{}'\n\n  Include stack:",
+                          static_cast<const char*>(filenameBuf));
 
-                if (!includeStack.empty())
-                {
-                    za::priv::errMsgMulti("\n  Include stack:\n");
-
-                    for (const auto& p : includeStack)
-                        za::priv::errMsgMulti("    {}{}", p, '\n');
-                }
+                for (const auto& p : includeStack)
+                    scope.fmt("\n    {}", p);
 
                 return false;
             }

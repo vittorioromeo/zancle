@@ -718,7 +718,7 @@ private:
         {
             m_shifts = other.m_shifts;
             allocate_buckets_from_shift();
-            if constexpr (IsSegmented || !ZA_IS_SAME(BucketContainer, default_container_t))
+            if constexpr (!ZA_IS_SAME(BucketContainer, default_container_t))
             {
                 for (auto i = 0UL; i < bucket_count(); ++i)
                 {
@@ -751,7 +751,7 @@ private:
     void allocate_buckets_from_shift()
     {
         auto num_buckets = calc_num_buckets(m_shifts);
-        if constexpr (IsSegmented || !ZA_IS_SAME(BucketContainer, default_container_t))
+        if constexpr (!ZA_IS_SAME(BucketContainer, default_container_t))
         {
             if constexpr (has_reserve<bucket_container_type>)
             {
@@ -783,7 +783,7 @@ private:
 
     void clear_buckets()
     {
-        if constexpr (IsSegmented || !ZA_IS_SAME(BucketContainer, default_container_t))
+        if constexpr (!ZA_IS_SAME(BucketContainer, default_container_t))
         {
             for (auto&& e : m_buckets)
             {
@@ -814,15 +814,10 @@ private:
     {
         if (m_max_bucket_capacity == max_bucket_count())
         {
-            // remove the value again, we can't add it!
-            m_values.popBack();
             za::abort(); // on_error_bucket_overflow();
         }
         --m_shifts;
-        if constexpr (!IsSegmented || ZA_IS_SAME(BucketContainer, default_container_t))
-        {
-            deallocate_buckets();
-        }
+        deallocate_buckets();
         allocate_buckets_from_shift();
         clear_and_fill_buckets_from_values();
     }
@@ -909,6 +904,34 @@ private:
 
         // place element and shift up until we find an empty spot
         return {begin() + static_cast<difference_type>(value_idx), true};
+    }
+
+    // Inserts an element constructed from `value`, unless its key `key` is already there. Unlike `emplace`, which must
+    // construct an element to get its key, constructs nothing (nor invalidates iterators) in the latter case.
+    template <typename K, typename V>
+    auto do_insert(const K& key, V&& value) -> detail::pair<iterator, bool>
+    {
+        auto hash                 = mixed_hash(key);
+        auto dist_and_fingerprint = dist_and_fingerprint_from_hash(hash);
+        auto bucket_idx           = bucket_idx_from_hash(hash);
+
+        while (true)
+        {
+            auto* bucket = &at(m_buckets, bucket_idx);
+            if (dist_and_fingerprint == bucket->m_dist_and_fingerprint)
+            {
+                if (m_equal(key, get_key(m_values[bucket->m_value_idx])))
+                {
+                    return {begin() + static_cast<difference_type>(bucket->m_value_idx), false};
+                }
+            }
+            else if (dist_and_fingerprint > bucket->m_dist_and_fingerprint)
+            {
+                return do_place_element(dist_and_fingerprint, bucket_idx, ZA_FORWARD(value));
+            }
+            dist_and_fingerprint = dist_inc(dist_and_fingerprint);
+            bucket_idx           = next(bucket_idx);
+        }
     }
 
     template <typename K, typename... Args>
@@ -1073,16 +1096,6 @@ public:
         insert(ilist);
     }
 
-    table(std::initializer_list<value_type> ilist, size_type bucket_count) :
-        table(ilist, bucket_count, Hash(), KeyEqual())
-    {
-    }
-
-    table(std::initializer_list<value_type> init, size_type bucket_count, const Hash& hash) :
-        table(init, bucket_count, hash, KeyEqual())
-    {
-    }
-
     ~table() = default;
 
     // `other` may be (part of) a value of `*this` (e.g. `node.children = node.children[k].children`), but not of a
@@ -1199,23 +1212,29 @@ public:
 
     void clear()
     {
+        if (empty())
+        {
+            return; // every bucket is already zero
+        }
         m_values.clear();
         clear_buckets();
     }
 
-    auto insert(const value_type& value) -> detail::pair<iterator, bool>
+    [[gnu::always_inline]] auto insert(const value_type& value) -> detail::pair<iterator, bool>
     {
-        return emplace(value);
+        return do_insert(get_key(value), value);
     }
 
-    auto insert(value_type&& value) -> detail::pair<iterator, bool>
+    [[gnu::always_inline]] auto insert(value_type&& value) -> detail::pair<iterator, bool>
     {
-        return emplace(ZA_MOVE(value));
+        return do_insert(get_key(value), ZA_MOVE(value));
     }
 
+    // Not for non-const lvalues and const rvalues of `value_type`, which the overloads above insert more cheaply
     template <class P>
     auto insert(P&& value) -> detail::pair<iterator, bool>
-        requires(za::isConstructible<value_type, P &&>)
+        requires(!za::isSame<P, value_type&> && !za::isSame<P, const value_type> &&
+                 za::isConstructible<value_type, P &&>)
     {
         return emplace(ZA_FORWARD(value));
     }
@@ -1256,7 +1275,9 @@ public:
     // Also see "A Standard flat_map" https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p0429r9.pdf
     auto extract() && -> value_container_type
     {
-        return ZA_MOVE(m_values);
+        value_container_type result = ZA_MOVE(m_values);
+        clear_buckets(); // they would refer to the values moved out
+        return result;
     }
 
     // nonstandard API:
@@ -1371,24 +1392,7 @@ public:
     auto emplace(K&& key) -> detail::pair<iterator, bool>
         requires(!is_map_v<Q> && is_transparent_v<H, KE>)
     {
-        auto hash                 = mixed_hash(key);
-        auto dist_and_fingerprint = dist_and_fingerprint_from_hash(hash);
-        auto bucket_idx           = bucket_idx_from_hash(hash);
-
-        while (dist_and_fingerprint <= at(m_buckets, bucket_idx).m_dist_and_fingerprint)
-        {
-            if (dist_and_fingerprint == at(m_buckets, bucket_idx).m_dist_and_fingerprint &&
-                m_equal(key, m_values[at(m_buckets, bucket_idx).m_value_idx]))
-            {
-                // found it, return without ever actually creating anything
-                return {begin() + static_cast<difference_type>(at(m_buckets, bucket_idx).m_value_idx), false};
-            }
-            dist_and_fingerprint = dist_inc(dist_and_fingerprint);
-            bucket_idx           = next(bucket_idx);
-        }
-
-        // value is new, insert element first, so when exception happens we are in a valid state
-        return do_place_element(dist_and_fingerprint, bucket_idx, ZA_FORWARD(key));
+        return do_insert(key, ZA_FORWARD(key));
     }
 
     template <class... Args>
@@ -1835,11 +1839,7 @@ public:
     void reserve(za::SizeT capa)
     {
         capa = (za::min)(capa, max_size());
-        if constexpr (has_reserve<value_container_type>)
-        {
-            // std::deque doesn't have reserve(). Make sure we only call when available
-            m_values.reserve(capa);
-        }
+        m_values.reserve(capa);
         auto shifts = calc_shifts_for_size((za::max)(capa, size()));
         if (0 == bucket_count() || shifts < m_shifts)
         {

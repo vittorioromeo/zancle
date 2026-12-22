@@ -95,6 +95,8 @@ bool Joystick::Query::hasAxis(const Axis axis) const
 bool Joystick::Query::isButtonPressed(const unsigned int button) const
 {
     ZA_ASSERT(isConnected() && "Query on unconnected joystick: is button pressed");
+    ZA_ASSERT(button < Joystick::ButtonCount);
+
     return m_joystickManager.getState(m_joystickId).buttons[button];
 }
 

@@ -89,11 +89,11 @@ SocketSelector& SocketSelector::operator=(SocketSelector&&) noexcept = default;
 namespace
 {
 ////////////////////////////////////////////////////////////
-// Find an existing entry by Socket identity (pointer).
-[[nodiscard]] SocketEntry* findEntry(za::Vector<SocketEntry>& entries, const Socket* socket)
+// Find an existing entry by handle, which stays the same when the socket is moved (unlike its address).
+[[nodiscard]] SocketEntry* findEntry(za::Vector<SocketEntry>& entries, const SocketHandle handle)
 {
     for (SocketEntry& e : entries)
-        if (e.socket == socket)
+        if (e.handle == handle)
             return &e;
 
     return nullptr;
@@ -126,7 +126,7 @@ bool SocketSelector::addWith(Impl& impl, Socket& socket, void* const userData, c
         return false;
     }
 
-    SocketEntry* existing = findEntry(impl.entries, &socket);
+    SocketEntry* existing = findEntry(impl.entries, handle);
 
     if (existing == nullptr)
     {
@@ -159,6 +159,7 @@ bool SocketSelector::addWith(Impl& impl, Socket& socket, void* const userData, c
         existing->forSend    = existing->forSend || forSend;
         // userData: each call replaces the stored value.
         existing->userData = userData;
+        existing->socket   = &socket;
     }
 
     if (forReceive)
@@ -188,7 +189,13 @@ bool SocketSelector::addForSend(Socket& socket, void* const userData)
 ////////////////////////////////////////////////////////////
 bool SocketSelector::remove(const Socket& socket)
 {
-    const SocketHandle handle = socket.getNativeHandle();
+    SocketHandle handle = socket.getNativeHandle();
+
+    // A disconnected or reassigned socket lost the handle it was registered with, which must still be removed
+    if (findEntry(m_impl->entries, handle) == nullptr)
+        for (const SocketEntry& e : m_impl->entries)
+            if (e.socket == &socket)
+                handle = e.handle;
 
     if (handle == priv::SocketImpl::invalidSocket())
     {
@@ -214,17 +221,14 @@ bool SocketSelector::remove(const Socket& socket)
     priv::SocketImpl::fdClear(handle, m_impl->socketsReadable);
     priv::SocketImpl::fdClear(handle, m_impl->socketsWritable);
 
-    // Drop the entry if we have one.
-    for (za::SizeT i = 0; i < m_impl->entries.size(); ++i)
-        if (m_impl->entries[i].socket == &socket)
-        {
-            m_impl->entries.eraseAt(i);
-            break;
-        }
+    if (const SocketEntry* const entry = findEntry(m_impl->entries, handle); entry != nullptr)
+    {
+        // Keep the cached ready lists consistent.
+        eraseFromList(m_impl->readyReceiveList, entry->socket);
+        eraseFromList(m_impl->readySendList, entry->socket);
 
-    // Keep the cached ready lists consistent.
-    eraseFromList(m_impl->readyReceiveList, &socket);
-    eraseFromList(m_impl->readySendList, &socket);
+        m_impl->entries.eraseAt(static_cast<za::SizeT>(entry - m_impl->entries.data()));
+    }
 
     return true;
 }
@@ -260,6 +264,13 @@ bool SocketSelector::wait(const Time timeout)
                                                &m_impl->socketsWritable,
                                                &m_impl->exceptScratch,
                                                timeout.asMicroseconds());
+
+    // After an error, the sets still contain all the sockets
+    if (count < 0)
+    {
+        priv::SocketImpl::fdZero(m_impl->socketsReadable);
+        priv::SocketImpl::fdZero(m_impl->socketsWritable);
+    }
 
     // Always rebuild the ready lists from scratch -- they are valid only until the next `wait`.
     m_impl->readyReceiveList.clear();

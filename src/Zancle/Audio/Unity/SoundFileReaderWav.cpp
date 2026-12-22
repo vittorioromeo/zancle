@@ -9,9 +9,13 @@
 
 #include "Zancle/Audio/ChannelMap.hpp"
 #include "Zancle/Audio/Priv/MiniaudioUtils.hpp"
+#include "Zancle/Audio/SoundChannel.hpp"
 #include "Zancle/Audio/SoundFileReader.hpp"
 
+#include "Zancle/Err/Err.hpp"
+
 #include "Zancle/IO/InputStream.hpp"
+#include "Zancle/IO/InputStreamUtils.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
@@ -29,13 +33,10 @@ namespace
 ma_result onRead(ma_decoder* decoder, void* buffer, za::SizeT bytesToRead, za::SizeT* bytesRead)
 {
     auto*              stream = static_cast<za::InputStream*>(decoder->pUserData);
-    const za::Optional count  = stream->read(buffer, bytesToRead);
+    const za::Optional count  = za::priv::readFully(*stream, buffer, bytesToRead);
 
-    if (!count.hasValue())
-        return MA_ERROR;
-
-    *bytesRead = static_cast<za::SizeT>(*count);
-    return MA_SUCCESS;
+    *bytesRead = count.valueOr(0u); // miniaudio uses it even if an error is returned
+    return count.hasValue() ? MA_SUCCESS : MA_ERROR;
 }
 
 ma_result onSeek(ma_decoder* decoder, ma_int64 byteOffset, ma_seek_origin origin)
@@ -149,7 +150,7 @@ za::Optional<SoundFileReader::Info> SoundFileReaderWav::open(InputStream& stream
 
     auto       format = ma_format_unknown;
     ma_uint32  sampleRate{};
-    ma_channel channelMap[20]{};
+    ma_channel channelMap[SoundChannelCount]{};
 
     if (const ma_result result = ma_decoder_get_data_format(m_impl->decoder.asPtr(),
                                                             &format,
@@ -160,6 +161,13 @@ za::Optional<SoundFileReader::Info> SoundFileReaderWav::open(InputStream& stream
         result != MA_SUCCESS)
     {
         priv::MiniaudioUtils::fail("get data format from wav decoder", result);
+        return za::nullOpt;
+    }
+
+    // The channel count comes from the file
+    if (m_impl->channelCount > SoundChannelCount)
+    {
+        priv::errMsg("WAV files with more than {} channels not supported", static_cast<unsigned int>(SoundChannelCount));
         return za::nullOpt;
     }
 
@@ -196,7 +204,7 @@ za::U64 SoundFileReaderWav::read(za::I16* samples, za::U64 maxCount)
                                                             samples,
                                                             maxCount / m_impl->channelCount,
                                                             &framesRead);
-        result != MA_SUCCESS)
+        result != MA_SUCCESS && result != MA_AT_END)
         priv::MiniaudioUtils::fail("read from wav sound stream", result);
 
     return framesRead * m_impl->channelCount;

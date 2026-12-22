@@ -19,6 +19,7 @@
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/Macros.hpp"
 
 
 namespace za
@@ -33,10 +34,10 @@ namespace za
 ///
 /// Because VAOs are not shareable between OpenGL contexts, this struct
 /// stores **one VAO per context** in a hash map keyed by GL context ID.
-/// The VBO and EBO, on the other hand, are created on the shared
-/// context and are reused across all contexts. A VAO for the currently
-/// active context is created and configured lazily on the first call
-/// to `bind()` from that context.
+/// The VBO and EBO, on the other hand, are shareable and are reused
+/// across all contexts. A VAO for the currently active context is
+/// created and configured lazily on the first call to `bind()` from
+/// that context.
 ///
 ////////////////////////////////////////////////////////////
 struct GLVAOGroup
@@ -46,8 +47,8 @@ struct GLVAOGroup
 
 
     ////////////////////////////////////////////////////////////
-    GLVertexBufferObject  vbo; //!< Vertex buffer object (created on the shared context)
-    GLElementBufferObject ebo; //!< Element index buffer object (created on the shared context)
+    GLVertexBufferObject  vbo; //!< Vertex buffer object (shared by all contexts)
+    GLElementBufferObject ebo; //!< Element index buffer object (shared by all contexts)
 
 
     ////////////////////////////////////////////////////////////
@@ -73,9 +74,9 @@ struct GLVAOGroup
     ////////////////////////////////////////////////////////////
     /// \brief Default constructor
     ///
-    /// Creates the underlying VBO and EBO on the shared GL context.
-    /// VAOs are not allocated here -- they are created on demand by
-    /// `bind()` on the first call from each context.
+    /// Creates the underlying VBO and EBO. VAOs are not allocated here
+    /// -- they are created on demand by `bind()` on the first call from
+    /// each context.
     ///
     ////////////////////////////////////////////////////////////
     explicit GLVAOGroup() :
@@ -88,11 +89,10 @@ struct GLVAOGroup
     ////////////////////////////////////////////////////////////
     /// \brief Destructor
     ///
-    /// Unregisters this group's VAO for the currently active context
-    /// from `WindowContext`. The actual `glDeleteVertexArrays` call is
-    /// performed by `WindowContext` when the corresponding GL context
-    /// is destroyed, since unshared VAOs can only be deleted while
-    /// their owning context is current.
+    /// Deletes this group's VAO for the currently active context. The
+    /// VAOs of other contexts are deleted by `WindowContext` when those
+    /// contexts are destroyed, since a VAO can only be deleted while its
+    /// owning context is current.
     ///
     /// \warning Requires a thread-local GL context to be active when
     ///          the destructor runs.
@@ -100,13 +100,7 @@ struct GLVAOGroup
     ////////////////////////////////////////////////////////////
     ~GLVAOGroup()
     {
-        ZA_ASSERT(WindowContext::hasActiveThreadLocalGlContext());
-        const unsigned int glContextId = WindowContext::getActiveThreadLocalGlContextId();
-
-        auto* it = perContextVAOIds.find(glContextId);
-
-        if (it != perContextVAOIds.end())
-            WindowContext::unregisterUnsharedVAO(glContextId, it->second);
+        deleteCurrentContextVAO();
     }
 
 
@@ -116,8 +110,30 @@ struct GLVAOGroup
 
 
     ////////////////////////////////////////////////////////////
-    GLVAOGroup(GLVAOGroup&&) noexcept            = default;
-    GLVAOGroup& operator=(GLVAOGroup&&) noexcept = default;
+    GLVAOGroup(GLVAOGroup&&) noexcept = default;
+
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Move assignment operator
+    ///
+    /// Releases the resources currently owned by `*this`, with the same
+    /// limitation and requirement as the destructor.
+    ///
+    ////////////////////////////////////////////////////////////
+    GLVAOGroup& operator=(GLVAOGroup&& rhs) noexcept
+    {
+        if (this == &rhs)
+            return *this;
+
+        deleteCurrentContextVAO();
+
+        perContextVAOIds = ZA_MOVE(rhs.perContextVAOIds);
+        vbo              = ZA_MOVE(rhs.vbo);
+        ebo              = ZA_MOVE(rhs.ebo);
+        attribStateGen   = rhs.attribStateGen;
+
+        return *this;
+    }
 
 
     ////////////////////////////////////////////////////////////
@@ -192,6 +208,20 @@ struct GLVAOGroup
             return it->second;
 
         return 0u;
+    }
+
+
+private:
+    ////////////////////////////////////////////////////////////
+    void deleteCurrentContextVAO() const
+    {
+        ZA_ASSERT(WindowContext::hasActiveThreadLocalGlContext());
+        const unsigned int glContextId = WindowContext::getActiveThreadLocalGlContextId();
+
+        const auto* it = perContextVAOIds.find(glContextId);
+
+        if (it != perContextVAOIds.end())
+            WindowContext::unregisterUnsharedVAO(glContextId, it->second);
     }
 };
 

@@ -12,6 +12,23 @@
 #include "Zancle/Trait/IsAggregate.hpp"
 #include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/IsTriviallyCopyable.hpp"
+#include "Zancle/Trait/IsTriviallyRelocatable.hpp"
+
+
+namespace PairTest
+{
+struct SelfReferencing
+{
+    SelfReferencing* self{this};
+
+    SelfReferencing() = default;
+
+    SelfReferencing(const SelfReferencing&)
+    {
+    }
+};
+
+} // namespace PairTest
 
 
 TEST_CASE("[Base] Vocabulary/Pair.hpp")
@@ -38,6 +55,18 @@ TEST_CASE("[Base] Vocabulary/Pair.hpp")
         CHECK(second == 7);
 
         STATIC_CHECK(za::Pair<int, int>{} == za::Pair{0, 0});
+    }
+
+    SECTION("Trivially relocatable when both members are")
+    {
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::Pair<int, float>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::Pair<za::String, int>));
+        STATIC_CHECK(ZA_IS_TRIVIALLY_RELOCATABLE(za::Pair<int, za::Pair<za::String, za::Vector<int>>>));
+
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_RELOCATABLE(za::Pair<PairTest::SelfReferencing, int>));
+        STATIC_CHECK(!ZA_IS_TRIVIALLY_RELOCATABLE(za::Pair<za::String, PairTest::SelfReferencing>));
+
+        STATIC_CHECK(ZA_IS_AGGREGATE(za::Pair<za::String, int>));
     }
 
     SECTION("Comparisons: by `first`, then by `second`")

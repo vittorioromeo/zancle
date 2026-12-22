@@ -360,10 +360,9 @@ private:
     ///
     /// \param context   Creation context for error messages
     /// \param sdlWindow SDL window handle
-    /// \param isExternal `true` if the window was created externally
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit SDLWindowImpl(const char* context, void* sdlWindow, bool isExternal);
+    [[nodiscard]] explicit SDLWindowImpl(const char* context, void* sdlWindow);
 
     ////////////////////////////////////////////////////////////
     /// \return First event of the queue if available, `za::nullOpt` otherwise

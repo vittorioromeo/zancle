@@ -1,6 +1,7 @@
 #include "Zancle/Graphics/Shader.hpp"
 
 // Other 1st party headers
+#include "PiecewiseInputStream.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/GLUtils/GLCheck.hpp"
@@ -175,8 +176,15 @@ TEST_CASE("[Graphics] za::Shader" * tst::skip(skipShaderFullTest))
         {
             auto movedShader = za::Shader::loadFromFile({.vertexPath = "shader.vert"}).value();
             auto shader      = za::Shader::loadFromFile({.fragmentPath = "shader.frag"}).value();
-            shader           = ZA_MOVE(movedShader);
-            CHECK(shader.getNativeHandle() != 0);
+
+            const auto handle = movedShader.getNativeHandle();
+            shader            = ZA_MOVE(movedShader);
+            CHECK(shader.getNativeHandle() == handle);
+            CHECK(movedShader.getNativeHandle() == 0);
+
+            auto& self = shader;
+            shader     = ZA_MOVE(self);
+            CHECK(shader.getNativeHandle() == handle);
         }
     }
 
@@ -266,6 +274,12 @@ TEST_CASE("[Graphics] za::Shader" * tst::skip(skipShaderFullTest))
             CHECK(!za::Shader::loadFromStream({.vertexStream = &emptyStream}).hasValue());
             CHECK(za::Shader::loadFromStream({.vertexStream = &vertexShaderStream}).hasValue());
             CHECK(za::Shader::loadFromStream({.fragmentStream = &fragmentShaderStream}).hasValue());
+        }
+
+        SECTION("Stream that returns its data in pieces")
+        {
+            za::testing::PiecewiseInputStream stream("shader.vert");
+            CHECK(za::Shader::loadFromStream({.vertexStream = &stream}).hasValue());
         }
 
         SECTION("Two shaders")

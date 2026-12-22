@@ -54,13 +54,9 @@ FLAC__StreamDecoderReadStatus streamRead(const FLAC__StreamDecoder*, FLAC__byte 
 
     if (const za::Optional count = data->stream->read(buffer, *bytes))
     {
-        if (*count > 0)
-        {
-            *bytes = *count;
-            return FLAC__STREAM_DECODER_READ_STATUS_CONTINUE;
-        }
-
-        return FLAC__STREAM_DECODER_READ_STATUS_END_OF_STREAM;
+        // The decoder only accepts the end of the stream together with a count of 0, it would go on reading otherwise
+        *bytes = *count;
+        return *count > 0 ? FLAC__STREAM_DECODER_READ_STATUS_CONTINUE : FLAC__STREAM_DECODER_READ_STATUS_END_OF_STREAM;
     }
 
     return FLAC__STREAM_DECODER_READ_STATUS_ABORT;
@@ -126,50 +122,38 @@ FLAC__StreamDecoderWriteStatus streamWrite(const FLAC__StreamDecoder*,
 {
     auto* data = static_cast<FlacClientData*>(clientData);
 
-    // Reserve memory if we're going to use the leftovers buffer
-    const unsigned int frameSamples = frame->header.blocksize * frame->header.channels;
-    if (data->remaining < frameSamples)
-        data->leftovers.reserve(static_cast<za::SizeT>(frameSamples - data->remaining));
+    const unsigned int channelCount = frame->header.channels;
+    const za::SizeT    sampleCount  = za::SizeT{frame->header.blocksize} * channelCount;
 
-    // Decode the samples
-    for (unsigned i = 0; i < frame->header.blocksize; ++i)
+    // Decode straight to the output buffer if the whole block fits. If not, or when seeking (0 remaining), decode to
+    // the leftovers. This callback can run more than once per decoded frame, so they might not be empty.
+    const bool fits = data->remaining >= sampleCount;
+    if (!fits)
+        data->leftovers.reserveMore(sampleCount);
+
+    za::I16* out = fits ? data->buffer : data->leftovers.end();
+
+    // Samples have 4 to 32 bits, we keep the 16 most significant ones
+    const int shift = static_cast<int>(frame->header.bits_per_sample) - 16;
+
+    for (unsigned int i = 0; i < frame->header.blocksize; ++i)
+        for (unsigned int j = 0; j < channelCount; ++j)
+            *out++ = static_cast<za::I16>(shift >= 0 ? buffer[j][i] >> shift : buffer[j][i] << -shift);
+
+    if (fits)
     {
-        for (unsigned int j = 0; j < frame->header.channels; ++j)
-        {
-            // Decode the current sample
-            za::I16 sample = 0;
-            switch (frame->header.bits_per_sample)
-            {
-                case 8:
-                    sample = static_cast<za::I16>(buffer[j][i] << 8);
-                    break;
-                case 16:
-                    sample = static_cast<za::I16>(buffer[j][i]);
-                    break;
-                case 24:
-                    sample = static_cast<za::I16>(buffer[j][i] >> 8);
-                    break;
-                case 32:
-                    sample = static_cast<za::I16>(buffer[j][i] >> 16);
-                    break;
-                default:
-                    ZA_ASSERT(false && "Invalid bits per sample. Must be 8, 16, 24, or 32.");
-                    break;
-            }
+        data->buffer = out;
+        data->remaining -= sampleCount;
+    }
+    else
+    {
+        data->leftovers.unsafeSetSize(data->leftovers.size() + sampleCount);
 
-            if (data->buffer && data->remaining > 0)
-            {
-                // If there's room in the output buffer, copy the sample there
-                *data->buffer++ = sample;
-                --data->remaining;
-            }
-            else
-            {
-                // We are either seeking (null buffer) or have decoded all the requested samples during a
-                // normal read (0 remaining), so we put the sample in a temporary buffer until next call
-                data->leftovers.pushBack(sample);
-            }
-        }
+        // Move the first leftovers to the room that is left in the output buffer
+        const auto* const firstKept = data->leftovers.begin() + data->remaining;
+        za::copy(data->leftovers.cbegin(), firstKept, data->buffer);
+        data->leftovers.erase(data->leftovers.cbegin(), firstKept);
+        data->remaining = 0;
     }
 
     return FLAC__STREAM_DECODER_WRITE_STATUS_CONTINUE;
@@ -276,12 +260,22 @@ bool SoundFileReaderFlac::check(InputStream& stream)
     if (!decoder)
         return false;
 
+    // Stop at the first error, the decoder would go on to search for FLAC data, up to the end of the file
+    const auto readUntilError =
+        [](const FLAC__StreamDecoder* theDecoder, FLAC__byte buffer[], za::SizeT* bytes, void* clientData)
+    {
+        if (static_cast<const FlacClientData*>(clientData)->error)
+            return FLAC__STREAM_DECODER_READ_STATUS_ABORT;
+
+        return streamRead(theDecoder, buffer, bytes, clientData);
+    };
+
     // Initialize the decoder with our callbacks
     FlacClientData data;
     data.stream = &stream;
     data.error  = false;
     FLAC__stream_decoder_init_stream(decoder,
-                                     &streamRead,
+                                     readUntilError,
                                      &streamSeek,
                                      &streamTell,
                                      &streamLength,
@@ -350,6 +344,12 @@ void SoundFileReaderFlac::seek(za::U64 sampleOffset)
     m_impl->clientData.remaining = 0;
     m_impl->clientData.leftovers.clear();
 
+    // After a failed seek or a read error of the stream, the decoder refuses to seek and to read until it is flushed.
+    // Not flushed right after the failure, as `read` would then return samples from an unknown position.
+    if (const auto state = FLAC__stream_decoder_get_state(m_impl->decoder.get());
+        state == FLAC__STREAM_DECODER_SEEK_ERROR || state == FLAC__STREAM_DECODER_ABORTED)
+        FLAC__stream_decoder_flush(m_impl->decoder.get());
+
     // FLAC decoder expects absolute sample offset, so we take the channel count out
     if (sampleOffset < m_impl->clientData.info.sampleCount)
     {
@@ -386,11 +386,10 @@ za::U64 SoundFileReaderFlac::read(za::I16* samples, za::U64 maxCount)
         if (left > maxCount)
         {
             // There are more leftovers than needed
-            for (za::SizeT i = 0; i < maxCount; ++i)
-                samples[i] = m_impl->clientData.leftovers[i];
+            auto& leftovers = m_impl->clientData.leftovers;
 
-            m_impl->clientData.leftovers = za::Vector<za::I16>(m_impl->clientData.leftovers.begin() + maxCount,
-                                                               m_impl->clientData.leftovers.end());
+            za::copy(leftovers.begin(), leftovers.begin() + maxCount, samples);
+            leftovers.erase(leftovers.begin(), leftovers.begin() + maxCount);
 
             return maxCount;
         }
@@ -412,8 +411,9 @@ za::U64 SoundFileReaderFlac::read(za::I16* samples, za::U64 maxCount)
         if (!FLAC__stream_decoder_process_single(m_impl->decoder.get()))
             break;
 
-        // Break on EOF
-        if (FLAC__stream_decoder_get_state(m_impl->decoder.get()) == FLAC__STREAM_DECODER_END_OF_STREAM)
+        // Break on EOF, and on a read error of the stream, which is not reported as a fatal error
+        if (const auto state = FLAC__stream_decoder_get_state(m_impl->decoder.get());
+            state == FLAC__STREAM_DECODER_END_OF_STREAM || state == FLAC__STREAM_DECODER_ABORTED)
             break;
     }
 

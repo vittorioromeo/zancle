@@ -105,7 +105,7 @@
 ////////////////////////////////////////////////////////////
 // Portable debug macro
 ////////////////////////////////////////////////////////////
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) && !defined(ZA_DEBUG)
 
     #define ZA_DEBUG
 
@@ -176,14 +176,26 @@ extern "C"
 }
 
 
+#if defined(_MSC_VER) && defined(ZA_STATIC)
+
+    // The linker compares these values between object files, in optimized builds too, and programs that use only
+    // the headers need no symbol of `zancle-system`. DLLs are not compared: shared builds use the symbols above.
+    #ifdef ZA_ENABLE_LIFETIME_TRACKING
+        #pragma detect_mismatch("ZA_ENABLE_LIFETIME_TRACKING", "1")
+    #else
+        #pragma detect_mismatch("ZA_ENABLE_LIFETIME_TRACKING", "0")
+    #endif
+
+#else
+
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-#ifdef ZA_ENABLE_LIFETIME_TRACKING
+    #ifdef ZA_ENABLE_LIFETIME_TRACKING
 inline void (*const abiCheckFuncPtr)() = &zancleInternalAbiCheckLifetimeTrackingEnabled;
-#else
+    #else
 inline void (*const abiCheckFuncPtr)() = &zancleInternalAbiCheckLifetimeTrackingDisabled;
-#endif
+    #endif
 
 ////////////////////////////////////////////////////////////
 struct [[maybe_unused]] ABICheckTrigger
@@ -198,3 +210,5 @@ struct [[maybe_unused]] ABICheckTrigger
 [[maybe_unused]] inline volatile za::priv::ABICheckTrigger abiCheckTrigger;
 
 } // namespace za::priv
+
+#endif

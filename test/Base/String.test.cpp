@@ -1882,6 +1882,8 @@ TEST_CASE("[Base] String: capacities too large to store abort in all builds")
 
         [[maybe_unused]] const za::String s{"x", count};
     }));
+
+    CHECK(abortsProgram(+[] { za::String{"hello world"}.append(static_cast<za::SizeT>(-5), 'x'); }));
 }
 
 #endif

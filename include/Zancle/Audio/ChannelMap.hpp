@@ -189,7 +189,7 @@ private:
 ///     za::SoundChannel::FrontLeft, za::SoundChannel::FrontRight,
 ///     za::SoundChannel::FrontCenter,
 ///     za::SoundChannel::LowFrequencyEffects,
-///     za::SoundChannel::RearLeft, za::SoundChannel::RearRight
+///     za::SoundChannel::BackLeft, za::SoundChannel::BackRight
 /// };
 /// \endcode
 ///

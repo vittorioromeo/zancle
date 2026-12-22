@@ -460,6 +460,10 @@ TEST_CASE("[System] za::Vec2 (floating-point only)")
         CHECK(za::Vec2f{3.f, 4.f}.clampLengthSquared(100.f, 400.f) == Approx(za::Vec2f{6.f, 8.f}));
         CHECK(za::Vec2f{30.f, 40.f}.clampLengthSquared(1.f, 100.f) == Approx(za::Vec2f{6.f, 8.f}));
         CHECK(za::Vec2f{}.clampLengthSquared(0.f, 1.f) == za::Vec2f{});
+
+        // Vectors whose length is within rounding error of the minimum
+        for (float degrees = 0.f; degrees < 360.f; degrees += 5.f)
+            CHECK(za::Vec2f::fromAngle(5.f, za::degrees(degrees)).clampLength(5.f, 1000.f).length() == Approx(5.f));
     }
 
     SECTION("componentWiseFloor")

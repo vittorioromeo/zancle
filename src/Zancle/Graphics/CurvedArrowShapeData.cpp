@@ -27,12 +27,13 @@ namespace za
 namespace
 {
 ////////////////////////////////////////////////////////////
-// Fold the arrowhead's 3 local vertices (tip + two barbs) into `inout`.
+// Returns `bounds` extended by the arrowhead's 3 local vertices (tip + two barbs)
 ////////////////////////////////////////////////////////////
 template <typename MapFn>
-[[gnu::always_inline, gnu::flatten]] inline void foldCurvedArrowHeadPoints(Rect2f&                     inout,
-                                                                           const CurvedArrowShapeData& sd,
-                                                                           MapFn&&                     mapFn) noexcept
+[[nodiscard, gnu::always_inline, gnu::flatten]] inline Rect2f foldCurvedArrowHeadPoints(
+    Rect2f                      bounds,
+    const CurvedArrowShapeData& sd,
+    MapFn&&                     mapFn) noexcept
 {
     const float sweepRad   = sd.sweepAngle.asRadians();
     const float sweepSign  = (sweepRad < 0.f) ? -1.f : 1.f;
@@ -52,16 +53,18 @@ template <typename MapFn>
     const auto fold = [&](const Vec2f localPoint)
     {
         const Vec2f p    = mapFn(localPoint);
-        const float minX = ZA_MIN(inout.position.x, p.x);
-        const float minY = ZA_MIN(inout.position.y, p.y);
-        const float maxX = ZA_MAX(inout.position.x + inout.size.x, p.x);
-        const float maxY = ZA_MAX(inout.position.y + inout.size.y, p.y);
-        inout            = {{minX, minY}, {maxX - minX, maxY - minY}};
+        const float minX = ZA_MIN(bounds.position.x, p.x);
+        const float minY = ZA_MIN(bounds.position.y, p.y);
+        const float maxX = ZA_MAX(bounds.position.x + bounds.size.x, p.x);
+        const float maxY = ZA_MAX(bounds.position.y + bounds.size.y, p.y);
+        bounds           = {{minX, minY}, {maxX - minX, maxY - minY}};
     };
 
     fold(tip);
     fold(outerBarb);
     fold(innerBarb);
+
+    return bounds;
 }
 
 } // namespace
@@ -97,9 +100,7 @@ Rect2f CurvedArrowShapeData::getLocalBounds() const noexcept
     { return priv::ringArcPointAtAngle(outerRadius, innerRadius, a); },
                                                   idFn);
 
-    Rect2f result = priv::mergeAabb(outerAabb, innerAabb);
-    foldCurvedArrowHeadPoints(result, *this, idFn);
-    return result;
+    return foldCurvedArrowHeadPoints(priv::mergeAabb(outerAabb, innerAabb), *this, idFn);
 }
 
 
@@ -124,17 +125,18 @@ Rect2f CurvedArrowShapeData::getGlobalBounds() const noexcept
 
     const auto transformFn = [&](const Vec2f p) noexcept { return transform.transformPoint(p); };
 
-    Rect2f result = priv::computePolygonBounds(2u * arcSamples,
-                                               [&](const unsigned int i) noexcept
+    // Outer arc, then the two ends of the inner one: the rest of the inner arc lies in the hull of these points
+    const Rect2f arcBounds = priv::computePolygonBounds(arcSamples + 2u,
+                                                        [&](const unsigned int i) noexcept
     {
-        const unsigned int local  = i % arcSamples;
-        const float        radius = (i < arcSamples) ? outerRadius : innerRadius;
+        const bool         onOuterArc = i < arcSamples;
+        const unsigned int local      = onOuterArc ? i : (i - arcSamples) * (arcSamples - 1u);
+        const float        radius     = onOuterArc ? outerRadius : innerRadius;
         return priv::ringArcPointAtAngle(outerRadius, radius, startRad + static_cast<float>(local) * arcStep);
     },
-                                               transformFn);
+                                                        transformFn);
 
-    foldCurvedArrowHeadPoints(result, *this, transformFn);
-    return result;
+    return foldCurvedArrowHeadPoints(arcBounds, *this, transformFn);
 }
 
 
@@ -147,7 +149,7 @@ Vec2f CurvedArrowShapeData::getCentroid() const noexcept
         return center;
 
     const float sweepRad   = sweepAngle.asRadians();
-    const float absSweep   = ZA_MATH_FABSF(sweepRad);
+    const float absSweep   = ZA_MIN(ZA_MATH_FABSF(sweepRad), za::tau); // Larger sweeps cover a full ring
     const float halfSwpAbs = absSweep * 0.5f;
     const float sweepSign  = (sweepRad < 0.f) ? -1.f : 1.f;
     const float startRad   = startAngle.asRadians();

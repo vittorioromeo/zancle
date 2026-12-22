@@ -266,30 +266,6 @@ template <typename T>
 
 
 ////////////////////////////////////////////////////////////
-template <SizeT I, typename T>
-[[gnu::always_inline]] constexpr T& getImpl(TupleMember<I, T>& t)
-{
-    return t.value;
-}
-
-
-////////////////////////////////////////////////////////////
-template <SizeT I, typename T>
-[[gnu::always_inline]] constexpr T&& getImpl(TupleMember<I, T>&& t)
-{
-    return t.value;
-}
-
-
-////////////////////////////////////////////////////////////
-template <SizeT I, typename T>
-[[gnu::always_inline]] constexpr const T& getImpl(const TupleMember<I, T>& t)
-{
-    return t.value;
-}
-
-
-////////////////////////////////////////////////////////////
 #ifdef __clang__
     #pragma clang diagnostic push
     #pragma clang diagnostic ignored "-Wundefined-internal"
@@ -352,93 +328,88 @@ template <typename T>
         fieldCount = priv::countFields<ZA_REMOVE_CVREF(T)>()
     };
 
-#define ZA_PRIV_RFL_RETURN_TIE_AS_TUPLE(N, ...) \
-    auto& [__VA_ARGS__] = obj;                  \
+#define ZA_PRIV_RFL_TIE(...)   \
+    auto& [__VA_ARGS__] = obj; \
     return priv::makeRefTuple(__VA_ARGS__)
-
-    // clang-format off
-#define ZA_PRIV_RFL_BRANCH(N, ...) \
-    constexpr (fieldCount == N) { ZA_PRIV_RFL_RETURN_TIE_AS_TUPLE(N, __VA_ARGS__); }
-    // clang-format on
 
     // NOLINTBEGIN(readability-misleading-indentation)
 
+    // Spelled out: with the `if constexpr (...)` inside a macro, clang-format takes exponential time
     // clang-format off
          if constexpr (fieldCount == 0)  { return priv::Tuple<>{}; }
-    else if ZA_PRIV_RFL_BRANCH(1,  a)
-    else if ZA_PRIV_RFL_BRANCH(2,  a,b)
-    else if ZA_PRIV_RFL_BRANCH(3,  a,b,c)
-    else if ZA_PRIV_RFL_BRANCH(4,  a,b,c,d)
-    else if ZA_PRIV_RFL_BRANCH(5,  a,b,c,d,e)
-    else if ZA_PRIV_RFL_BRANCH(6,  a,b,c,d,e,f)
-    else if ZA_PRIV_RFL_BRANCH(7,  a,b,c,d,e,f,g)
-    else if ZA_PRIV_RFL_BRANCH(8,  a,b,c,d,e,f,g,h)
-    else if ZA_PRIV_RFL_BRANCH(9,  a,b,c,d,e,f,g,h,i)
-    else if ZA_PRIV_RFL_BRANCH(10, a,b,c,d,e,f,g,h,i,j)
-    else if ZA_PRIV_RFL_BRANCH(11, a,b,c,d,e,f,g,h,i,j,k)
-    else if ZA_PRIV_RFL_BRANCH(12, a,b,c,d,e,f,g,h,i,j,k,l)
-    else if ZA_PRIV_RFL_BRANCH(13, a,b,c,d,e,f,g,h,i,j,k,l,m)
-    else if ZA_PRIV_RFL_BRANCH(14, a,b,c,d,e,f,g,h,i,j,k,l,m,n)
-    else if ZA_PRIV_RFL_BRANCH(15, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o)
-    else if ZA_PRIV_RFL_BRANCH(16, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p)
-    else if ZA_PRIV_RFL_BRANCH(17, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q)
-    else if ZA_PRIV_RFL_BRANCH(18, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r)
-    else if ZA_PRIV_RFL_BRANCH(19, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s)
-    else if ZA_PRIV_RFL_BRANCH(20, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t)
-    else if ZA_PRIV_RFL_BRANCH(21, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u)
-    else if ZA_PRIV_RFL_BRANCH(22, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v)
-    else if ZA_PRIV_RFL_BRANCH(23, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w)
-    else if ZA_PRIV_RFL_BRANCH(24, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x)
-    else if ZA_PRIV_RFL_BRANCH(25, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y)
-    else if ZA_PRIV_RFL_BRANCH(26, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z)
-    else if ZA_PRIV_RFL_BRANCH(27, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A)
-    else if ZA_PRIV_RFL_BRANCH(28, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B)
-    else if ZA_PRIV_RFL_BRANCH(29, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C)
-    else if ZA_PRIV_RFL_BRANCH(30, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D)
-    else if ZA_PRIV_RFL_BRANCH(31, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E)
-    else if ZA_PRIV_RFL_BRANCH(32, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F)
-    else if ZA_PRIV_RFL_BRANCH(33, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G)
-    else if ZA_PRIV_RFL_BRANCH(34, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H)
-    else if ZA_PRIV_RFL_BRANCH(35, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J)
-    else if ZA_PRIV_RFL_BRANCH(36, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K)
-    else if ZA_PRIV_RFL_BRANCH(37, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L)
-    else if ZA_PRIV_RFL_BRANCH(38, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M)
-    else if ZA_PRIV_RFL_BRANCH(39, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N)
-    else if ZA_PRIV_RFL_BRANCH(40, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O)
-    else if ZA_PRIV_RFL_BRANCH(41, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P)
-    else if ZA_PRIV_RFL_BRANCH(42, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q)
-    else if ZA_PRIV_RFL_BRANCH(43, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R)
-    else if ZA_PRIV_RFL_BRANCH(44, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S)
-    else if ZA_PRIV_RFL_BRANCH(45, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U)
-    else if ZA_PRIV_RFL_BRANCH(46, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V)
-    else if ZA_PRIV_RFL_BRANCH(47, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W)
-    else if ZA_PRIV_RFL_BRANCH(48, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X)
-    else if ZA_PRIV_RFL_BRANCH(49, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y)
-    else if ZA_PRIV_RFL_BRANCH(50, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z)
-    else if ZA_PRIV_RFL_BRANCH(51, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa)
-    else if ZA_PRIV_RFL_BRANCH(52, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb)
-    else if ZA_PRIV_RFL_BRANCH(53, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc)
-    else if ZA_PRIV_RFL_BRANCH(54, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd)
-    else if ZA_PRIV_RFL_BRANCH(55, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee)
-    else if ZA_PRIV_RFL_BRANCH(56, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff)
-    else if ZA_PRIV_RFL_BRANCH(57, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg)
-    else if ZA_PRIV_RFL_BRANCH(58, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh)
-    else if ZA_PRIV_RFL_BRANCH(59, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii)
-    else if ZA_PRIV_RFL_BRANCH(60, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj)
-    else if ZA_PRIV_RFL_BRANCH(61, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk)
-    else if ZA_PRIV_RFL_BRANCH(62, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk,ll)
-    else if ZA_PRIV_RFL_BRANCH(63, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk,ll,mm)
-    else if ZA_PRIV_RFL_BRANCH(64, a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk,ll,mm,nn)
-            // clang-format on
-            else
-        {
-            static_assert(sizeof(T) == 0, "`tieAsTuple` supports up to 64 fields.");
-        }
+    else if constexpr (fieldCount == 1)  { ZA_PRIV_RFL_TIE(a); }
+    else if constexpr (fieldCount == 2)  { ZA_PRIV_RFL_TIE(a,b); }
+    else if constexpr (fieldCount == 3)  { ZA_PRIV_RFL_TIE(a,b,c); }
+    else if constexpr (fieldCount == 4)  { ZA_PRIV_RFL_TIE(a,b,c,d); }
+    else if constexpr (fieldCount == 5)  { ZA_PRIV_RFL_TIE(a,b,c,d,e); }
+    else if constexpr (fieldCount == 6)  { ZA_PRIV_RFL_TIE(a,b,c,d,e,f); }
+    else if constexpr (fieldCount == 7)  { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g); }
+    else if constexpr (fieldCount == 8)  { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h); }
+    else if constexpr (fieldCount == 9)  { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i); }
+    else if constexpr (fieldCount == 10) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j); }
+    else if constexpr (fieldCount == 11) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k); }
+    else if constexpr (fieldCount == 12) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l); }
+    else if constexpr (fieldCount == 13) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m); }
+    else if constexpr (fieldCount == 14) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n); }
+    else if constexpr (fieldCount == 15) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o); }
+    else if constexpr (fieldCount == 16) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p); }
+    else if constexpr (fieldCount == 17) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q); }
+    else if constexpr (fieldCount == 18) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r); }
+    else if constexpr (fieldCount == 19) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s); }
+    else if constexpr (fieldCount == 20) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t); }
+    else if constexpr (fieldCount == 21) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u); }
+    else if constexpr (fieldCount == 22) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v); }
+    else if constexpr (fieldCount == 23) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w); }
+    else if constexpr (fieldCount == 24) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x); }
+    else if constexpr (fieldCount == 25) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y); }
+    else if constexpr (fieldCount == 26) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z); }
+    else if constexpr (fieldCount == 27) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A); }
+    else if constexpr (fieldCount == 28) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B); }
+    else if constexpr (fieldCount == 29) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C); }
+    else if constexpr (fieldCount == 30) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D); }
+    else if constexpr (fieldCount == 31) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E); }
+    else if constexpr (fieldCount == 32) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F); }
+    else if constexpr (fieldCount == 33) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G); }
+    else if constexpr (fieldCount == 34) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H); }
+    else if constexpr (fieldCount == 35) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J); }
+    else if constexpr (fieldCount == 36) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K); }
+    else if constexpr (fieldCount == 37) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L); }
+    else if constexpr (fieldCount == 38) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M); }
+    else if constexpr (fieldCount == 39) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N); }
+    else if constexpr (fieldCount == 40) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O); }
+    else if constexpr (fieldCount == 41) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P); }
+    else if constexpr (fieldCount == 42) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q); }
+    else if constexpr (fieldCount == 43) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R); }
+    else if constexpr (fieldCount == 44) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S); }
+    else if constexpr (fieldCount == 45) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U); }
+    else if constexpr (fieldCount == 46) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V); }
+    else if constexpr (fieldCount == 47) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W); }
+    else if constexpr (fieldCount == 48) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X); }
+    else if constexpr (fieldCount == 49) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y); }
+    else if constexpr (fieldCount == 50) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z); }
+    else if constexpr (fieldCount == 51) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa); }
+    else if constexpr (fieldCount == 52) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb); }
+    else if constexpr (fieldCount == 53) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc); }
+    else if constexpr (fieldCount == 54) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd); }
+    else if constexpr (fieldCount == 55) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee); }
+    else if constexpr (fieldCount == 56) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff); }
+    else if constexpr (fieldCount == 57) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg); }
+    else if constexpr (fieldCount == 58) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh); }
+    else if constexpr (fieldCount == 59) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii); }
+    else if constexpr (fieldCount == 60) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj); }
+    else if constexpr (fieldCount == 61) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk); }
+    else if constexpr (fieldCount == 62) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk,ll); }
+    else if constexpr (fieldCount == 63) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk,ll,mm); }
+    else if constexpr (fieldCount == 64) { ZA_PRIV_RFL_TIE(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,A,B,C,D,E,F,G,H,J,K,L,M,N,O,P,Q,R,S,U,V,W,X,Y,Z,aa,bb,cc,dd,ee,ff,gg,hh,ii,jj,kk,ll,mm,nn); }
+    // clang-format on
+    else
+    {
+        static_assert(sizeof(T) == 0, "`tieAsTuple` supports up to 64 fields.");
+    }
 
     // NOLINTEND(readability-misleading-indentation)
 
-#undef ZA_PRIV_RFL_BRANCH
-#undef ZA_PRIV_RFL_RETURN_TIE_AS_TUPLE
+#undef ZA_PRIV_RFL_TIE
 }
 
 
@@ -448,7 +419,7 @@ template <SizeT I, typename T>
 [[nodiscard, gnu::always_inline]] constexpr auto& getField(T&& obj)
 {
     static_assert(I < numFields<za::RemoveCVRef<T>>, "field index out of range");
-    return priv::getImpl<I>(tieAsTuple(obj));
+    return tieAsTuple(obj).template get<I>(); // refers to the field, not to the temporary tuple
 }
 
 

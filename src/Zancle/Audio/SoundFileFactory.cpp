@@ -22,7 +22,9 @@
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
 
-#include "Zancle/Container/AnkerlUnorderedDense.hpp"
+#include "Zancle/Algorithm/Find.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Vocabulary/UniquePtr.hpp"
 
@@ -38,34 +40,69 @@ using CreateFnPtr = za::UniquePtr<T> (*)();
 using ReaderCheckFnPtr = bool (*)(za::InputStream&);
 using WriterCheckFnPtr = bool (*)(const za::Path&);
 
-using ReaderFactoryMap = ankerl::unordered_dense::map<CreateFnPtr<za::SoundFileReader>, ReaderCheckFnPtr>;
-using WriterFactoryMap = ankerl::unordered_dense::map<CreateFnPtr<za::SoundFileWriter>, WriterCheckFnPtr>;
+
+////////////////////////////////////////////////////////////
+template <typename T, typename TCheckFnPtr>
+struct FactoryEntry
+{
+    CreateFnPtr<T> create; //!< Identifies the reader or writer type
+    TCheckFnPtr    check;  //!< Tells whether it can handle a given stream or filename
+};
+
+using ReaderEntry = FactoryEntry<za::SoundFileReader, ReaderCheckFnPtr>;
+using WriterEntry = FactoryEntry<za::SoundFileWriter, WriterCheckFnPtr>;
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ReaderFactoryMap& getReaderFactoryMap()
+[[nodiscard]] za::Vector<ReaderEntry>& getReaderEntries()
 {
-    // The map is pre-populated with default readers on construction
-    static ReaderFactoryMap
-        result{{&za::priv::createReader<za::priv::SoundFileReaderFlac>, &za::priv::SoundFileReaderFlac::check},
-               {&za::priv::createReader<za::priv::SoundFileReaderMp3>, &za::priv::SoundFileReaderMp3::check},
-               {&za::priv::createReader<za::priv::SoundFileReaderOgg>, &za::priv::SoundFileReaderOgg::check},
-               {&za::priv::createReader<za::priv::SoundFileReaderWav>, &za::priv::SoundFileReaderWav::check}};
+    // Pre-populated with the default readers on construction
+    static za::Vector<ReaderEntry>
+        result{ReaderEntry{&za::priv::createReader<za::priv::SoundFileReaderFlac>, &za::priv::SoundFileReaderFlac::check},
+               ReaderEntry{&za::priv::createReader<za::priv::SoundFileReaderMp3>, &za::priv::SoundFileReaderMp3::check},
+               ReaderEntry{&za::priv::createReader<za::priv::SoundFileReaderOgg>, &za::priv::SoundFileReaderOgg::check},
+               ReaderEntry{&za::priv::createReader<za::priv::SoundFileReaderWav>, &za::priv::SoundFileReaderWav::check}};
 
     return result;
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] WriterFactoryMap& getWriterFactoryMap()
+[[nodiscard]] za::Vector<WriterEntry>& getWriterEntries()
 {
-    // The map is pre-populated with default writers on construction
-    static WriterFactoryMap
-        result{{&za::priv::createWriter<za::priv::SoundFileWriterFlac>, &za::priv::SoundFileWriterFlac::check},
-               {&za::priv::createWriter<za::priv::SoundFileWriterOgg>, &za::priv::SoundFileWriterOgg::check},
-               {&za::priv::createWriter<za::priv::SoundFileWriterWav>, &za::priv::SoundFileWriterWav::check}};
+    // Pre-populated with the default writers on construction
+    static za::Vector<WriterEntry>
+        result{WriterEntry{&za::priv::createWriter<za::priv::SoundFileWriterFlac>, &za::priv::SoundFileWriterFlac::check},
+               WriterEntry{&za::priv::createWriter<za::priv::SoundFileWriterOgg>, &za::priv::SoundFileWriterOgg::check},
+               WriterEntry{&za::priv::createWriter<za::priv::SoundFileWriterWav>, &za::priv::SoundFileWriterWav::check}};
 
     return result;
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename TEntry>
+[[nodiscard]] TEntry* findEntry(za::Vector<TEntry>& entries, const auto create)
+{
+    return za::findIf(entries.begin(), entries.end(), [&](const TEntry& entry) { return entry.create == create; });
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename TEntry>
+void addEntry(za::Vector<TEntry>& entries, const TEntry& entry)
+{
+    if (findEntry(entries, entry.create) == entries.end())
+        entries.pushBack(entry);
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename TEntry>
+void removeEntry(za::Vector<TEntry>& entries, const auto create)
+{
+    if (TEntry* const entry = findEntry(entries, create); entry != entries.end())
+        entries.erase(entry);
 }
 
 } // namespace
@@ -105,7 +142,7 @@ za::UniquePtr<SoundFileReader> SoundFileFactory::createReaderFromMemory(const vo
 za::UniquePtr<SoundFileReader> SoundFileFactory::createReaderFromStream(InputStream& stream)
 {
     // Test the stream for all the registered factories
-    for (const auto& [fpCreate, fpCheck] : getReaderFactoryMap())
+    for (const auto& [fpCreate, fpCheck] : getReaderEntries())
     {
         if (!stream.seek(0).hasValue())
         {
@@ -127,7 +164,7 @@ za::UniquePtr<SoundFileReader> SoundFileFactory::createReaderFromStream(InputStr
 za::UniquePtr<SoundFileWriter> SoundFileFactory::createWriterFromFilename(const Path& filename)
 {
     // Test the filename in all the registered factories
-    for (const auto& [fpCreate, fpCheck] : getWriterFactoryMap())
+    for (const auto& [fpCreate, fpCheck] : getWriterEntries())
     {
         if (fpCheck(filename))
             return fpCreate();
@@ -142,42 +179,42 @@ za::UniquePtr<SoundFileWriter> SoundFileFactory::createWriterFromFilename(const 
 ////////////////////////////////////////////////////////////
 void SoundFileFactory::registerReaderImpl(CreateFnPtr<SoundFileReader> key, ReaderCheckFnPtr value)
 {
-    getReaderFactoryMap()[key] = value;
+    addEntry(getReaderEntries(), {key, value});
 }
 
 
 ////////////////////////////////////////////////////////////
 void SoundFileFactory::unregisterReaderImpl(CreateFnPtr<SoundFileReader> key)
 {
-    getReaderFactoryMap().erase(key);
+    removeEntry(getReaderEntries(), key);
 }
 
 
 ////////////////////////////////////////////////////////////
 bool SoundFileFactory::isReaderRegisteredImpl(CreateFnPtr<SoundFileReader> key)
 {
-    return getReaderFactoryMap().count(key) == 1;
+    return findEntry(getReaderEntries(), key) != getReaderEntries().end();
 }
 
 
 ////////////////////////////////////////////////////////////
 void SoundFileFactory::registerWriterImpl(CreateFnPtr<SoundFileWriter> key, WriterCheckFnPtr value)
 {
-    getWriterFactoryMap()[key] = value;
+    addEntry(getWriterEntries(), {key, value});
 }
 
 
 ////////////////////////////////////////////////////////////
 void SoundFileFactory::unregisterWriterImpl(CreateFnPtr<SoundFileWriter> key)
 {
-    getWriterFactoryMap().erase(key);
+    removeEntry(getWriterEntries(), key);
 }
 
 
 ////////////////////////////////////////////////////////////
 bool SoundFileFactory::isWriterRegisteredImpl(CreateFnPtr<SoundFileWriter> key)
 {
-    return getWriterFactoryMap().count(key) == 1;
+    return findEntry(getWriterEntries(), key) != getWriterEntries().end();
 }
 
 } // namespace za

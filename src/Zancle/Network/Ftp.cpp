@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Network/Ftp.hpp"
 
+#include "Zancle/Config.hpp"
+
 #include "Zancle/Network/IpAddress.hpp"
 #include "Zancle/Network/Socket.hpp"
 #include "Zancle/Network/TcpSocket.hpp"
@@ -17,15 +19,11 @@
 #include "Zancle/Scn/ScnString.hpp"
 #include "Zancle/Scn/ScnStringSource.hpp"
 
-#include "Zancle/Fmt/FmtToString.hpp"
-
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
-
-#include "Zancle/Algorithm/Copy.hpp"
 
 #include "Zancle/Chrono/Time.hpp"
 
@@ -39,7 +37,30 @@
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
-#include <cctype>
+
+namespace
+{
+////////////////////////////////////////////////////////////
+/// \brief Convert the path of a file on the server to the form that is sent to it
+///
+/// The separator is `/` whatever system the client runs on, but joining
+/// paths on Windows inserts `\`.
+///
+////////////////////////////////////////////////////////////
+[[nodiscard]] za::String toRemotePath(const za::Path& path)
+{
+    auto result = path.to<za::String>();
+
+#ifdef ZA_SYSTEM_WINDOWS
+    for (char& c : result)
+        if (c == '\\')
+            c = '/';
+#endif
+
+    return result;
+}
+
+} // namespace
 
 
 namespace za
@@ -67,10 +88,23 @@ public:
     Ftp::Response open(Ftp::TransferMode mode);
 
     ////////////////////////////////////////////////////////////
-    void send(auto& stream);
+    /// \brief Send the whole contents of `stream`, then close the channel
+    ///
+    /// \return `false` if some of the data was lost
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] bool send(auto& stream);
 
     ////////////////////////////////////////////////////////////
-    void receive(auto& stream);
+    /// \brief Write everything that the server sends to `stream`, then close the channel
+    ///
+    /// \return `false` if some of the data was lost
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] bool receive(auto& stream);
+
+    ////////////////////////////////////////////////////////////
+    void close();
 
 private:
     ////////////////////////////////////////////////////////////
@@ -129,11 +163,20 @@ Ftp::DirectoryResponse::DirectoryResponse(const Ftp::Response& response) : Ftp::
 {
     if (isOk())
     {
-        // Extract the directory from the server response
-        const za::SizeT begin = getMessage().find('"', 0);
-        const za::SizeT end   = getMessage().find('"', begin + 1);
+        // Extract the directory from the server response: it is between quotation marks, and those inside of it are doubled
+        const za::StringView message = getMessage();
+        za::String           directory;
 
-        m_directory = getMessage().substrByPosLen(begin + 1, end - begin - 1).to<za::String>();
+        // Without quotation marks, take the whole message (`nPos + 1` is 0)
+        for (za::SizeT i = message.find('"') + 1; i < message.size(); ++i)
+        {
+            if (message[i] == '"' && (++i == message.size() || message[i] != '"'))
+                break;
+
+            directory += message[i];
+        }
+
+        m_directory = directory;
     }
 }
 
@@ -207,6 +250,39 @@ za::Span<const za::String> Ftp::ListingResponse::getListing() const
 ////////////////////////////////////////////////////////////
 struct Ftp::Impl
 {
+    ////////////////////////////////////////////////////////////
+    /// \brief Receive the next line of the control connection, without its line ending
+    ///
+    /// \return `false` if the connection was closed
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] bool receiveLine(za::String& line)
+    {
+        // A line can arrive in several pieces, and one piece can contain several lines
+        za::SizeT lineEnd     = 0;
+        za::SizeT searchStart = 0;
+        while ((lineEnd = receiveBuffer.find('\n', searchStart)) == za::String::nPos)
+        {
+            searchStart = receiveBuffer.size();
+
+            char      buffer[1024];
+            za::SizeT length = 0;
+
+            if (!commandSocket.hasValue() || commandSocket->receive(buffer, sizeof(buffer), length) != Socket::Status::Done)
+                return false;
+
+            receiveBuffer.append(buffer, length);
+        }
+
+        line = receiveBuffer.substrByPosLen(0u, lineEnd);
+        receiveBuffer.erase(0u, lineEnd + 1u);
+
+        if (!line.empty() && line.back() == '\r')
+            line.erase(line.size() - 1);
+
+        return true;
+    }
+
     za::Optional<TcpSocket> commandSocket; //!< Socket holding the control connection with the server
     za::String              receiveBuffer; //!< Received command data that is yet to be processed
 };
@@ -226,18 +302,25 @@ Ftp::~Ftp()
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::connect(IpAddress server, unsigned short port, Time timeout)
 {
+    Response response(Response::Status::ConnectionFailed); // Use a single local variable for NRVO
+
+    m_impl->receiveBuffer.clear();
     m_impl->commandSocket = TcpSocket::create(/* isBlocking */ true);
     if (!m_impl->commandSocket.hasValue())
-        return Response(Response::Status::ConnectionFailed);
+        return response;
 
     if (m_impl->commandSocket->connect(server, port, timeout) != Socket::Status::Done)
     {
         m_impl->commandSocket.reset();
-        return Response(Response::Status::ConnectionFailed);
+        return response;
     }
 
-    // Get the response to the connection
-    return getResponse();
+    // Get the response to the connection: a server that is not ready yet announces that first, and greets later
+    do
+        response = getResponse();
+    while (response.getStatus() == Response::Status::ServiceReadySoon);
+
+    return response;
 }
 
 
@@ -252,7 +335,9 @@ Ftp::Response Ftp::login()
 Ftp::Response Ftp::login(za::StringView name, za::StringView password)
 {
     Response response = sendCommand("USER", name);
-    if (response.isOk())
+
+    // A server that needs no password logs the user in at once, and can reject one that it did not ask for
+    if (response.isOk() && response.getStatus() != Response::Status::LoggedIn)
         response = sendCommand("PASS", password);
 
     return response;
@@ -311,10 +396,13 @@ Ftp::ListingResponse Ftp::getDirectoryListing(za::StringView directory)
         if (response.isOk())
         {
             // Receive the listing
-            data.receive(listing);
+            const bool isComplete = data.receive(listing);
 
             // Get the response from the server
             response = getResponse();
+
+            if (response.isOk() && !isComplete)
+                response = Response(Response::Status::ConnectionClosed);
         }
     }
 
@@ -353,9 +441,9 @@ Ftp::Response Ftp::deleteDirectory(za::StringView name)
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::renameFile(const Path& file, const Path& newName)
 {
-    Response response = sendCommand("RNFR", file.to<za::String>());
+    Response response = sendCommand("RNFR", toRemotePath(file));
     if (response.isOk())
-        response = sendCommand("RNTO", newName.to<za::String>());
+        response = sendCommand("RNTO", toRemotePath(newName));
 
     return response;
 }
@@ -364,7 +452,7 @@ Ftp::Response Ftp::renameFile(const Path& file, const Path& newName)
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::deleteFile(const Path& name)
 {
-    return sendCommand("DELE", name.to<za::String>());
+    return sendCommand("DELE", toRemotePath(name));
 }
 
 
@@ -379,7 +467,7 @@ Ftp::Response Ftp::download(const Path& remoteFile, const Path& localPath, Trans
         return response;
 
     // Tell the server to start the transfer
-    response = sendCommand("RETR", remoteFile.to<za::String>());
+    response = sendCommand("RETR", toRemotePath(remoteFile));
 
     if (!response.isOk())
         return response;
@@ -387,25 +475,31 @@ Ftp::Response Ftp::download(const Path& remoteFile, const Path& localPath, Trans
     // Create the file and truncate it if necessary
     const Path filepath = localPath / remoteFile.getFilename();
 
-    auto optFile = OutFile::open(filepath.to<za::String>(), FileOpenMode::bin | FileOpenMode::trunc);
+    auto optFile = OutFile::open(filepath, FileOpenMode::bin | FileOpenMode::trunc);
     if (!optFile.hasValue())
     {
+        // Abort the transfer. The server still sends its final response, which must not be taken for the one of the next command.
+        data.close();
+        (void)getResponse();
+
         response = Response(Response::Status::InvalidFile);
         return response;
     }
 
-    // Receive the file data. The file's destructor (end of scope below)
-    // closes the OS handle.
-    data.receive(*optFile);
-    optFile.reset();
+    // Receive the file data. The file must be closed before it can be deleted below.
+    const bool isReceived = data.receive(*optFile);
+    const bool isWritten  = optFile->close();
 
     // Get the response from the server
     response = getResponse();
 
+    if (response.isOk() && !(isReceived && isWritten))
+        response = Response(Response::Status::InvalidFile);
+
     // If the download was unsuccessful, delete the partial file
     if (!response.isOk())
         if (!filepath.removeFromDisk())
-            priv::errMsg("Failed to delete '{}{}", filepath, '\'');
+            priv::errMsg("Failed to delete '{}'", filepath);
 
     return response;
 }
@@ -417,7 +511,7 @@ Ftp::Response Ftp::upload(const Path& localFile, const Path& remotePath, Transfe
     Response response; //  Use a single local variable for NRVO
 
     // Get the contents of the file to send
-    auto optFile = InFile::open(localFile.to<za::String>(), FileOpenMode::bin);
+    auto optFile = InFile::open(localFile, FileOpenMode::bin);
     if (!optFile.hasValue())
     {
         response = Response(Response::Status::InvalidFile);
@@ -433,16 +527,20 @@ Ftp::Response Ftp::upload(const Path& localFile, const Path& remotePath, Transfe
         return response;
 
     // Tell the server to start the transfer
-    response = sendCommand(append ? "APPE" : "STOR", (remotePath / localFile.getFilename()).to<za::String>());
+    response = sendCommand(append ? "APPE" : "STOR", toRemotePath(remotePath / localFile.getFilename()));
 
     if (!response.isOk())
         return response;
 
     // Send the file data
-    data.send(file);
+    const bool isSent = data.send(file);
 
     // Get the response from the server
     response = getResponse();
+
+    // The server cannot know that something is missing
+    if (response.isOk() && !isSent)
+        response = Response(Response::Status::InvalidFile);
 
     return response;
 }
@@ -479,143 +577,51 @@ Ftp::Response Ftp::sendCommand(za::StringView command, za::StringView parameter)
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::getResponse()
 {
-    // We'll use a variable to keep track of the last valid code.
-    // It is useful in case of multi-lines responses, because the end of such a response
-    // will start by the same code
-    unsigned int lastCode          = 0;
-    bool         isInsideMultiline = false;
+    // The last line of a multi-line response starts with the same code as the first one, followed by a space
+    unsigned int multilineCode = 0;
     za::String   message;
+    za::String   line;
 
-    for (;;)
+    while (m_impl->receiveLine(line))
     {
-        // Receive the response from the server
-        char      buffer[1024];
-        za::SizeT length = 0;
+        // Leading whitespace is not a part of the message
+        za::ScnStringSource scanner{line};
+        za::scnSkipWhitespace(scanner);
 
-        if (m_impl->receiveBuffer.empty())
+        const bool           isIndented = scanner.bytesConsumed() != 0u;
+        const za::StringView text       = scanner.remaining();
+
+        if (text.empty())
+            continue;
+
+        unsigned int code      = 0;
+        const bool   hasCode   = za::scnInto(scanner, code);
+        const char   separator = scanner.peek().valueOr(' '); // The text after the code is optional
+
+        if (multilineCode == 0)
         {
-            if (!m_impl->commandSocket.hasValue() ||
-                m_impl->commandSocket->receive(buffer, sizeof(buffer), length) != Socket::Status::Done)
-                return Response(Response::Status::ConnectionClosed);
+            if (!hasCode)
+                return Response(Response::Status::InvalidResponse);
+
+            message = scanner.remaining();
+
+            if (separator != '-')
+                return Response(static_cast<Response::Status>(code), message);
+
+            multilineCode = code;
         }
         else
         {
-            za::copy(m_impl->receiveBuffer.begin(), m_impl->receiveBuffer.end(), buffer);
-            length = m_impl->receiveBuffer.size();
-            m_impl->receiveBuffer.clear();
+            message += text;
+
+            if (hasCode && code == multilineCode && !isIndented && separator == ' ')
+                return Response(static_cast<Response::Status>(code), message);
         }
 
-        // There can be several lines inside the received buffer, extract them all
-        za::ScnStringSource scanner{za::StringView{buffer, length}};
-        while (!za::scnAtEnd(scanner))
-        {
-            // Try to extract the code
-            unsigned int code = 0;
-            if (za::scnInto(scanner, code))
-            {
-                // Extract the separator (next byte verbatim, no whitespace skip).
-                // Failure here means the buffer ended right after the code -- the
-                // response is malformed.
-                const auto sep = scanner.peek();
-                if (!sep)
-                    return Response(Response::Status::InvalidResponse);
-                const char separator = *sep;
-                scanner.consume();
-
-                // The '-' character means a multiline response
-                if ((separator == '-') && !isInsideMultiline)
-                {
-                    // Set the multiline flag
-                    isInsideMultiline = true;
-
-                    // Keep track of the code
-                    if (lastCode == 0)
-                        lastCode = code;
-
-                    // Extract the line. Failure leaves `message` indeterminate;
-                    // the subsequent `erase(size - 1)` would underflow, so bail.
-                    if (!za::scnReadLine(scanner, message))
-                        return Response(Response::Status::InvalidResponse);
-
-                    // Remove the ending '\r' (all lines are terminated by "\r\n")
-                    message.erase(message.size() - 1);
-                    message = separator + message + "\n";
-                }
-                else
-                {
-                    // We must make sure that the code is the same, otherwise it means
-                    // we haven't reached the end of the multiline response
-                    if ((separator != '-') && ((code == lastCode) || (lastCode == 0)))
-                    {
-                        // Extract the line; same rationale as above for failing on EOF.
-                        za::String line;
-                        if (!za::scnReadLine(scanner, line))
-                            return Response(Response::Status::InvalidResponse);
-
-                        // Remove the ending '\r' (all lines are terminated by "\r\n")
-                        line.erase(line.size() - 1);
-
-                        // Append it to the message
-                        if (code == lastCode)
-                        {
-                            message += za::fmtToString("{}{}{}", code, za::StringView{&separator, 1u}, line);
-                        }
-                        else
-                        {
-                            message = separator + line;
-                        }
-
-                        // Save the remaining data for the next time getResponse() is called
-                        m_impl->receiveBuffer.assign(buffer + scanner.bytesConsumed(), length - scanner.bytesConsumed());
-
-                        // Return the response code and message
-                        return Response(static_cast<Response::Status>(code), ZA_MOVE(message));
-                    }
-
-                    // The line we just read was actually not a response,
-                    // only a new part of the current multiline response
-                    za::String line;
-                    if (!za::scnReadLine(scanner, line))
-                        return Response(Response::Status::InvalidResponse);
-
-                    if (!line.empty())
-                    {
-                        // Remove the ending '\r' (all lines are terminated by "\r\n")
-                        line.erase(line.size() - 1);
-
-                        // Append it to the current message
-                        message += za::fmtToString("{}{}{}\n", code, za::StringView{&separator, 1u}, line);
-                    }
-                }
-            }
-            else if (lastCode != 0)
-            {
-                // We are in the middle of a multiline response: the current line
-                // didn't start with a numeric code. `scnInto` for the int failed
-                // without consuming any bytes (after the initial whitespace skip),
-                // so the rest of the line is intact below.
-                za::String line;
-                if (!za::scnReadLine(scanner, line))
-                    return Response(Response::Status::InvalidResponse);
-
-                if (!line.empty())
-                {
-                    // Remove the ending '\r' (all lines are terminated by "\r\n")
-                    line.erase(line.size() - 1);
-
-                    // Append it to the current message
-                    message += line + "\n";
-                }
-            }
-            else
-            {
-                // Error: cannot extract the code, and we are not in a multiline response
-                return Response(Response::Status::InvalidResponse);
-            }
-        }
+        message += '\n';
     }
 
-    // We never reach there
+    return Response(Response::Status::ConnectionClosed);
 }
 
 
@@ -634,33 +640,31 @@ Ftp::Response Ftp::DataChannel::open(Ftp::TransferMode mode)
     if (!response.isOk())
         return response;
 
-    // Extract the connection address and port from the response
-    const za::SizeT begin = response.getMessage().findFirstOf("0123456789");
-    if (begin == za::String::nPos)
-        return response;
+    // Extract the connection address and port from the response: six numbers, separated by one character
+    const za::StringView message = response.getMessage();
+    const za::SizeT      begin   = message.findFirstOf("0123456789");
 
-    const auto      str     = response.getMessage().substrByPosLen(begin).to<za::String>();
-    const za::SizeT strSize = str.size();
+    za::ScnStringSource scanner{begin == za::StringView::nPos ? za::StringView{} : message.substrByPosLen(begin)};
+    unsigned int        data[6]{};
 
-    za::SizeT index   = 0;
-    za::U8    data[6] = {0, 0, 0, 0, 0, 0};
-
-    for (unsigned char& datum : data)
+    for (unsigned int& datum : data)
     {
-        // Extract the current number
-        while (index < strSize && std::isdigit(static_cast<unsigned char>(str[index])))
-        {
-            datum = static_cast<za::U8>(static_cast<za::U8>(datum * 10) + static_cast<za::U8>(str[index] - '0'));
-            ++index;
-        }
+        if (&datum != data && scanner.peek())
+            scanner.consume();
 
-        // Skip separator
-        ++index;
+        if (!za::scnInto(scanner, datum) || datum > 255u)
+        {
+            response = Ftp::Response(Ftp::Response::Status::InvalidResponse);
+            return response;
+        }
     }
 
     // Reconstruct connection port and address
-    const auto      port = static_cast<za::U16>(data[4] * 256 + data[5]);
-    const IpAddress address(data[0], data[1], data[2], data[3]);
+    const auto      port = static_cast<za::U16>(data[4] * 256u + data[5]);
+    const IpAddress address(static_cast<za::U8>(data[0]),
+                            static_cast<za::U8>(data[1]),
+                            static_cast<za::U8>(data[2]),
+                            static_cast<za::U8>(data[3]));
 
     // Create and connect the data channel socket
     m_dataSocket = TcpSocket::create(/* isBlocking */ true);
@@ -700,7 +704,7 @@ Ftp::Response Ftp::DataChannel::open(Ftp::TransferMode mode)
 
 
 ////////////////////////////////////////////////////////////
-void Ftp::DataChannel::receive(auto& stream)
+bool Ftp::DataChannel::receive(auto& stream)
 {
     ZA_ASSERT(m_dataSocket.hasValue() && "DataChannel::receive called without open()");
 
@@ -719,9 +723,10 @@ void Ftp::DataChannel::receive(auto& stream)
     };
 
     // Receive data
-    char      buffer[1024];
-    za::SizeT received = 0;
-    while (m_dataSocket->receive(buffer, sizeof(buffer), received) == Socket::Status::Done)
+    char           buffer[16'384];
+    za::SizeT      received = 0;
+    Socket::Status status{};
+    while ((status = m_dataSocket->receive(buffer, sizeof(buffer), received)) == Socket::Status::Done)
     {
         if (!sinkAccepts(buffer, received))
         {
@@ -730,18 +735,21 @@ void Ftp::DataChannel::receive(auto& stream)
         }
     }
 
-    // Tear down the data socket
-    m_dataSocket.reset();
+    close();
+
+    // The server closes the connection at the end of the data
+    return status == Socket::Status::Disconnected;
 }
 
 
 ////////////////////////////////////////////////////////////
-void Ftp::DataChannel::send(auto& stream)
+bool Ftp::DataChannel::send(auto& stream)
 {
     ZA_ASSERT(m_dataSocket.hasValue() && "DataChannel::send called without open()");
 
     // Send data
-    char buffer[1024];
+    char buffer[16'384];
+    bool isComplete = false;
 
     for (;;)
     {
@@ -753,13 +761,23 @@ void Ftp::DataChannel::send(auto& stream)
         }
 
         if (count == 0u) // EOF
+        {
+            isComplete = true;
             break;
+        }
 
         if (m_dataSocket->send(buffer, count) != Socket::Status::Done)
             break;
     }
 
-    // Tear down the data socket
+    close();
+    return isComplete;
+}
+
+
+////////////////////////////////////////////////////////////
+void Ftp::DataChannel::close()
+{
     m_dataSocket.reset();
 }
 

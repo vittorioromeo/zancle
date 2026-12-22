@@ -10,6 +10,9 @@
 
 #include "Zancle/Container/Vector.hpp"
 
+#include "Zancle/Base/PtrDiffT.hpp"
+#include "Zancle/Base/SizeT.hpp"
+
 #include <sstream>
 
 
@@ -28,6 +31,19 @@ namespace StringStreamOpTest // for unity builds
 
     return words;
 }
+
+
+////////////////////////////////////////////////////////////
+// Stream-like type that only keeps the size it is asked to write
+struct CountingStream
+{
+    za::PtrDiffT count = 0;
+
+    void write(const char*, const za::PtrDiffT size)
+    {
+        count = size;
+    }
+};
 
 } // namespace StringStreamOpTest
 } // namespace
@@ -75,4 +91,17 @@ TEST_CASE("[Base] za::String and za::StringView stream insertion")
     std::ostringstream out;
     out << za::String{"hello"} << ' ' << za::StringView{"world"};
     CHECK(out.str() == "hello world");
+}
+
+
+TEST_CASE("[Base] za::StringView stream insertion of more than 2 GiB")
+{
+    if constexpr (sizeof(za::SizeT) >= 8u)
+    {
+        constexpr auto size = static_cast<za::SizeT>(3'000'000'000ull);
+
+        StringStreamOpTest::CountingStream stream;
+        stream << za::StringView{"x", size}; // the characters are never read
+        CHECK(stream.count == static_cast<za::PtrDiffT>(size));
+    }
 }

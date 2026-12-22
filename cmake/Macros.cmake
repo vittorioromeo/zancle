@@ -24,10 +24,8 @@ function(zancle_set_stdlib target)
     # for gcc on Windows, apply the ZA_USE_STATIC_STD_LIBS option if it is enabled
     if(ZA_OS_WINDOWS)
         if(ZA_COMPILER_GCC)
-            if(ZA_USE_STATIC_STD_LIBS AND NOT ZA_COMPILER_GCC_TDM)
+            if(ZA_USE_STATIC_STD_LIBS)
                 target_link_libraries(${target} PRIVATE "-static-libgcc" "-static-libstdc++")
-            elseif(NOT ZA_USE_STATIC_STD_LIBS AND ZA_COMPILER_GCC_TDM)
-                target_link_libraries(${target} PRIVATE "-shared-libgcc" "-shared-libstdc++")
             endif()
         elseif(ZA_COMPILER_MSVC)
             if(ZA_USE_STATIC_STD_LIBS)
@@ -231,6 +229,9 @@ function(_zancle_apply_windows_rc target module)
     )
 
     target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc")
+
+    # resource.rc.in checks DEBUG for the debug flag and the "-d" in the file name
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/${target}.rc" PROPERTIES COMPILE_DEFINITIONS $<$<CONFIG:Debug>:DEBUG>)
 
     # gcc/clang on Windows: strip "lib" prefix and use .a for import libs
     if(ZA_COMPILER_GCC OR ZA_COMPILER_CLANG)
@@ -528,7 +529,7 @@ macro(zancle_add_example target)
     endif()
 
     target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/examples/include)
-    target_link_libraries(${target} PRIVATE ExampleUtils)
+    target_link_libraries(${target} PRIVATE $<TARGET_NAME_IF_EXISTS:ExampleUtils>) # missing if the Graphics module is off
     if(THIS_DEPENDS)
         target_link_libraries(${target} PRIVATE ${THIS_DEPENDS})
     endif()
@@ -557,8 +558,6 @@ macro(zancle_add_example target)
             file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/resources DESTINATION ${_staging})
             target_link_options(${target} PRIVATE
                 "SHELL:--embed-file ${_staging}/resources@resources")
-            set_property(TARGET ${target} APPEND PROPERTY
-                SUBDIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/resources)
         endif()
     endif()
 
@@ -598,9 +597,7 @@ function(zancle_add_test target)
     set_target_properties(${target} PROPERTIES
         FOLDER "Tests"
         VS_DEBUGGER_WORKING_DIRECTORY  ${CMAKE_CURRENT_SOURCE_DIR}
-        VS_DEBUGGER_COMMAND_ARGUMENTS  "-b"  # break into debugger
         XCODE_SCHEME_WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        XCODE_SCHEME_ARGUMENTS         "-b"  # break into debugger
         XCODE_GENERATE_SCHEME          ON)
 
     # MSVC static coverage needs /WHOLEARCHIVE to keep dead-but-instrumented
@@ -611,14 +608,9 @@ function(zancle_add_test target)
         endforeach()
     endif()
 
-    # Delay test registration when cross compiling to avoid running crosscompiled app on host OS
-    if(CMAKE_CROSSCOMPILING)
-        set(CMAKE_CATCH_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
-
-        # On Android, use a custom shell script to invoke commands via adb shell
-        if(ZA_OS_ANDROID)
-            set_target_properties(${target} PROPERTIES CROSSCOMPILING_EMULATOR "${PROJECT_BINARY_DIR}/run-in-adb-shell.sh")
-        endif()
+    # On Android, use a custom shell script to invoke commands via adb shell
+    if(ZA_OS_ANDROID AND CMAKE_CROSSCOMPILING)
+        set_target_properties(${target} PROPERTIES CROSSCOMPILING_EMULATOR "${PROJECT_BINARY_DIR}/run-in-adb-shell.sh")
     endif()
 
     # Bundle and (on Emscripten) preload resources. See the function header

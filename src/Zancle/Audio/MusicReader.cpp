@@ -30,8 +30,9 @@ namespace za
 ////////////////////////////////////////////////////////////
 struct MusicReader::Impl
 {
-    InputSoundFile file;  //!< Input sound file
-    AtomicMutex    mutex; //!< Mutex protecting the data
+    InputSoundFile        file;     //!< Input sound file
+    za::Optional<za::U64> position; //!< Offset of the next sample that the file returns, if known
+    AtomicMutex           mutex;    //!< Mutex protecting the data
 
     explicit Impl(InputSoundFile&& theFile) : file(ZA_MOVE(theFile))
     {
@@ -59,6 +60,13 @@ za::Optional<MusicReader> MusicReader::tryOpenFromInputSoundFile(za::Optional<In
     if (!optFile.hasValue())
     {
         priv::errMsg("Failed to open music from {}", errorContext);
+        return za::nullOpt;
+    }
+
+    // Such a file can still be opened, but it cannot be played: its samples have no duration
+    if (optFile->getChannelCount() == 0u || optFile->getSampleRate() == 0u)
+    {
+        priv::errMsg("Failed to open music from {} (codec returned invalid metadata)", errorContext);
         return za::nullOpt;
     }
 
@@ -127,8 +135,21 @@ MusicReader::SeekAndReadResult MusicReader::seekAndRead(const za::U64 sampleOffs
 {
     const LockGuard lock(m_impl->mutex);
 
-    const auto clampedSampleOffset = m_impl->file.seek(sampleOffset);
-    const auto readSamples         = m_impl->file.read(samples, maxCount);
+    auto& file     = m_impl->file;
+    auto& position = m_impl->position;
+
+    // Seeking is slow in compressed files, so continue from the end of the last read when possible
+    const bool contiguous          = position.hasValue() && *position == sampleOffset;
+    const auto clampedSampleOffset = contiguous ? sampleOffset : file.seek(sampleOffset);
+    const auto readSamples         = file.read(samples, maxCount);
+
+    // Only trust full reads that end on a whole frame inside the file, `seek` treats every other offset differently
+    const za::U64 end = clampedSampleOffset + readSamples;
+
+    if (readSamples == maxCount && end % file.getChannelCount() == 0u && end <= file.getSampleCount())
+        position.emplace(end);
+    else
+        position.reset();
 
     return SeekAndReadResult{clampedSampleOffset, readSamples};
 }

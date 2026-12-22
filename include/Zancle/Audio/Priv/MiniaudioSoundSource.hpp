@@ -148,8 +148,12 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Set the 3D position of the sound in the audio scene
     ///
-    /// Only sounds with one channel (mono sounds) can be
-    /// spatialized.
+    /// Sounds with any number of channels are spatialized. Use
+    /// `setSpatializationEnabled(false)`, or keep the default
+    /// position and use `setRelativeToListener(true)`, for music
+    /// and interface sounds, which must not depend on the
+    /// position of the listener.
+    ///
     /// The default position of a sound is (0, 0, 0).
     ///
     /// \param position Position of the sound in the scene
@@ -541,10 +545,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Change the current playing position of the sound
     ///
-    /// The playing position can be changed when the sound is
-    /// either paused or playing. Changing the playing position
-    /// when the sound is stopped has no effect, since playing
-    /// the sound would reset its position.
+    /// The playing position can be changed at any time. If the
+    /// sound is not playing, `resume()` starts from the new
+    /// position, while `play()` starts from its own argument (the
+    /// beginning by default).
     ///
     /// \param playingOffset New playing position, from the beginning of the sound
     ///
@@ -622,7 +626,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Stop playback and rewind to the beginning
     ///
-    /// Equivalent to `setPlayingOffset(Time{}); pause();`. After
+    /// Equivalent to `pause(); setPlayingOffset(Time{});`. After
     /// this call, `isPlaying()` returns `false` and the next
     /// `play()` or `resume()` call will start from the beginning.
     ///

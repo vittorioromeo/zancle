@@ -15,11 +15,14 @@
 #include "Zancle/Base/AssertAndAssume.hpp"
 #include "Zancle/Base/FwdStdAlignedNewDelete.hpp"
 #include "Zancle/Base/LifetimeAttributes.hpp"
+#include "Zancle/Base/Memcmp.hpp"
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/Memmove.hpp"
+#include "Zancle/Base/Memset.hpp"
 #include "Zancle/Base/PlacementNew.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsIntegral.hpp"
 #include "Zancle/Trait/IsTriviallyCopyable.hpp"
 #include "Zancle/Trait/IsTriviallyDestructible.hpp"
 #include "Zancle/Trait/IsTriviallyRelocatable.hpp"
@@ -82,20 +85,27 @@ template <typename T>
 
 
 ////////////////////////////////////////////////////////////
-template <typename T>
-[[gnu::always_inline]] inline constexpr void defaultConstructRange(T* const begin, T* const end)
-{
-    for (T* p = begin; p != end; ++p)
-        ZA_PLACEMENT_NEW(p) T();
-}
-
-
+/// \brief Construct every element of the uninitialized `[begin, end)` from the same `args...` (none: value-initialize)
+///
+/// Integers whose bytes are all equal (byte-sized, or zero) use a single
+/// `memset`, which is fast in unoptimized builds too.
+///
 ////////////////////////////////////////////////////////////
 template <typename T>
-[[gnu::always_inline]] inline constexpr void copyConstructRange(T* const begin, T* const end, const T& value)
+[[gnu::always_inline]] inline constexpr void constructRange(T* const begin, T* const end, auto&&... args)
 {
-    for (T* p = begin; p != end; ++p)
-        ZA_PLACEMENT_NEW(p) T(value);
+    if constexpr (ZA_IS_INTEGRAL(T) && (sizeof(T) == 1u || sizeof...(args) == 0u))
+    {
+        const T value(args...);
+
+        if (begin != end) // avoid `memset(null, ..., 0)` (UB) for an empty range
+            ZA_MEMSET(begin, static_cast<unsigned char>(value), sizeof(T) * static_cast<SizeT>(end - begin));
+    }
+    else
+    {
+        for (T* p = begin; p != end; ++p)
+            ZA_PLACEMENT_NEW(p) T(args...); // intentionally not forwarding
+    }
 }
 
 
@@ -316,6 +326,30 @@ template <typename T>
 
 
 ////////////////////////////////////////////////////////////
+/// \brief Element-wise equality of the `size` elements starting at `lhs` and at `rhs`
+///
+/// Integers use `memcmp`: compilers rarely vectorize a loop with an early exit.
+///
+////////////////////////////////////////////////////////////
+template <typename T>
+[[nodiscard]] constexpr bool rangesEqual(const T* lhs, const T* rhs, const SizeT size)
+{
+    if constexpr (ZA_IS_INTEGRAL(T))
+    {
+        return size == 0u || ZA_MEMCMP(lhs, rhs, sizeof(T) * size) == 0; // no `memcmp(null, null, 0)` (UB)
+    }
+    else
+    {
+        for (const T* const lhsEnd = lhs + size; lhs != lhsEnd; ++lhs, ++rhs)
+            if (*lhs != *rhs)
+                return false;
+
+        return true;
+    }
+}
+
+
+////////////////////////////////////////////////////////////
 /// \brief `true` iff `p` lies outside the storage range `[begin, end)`
 ///
 /// Used to detect arguments that alias an element of the container
@@ -395,18 +429,7 @@ template <typename T, typename U>
     /* No `this == &rhs` shortcut: element-wise semantics (e.g. NaN != NaN) apply to self-comparison too */                         \
     [[nodiscard]] constexpr bool operator==(const vectorType& rhs) const                                                            \
     {                                                                                                                               \
-        const SizeT lhsSize = size();                                                                                               \
-                                                                                                                                    \
-        if (lhsSize != rhs.size())                                                                                                  \
-            return false;                                                                                                           \
-                                                                                                                                    \
-        const TItem* rhsIt = rhs.data();                                                                                            \
-                                                                                                                                    \
-        for (const TItem *lhsIt = data(), *const lhsEnd = lhsIt + lhsSize; lhsIt != lhsEnd; ++lhsIt, ++rhsIt)                       \
-            if (*lhsIt != *rhsIt)                                                                                                   \
-                return false;                                                                                                       \
-                                                                                                                                    \
-        return true;                                                                                                                \
+        return size() == rhs.size() && priv::VectorUtils::rangesEqual(data(), rhs.data(), size());                                  \
     }                                                                                                                               \
                                                                                                                                     \
     /* Lexicographic ordering, using only the elements' `operator<` (like `std::vector`'s) */                                       \
@@ -602,8 +625,7 @@ private:                                                                        
         TItem* const newData         = priv::VectorUtils::allocate<TItem>(newCapacity);                           \
         ZA_ASSERT_AND_ASSUME(newData != nullptr);                                                                 \
                                                                                                                   \
-        for (TItem* p = newData + oldSize; p != newData + newSize; ++p)                                           \
-            ZA_PLACEMENT_NEW(p) TItem(args...); /* intentionally not forwarding */                                \
+        priv::VectorUtils::constructRange(newData + oldSize, newData + newSize, args...);                         \
                                                                                                                   \
         adoptGrownStorage(newData, newCapacity, oldSize, newSize - oldSize);                                      \
     }                                                                                                             \

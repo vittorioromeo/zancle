@@ -19,6 +19,10 @@
 #include "Zancle/Trait/IsNothrowMoveAssignable.hpp"
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
+#if defined(ZA_SYSTEM_LINUX_OR_BSD) && defined(ZA_TEST_SDL_EVENTS)
+    #include <SDL3/SDL_video.h>
+#endif
+
 
 TEST_CASE("[Window] za::Window" * tst::skip(skipDisplayTests))
 {
@@ -97,6 +101,27 @@ TEST_CASE("[Window] za::Window" * tst::skip(skipDisplayTests))
             CHECK(window.getSettings().stencilBits >= 1);
         }
     }
+
+#if defined(ZA_SYSTEM_LINUX_OR_BSD) && defined(ZA_TEST_SDL_EVENTS)
+    SECTION("Handle constructor (X11)")
+    {
+        // Stands for a window of another toolkit
+        SDL_Window* const native = SDL_CreateWindow("", 120, 90, SDL_WINDOW_HIDDEN);
+        REQUIRE(native != nullptr);
+
+        const Sint64 handle = SDL_GetNumberProperty(SDL_GetWindowProperties(native), SDL_PROP_WINDOW_X11_WINDOW_NUMBER, 0);
+
+        if (handle != 0) // `0` with the Wayland driver
+        {
+            auto window = za::Window::create(static_cast<za::WindowHandle>(handle)).value();
+            CHECK(window.getSize() == za::Vec2u{120, 90});
+            CHECK(window.setActive(true));
+            window.display();
+        }
+
+        SDL_DestroyWindow(native);
+    }
+#endif
 
 // Creating multiple windows in Emscripten is not supported
 #ifndef ZA_SYSTEM_EMSCRIPTEN

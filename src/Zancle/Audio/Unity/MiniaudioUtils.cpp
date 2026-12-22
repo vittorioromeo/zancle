@@ -251,6 +251,10 @@ ma_sound& MiniaudioUtils::SoundBase::getSound()
 ////////////////////////////////////////////////////////////
 bool MiniaudioUtils::SoundBase::setAndConnectEffectProcessor(const EffectProcessor& theEffectProcessor)
 {
+    // Detaching waits until the audio thread is done with the node, which might be running the current processor
+    if (const ma_result result = ma_node_detach_output_bus(&effectNode, 0); result != MA_SUCCESS)
+        return fail("detach effect node output from endpoint", result);
+
     effectProcessor = theEffectProcessor;
     return connectEffect(bool{effectProcessor});
 }
@@ -320,6 +324,10 @@ SoundChannel MiniaudioUtils::miniaudioChannelToSoundChannel(const za::U8 soundCh
 {
     const ma_channel maChannel{soundChannel};
 
+    // Channels without a known position, e.g. those of files with more than 8 channels
+    if (maChannel >= MA_CHANNEL_AUX_0)
+        return SoundChannel::Unspecified;
+
     switch (maChannel)
     {
             // clang-format off
@@ -352,17 +360,36 @@ SoundChannel MiniaudioUtils::miniaudioChannelToSoundChannel(const za::U8 soundCh
 
 
 ////////////////////////////////////////////////////////////
+Time MiniaudioUtils::framesToTime(const za::U64 frameCount, const unsigned int sampleRate)
+{
+    ZA_ASSERT(sampleRate > 0u);
+
+    // Integer arithmetic, as `float` seconds are off by several frames after a few minutes. Whole seconds are
+    // converted separately, as the product would overflow with huge frame counts.
+    return microseconds(
+        static_cast<za::I64>(frameCount / sampleRate * 1'000'000u + frameCount % sampleRate * 1'000'000u / sampleRate));
+}
+
+
+////////////////////////////////////////////////////////////
 za::Optional<Time> MiniaudioUtils::getPlayingOffset(ma_sound& sound)
 {
-    float cursor = 0.f;
-
-    if (const ma_result result = ma_sound_get_cursor_in_seconds(&sound, &cursor); result != MA_SUCCESS)
+    ma_uint64 cursor{};
+    if (const ma_result result = ma_sound_get_cursor_in_pcm_frames(&sound, &cursor); result != MA_SUCCESS)
     {
         fail("get sound cursor", result);
         return za::nullOpt;
     }
 
-    return za::makeOptional<Time>(seconds(cursor));
+    ma_uint32 sampleRate{};
+    if (const ma_result result = ma_sound_get_data_format(&sound, nullptr, nullptr, &sampleRate, nullptr, 0);
+        result != MA_SUCCESS)
+    {
+        fail("get sound data format", result);
+        return za::nullOpt;
+    }
+
+    return za::makeOptional<Time>(framesToTime(cursor, sampleRate));
 }
 
 
@@ -377,7 +404,11 @@ za::Optional<za::U64> MiniaudioUtils::getFrameIndex(ma_sound& sound, const Time 
         return za::nullOpt;
     }
 
-    const auto frameIndex = static_cast<za::U64>(timeOffset.asSeconds() * static_cast<float>(sampleRate));
+    // Round to the nearest frame, so that a time obtained from a frame index gives that frame back. Whole seconds
+    // are converted separately, as the product would overflow with huge times.
+    const auto micros = static_cast<za::U64>(za::max(timeOffset.asMicroseconds(), za::I64{0}));
+    const auto frameIndex = micros / 1'000'000u * sampleRate + (micros % 1'000'000u * sampleRate + 500'000u) / 1'000'000u;
+
     if (const ma_result result = ma_sound_seek_to_pcm_frame(&sound, frameIndex); result != MA_SUCCESS)
     {
         fail("seek sound to pcm frame", result);

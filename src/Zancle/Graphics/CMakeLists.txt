@@ -5,7 +5,8 @@ file(GLOB SRC CONFIGURE_DEPENDS "${INCROOT}/*.hpp" "${INCROOT}/*.inl"  "${SRCROO
 
 # define the zancle-graphics target
 zancle_add_library(Graphics
-                 SOURCES ${SRC})
+                 SOURCES ${SRC}
+                 DEPENDENCIES "Dependencies.cmake.in")
 
 # setup dependencies
 target_link_libraries(zancle-graphics PUBLIC Zancle::Window)

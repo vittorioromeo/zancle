@@ -78,13 +78,26 @@ TEST_CASE("[Network] za::SocketSelector")
         CHECK(!selector.isReady(*socketOpt));
     }
 
-    SECTION("wait on empty selector times out quickly")
+    SECTION("wait on empty selector times out")
     {
         za::SocketSelector selector;
-        const auto         start = za::Clock::now();
+
+        SECTION("Never used")
+        {
+        }
+
+        SECTION("After the last socket was removed")
+        {
+            CHECK(selector.add(*socketOpt));
+            CHECK(selector.addForSend(*socketOpt));
+            CHECK(selector.remove(*socketOpt));
+        }
+
+        const auto start = za::Clock::now();
         CHECK(!selector.wait(za::milliseconds(50)));
         const auto elapsed = za::Clock::now() - start;
-        // Must not block forever on an empty fd_set.
+        // Must neither return at once nor block forever on an empty fd_set.
+        CHECK(elapsed.asMilliseconds() >= 40);
         CHECK(elapsed.asMilliseconds() < 500);
     }
 
@@ -286,6 +299,71 @@ TEST_CASE("[Network] za::SocketSelector (loopback)")
         // Even though the datagram arrived, the removed socket must never be reported ready.
         CHECK(!selector.wait(za::milliseconds(100)));
         CHECK(!selector.isReady(receiver));
+    }
+
+    SECTION("TCP: socket disconnected before it is removed")
+    {
+        auto receiver = za::UdpSocket::create(/* isBlocking */ true).value();
+        REQUIRE(receiver.bind(za::Socket::AnyPort, za::IpAddress::LocalHost) == za::Socket::Status::Done);
+
+        auto disconnected = za::TcpSocket::create(/* isBlocking */ true).value();
+
+        za::SocketSelector selector;
+        REQUIRE(selector.add(receiver));
+        REQUIRE(selector.add(disconnected));
+
+        disconnected.disconnect();
+
+        // Waiting on a closed socket is an error, which does not make the others ready
+        CHECK(!selector.wait(za::milliseconds(1)));
+        CHECK(!selector.isReady(receiver));
+
+        CHECK(selector.remove(disconnected));
+        CHECK(!selector.remove(disconnected));
+
+        auto sender = za::UdpSocket::create(/* isBlocking */ true).value();
+        REQUIRE(sender.send("x", 1, za::IpAddress::LocalHost, receiver.getLocalPort()) == za::Socket::Status::Done);
+        CHECK(waitUntil(selector, za::milliseconds(500), [&] { return selector.isReady(receiver); }));
+    }
+
+    SECTION("UDP: socket reassigned before it is removed")
+    {
+        auto receiver = za::UdpSocket::create(/* isBlocking */ true).value();
+        REQUIRE(receiver.bind(za::Socket::AnyPort, za::IpAddress::LocalHost) == za::Socket::Status::Done);
+
+        auto sender     = za::UdpSocket::create(/* isBlocking */ true).value();
+        auto reassigned = za::UdpSocket::create(/* isBlocking */ true).value();
+
+        za::SocketSelector selector;
+        REQUIRE(selector.add(receiver));
+        REQUIRE(selector.add(reassigned));
+
+        reassigned = za::UdpSocket::create(/* isBlocking */ true).value();
+        CHECK(selector.remove(reassigned));
+
+        // Waiting would fail if the closed handle were still watched
+        REQUIRE(sender.send("x", 1, za::IpAddress::LocalHost, receiver.getLocalPort()) == za::Socket::Status::Done);
+        CHECK(waitUntil(selector, za::milliseconds(500), [&] { return selector.isReady(receiver); }));
+    }
+
+    SECTION("UDP: moved socket")
+    {
+        auto receiver = za::UdpSocket::create(/* isBlocking */ true).value();
+        REQUIRE(receiver.bind(za::Socket::AnyPort, za::IpAddress::LocalHost) == za::Socket::Status::Done);
+
+        za::SocketSelector selector;
+        REQUIRE(selector.add(receiver));
+
+        za::UdpSocket moved(ZA_MOVE(receiver));
+        CHECK(selector.remove(moved));
+        CHECK(selector.add(moved));
+
+        auto sender = za::UdpSocket::create(/* isBlocking */ true).value();
+        REQUIRE(sender.send("x", 1, za::IpAddress::LocalHost, moved.getLocalPort()) == za::Socket::Status::Done);
+        CHECK(waitUntil(selector, za::milliseconds(500), [&] { return selector.isReady(moved); }));
+
+        REQUIRE(selector.getReadyToReceive().size() == 1u);
+        CHECK(selector.getReadyToReceive()[0].socket == &moved);
     }
 
     SECTION("TCP listener: ready when a connection arrives")
@@ -520,6 +598,26 @@ TEST_CASE("[Network] za::SocketSelector (loopback)")
         // Because we did not register for Receive, `isReady` stays false.
         CHECK(!selector.isReady(client));
         CHECK(selector.getReadyToReceive().size() == 0u);
+    }
+
+    SECTION("addForSend: refused TCP connect notifies writability")
+    {
+        // Nobody listens to the port of a closed listener
+        const auto closedPort = za::TcpListener::create(za::Socket::AnyPort, /* isBlocking */ false).value().getLocalPort();
+
+        auto client = za::TcpSocket::create(/* isBlocking */ false).value();
+        CHECK(client.connect(za::IpAddress::LocalHost, closedPort) != za::Socket::Status::Done);
+
+        za::SocketSelector selector;
+        CHECK(selector.addForSend(client));
+
+        // Windows needs about two seconds to give up
+        CHECK(selector.wait(za::seconds(10)));
+        CHECK(selector.isReadyToSend(client));
+        CHECK(!selector.isReady(client));
+        CHECK(selector.getReadyToSend().size() == 1u);
+        CHECK(selector.getReadyToReceive().size() == 0u);
+        CHECK(!client.getRemoteAddress().hasValue());
     }
 
     SECTION("same socket can be registered for both read and write")

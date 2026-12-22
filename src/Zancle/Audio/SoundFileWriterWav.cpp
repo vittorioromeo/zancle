@@ -22,40 +22,51 @@
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
-#include "Zancle/Base/GetArraySize.hpp"
 #include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/PtrDiffT.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 
 namespace
 {
-// The following functions take integers in host byte order and write them
-// to a stream as little endian. Each returns `false` on write failure so
-// callers can short-circuit further work on the file.
-
-[[nodiscard]] bool encode(za::OutFile& stream, za::I16 value)
+////////////////////////////////////////////////////////////
+/// \brief Bytes of a WAV header, integers are appended in little endian
+///
+////////////////////////////////////////////////////////////
+struct WavHeader
 {
-    const char bytes[]{static_cast<char>(value & 0xFF), static_cast<char>(value >> 8)};
-    return stream.write(bytes, za::getArraySize(bytes));
+    char      bytes[68]; //!< Room for the largest header we write (`WAVE_FORMAT_EXTENSIBLE`)
+    za::SizeT size{0u};
+
+    void addTag(const char (&tag)[5])
+    {
+        ZA_MEMCPY(bytes + size, tag, 4u);
+        size += 4u;
+    }
+
+    void addU16(const za::U32 value)
+    {
+        bytes[size++] = static_cast<char>(value & 0xFFu);
+        bytes[size++] = static_cast<char>((value >> 8u) & 0xFFu);
+    }
+
+    void addU32(const za::U32 value)
+    {
+        addU16(value & 0xFF'FFu);
+        addU16(value >> 16u);
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool patchU32(za::OutFile& file, const za::PtrDiffT position, const za::U32 value)
+{
+    WavHeader patch;
+    patch.addU32(value);
+    return file.seekPos(position) && file.write(patch.bytes, patch.size);
 }
 
-[[nodiscard]] bool encode(za::OutFile& stream, za::U16 value)
-{
-    const char bytes[]{static_cast<char>(value & 0xFF), static_cast<char>(value >> 8)};
-    return stream.write(bytes, za::getArraySize(bytes));
-}
-
-[[nodiscard]] bool encode(za::OutFile& stream, za::U32 value)
-{
-    const char bytes[]{
-        static_cast<char>((value & 0x00'00'00'FF) >> 0),
-        static_cast<char>((value & 0x00'00'FF'00) >> 8),
-        static_cast<char>((value & 0x00'FF'00'00) >> 16),
-        static_cast<char>((value & 0xFF'00'00'00) >> 24),
-    };
-    return stream.write(bytes, za::getArraySize(bytes));
-}
 } // namespace
 
 
@@ -66,6 +77,7 @@ struct SoundFileWriterWav::Impl
 {
     za::Optional<za::OutFile> file;             //!< Output file handle (empty before `open()`)
     unsigned int              channelCount{};   //!< Channel count of the sound being written
+    za::PtrDiffT              headerSize{};     //!< Size of the header, whose last field is the size of the samples
     za::SizeT                 remapTable[18]{}; //!< Table we use to remap source to target channel order
 };
 
@@ -103,10 +115,10 @@ SoundFileWriterWav::~SoundFileWriterWav()
 
     const auto fileSize = static_cast<za::U32>(fileSizeRaw);
 
-    if (!file.seekPos(4) || !encode(file, fileSize - 8)) // 8 bytes RIFF header
+    if (!patchU32(file, 4, fileSize - 8u)) // 8 bytes RIFF header
         reportFailure("RIFF chunk-size patch");
 
-    if (!file.seekPos(40) || !encode(file, fileSize - 44)) // 44 bytes RIFF + WAVE headers
+    if (!patchU32(file, m_impl->headerSize - 4, fileSize - static_cast<za::U32>(m_impl->headerSize)))
         reportFailure("data chunk-size patch");
 }
 
@@ -128,8 +140,11 @@ bool SoundFileWriterWav::open(const Path& filename, unsigned int sampleRate, uns
     }
     else if (channelCount == 2)
     {
-        m_impl->remapTable[0] = 0;
-        m_impl->remapTable[1] = 1;
+        // The header of a stereo file does not say which channel is which, readers expect the left one first
+        const bool swapped = channelMap[0] == SoundChannel::FrontRight && channelMap[1] == SoundChannel::FrontLeft;
+
+        m_impl->remapTable[0] = swapped ? 1 : 0;
+        m_impl->remapTable[1] = swapped ? 0 : 1;
     }
     else
     {
@@ -239,9 +254,7 @@ bool SoundFileWriterWav::open(const Path& filename, unsigned int sampleRate, uns
     }
 
     // Write the header
-    writeHeader(sampleRate, channelCount, channelMask);
-
-    return true;
+    return writeHeader(sampleRate, channelCount, channelMask);
 }
 
 
@@ -254,165 +267,88 @@ void SoundFileWriterWav::write(const za::I16* samples, za::U64 count)
     if (count % m_impl->channelCount != 0)
         priv::errMsg("Writing samples to WAV sound file requires writing full frames at a time");
 
-    auto& file = *m_impl->file;
+    const unsigned int channelCount = m_impl->channelCount;
 
-    // The base class's `write` is `void`; we can't propagate per-call errors
-    // upward. Bail on the first encode failure and log via `errMsg` so the
-    // user notices a truncated/corrupt output file.
-    while (count >= m_impl->channelCount)
+    // Samples are remapped and converted to little endian here, then written many at a time
+    char chunk[4096];
+    static_assert(sizeof(chunk) >= sizeof(m_impl->remapTable), "Must be able to hold a frame");
+
+    while (count >= channelCount)
     {
-        for (auto i = 0u; i < m_impl->channelCount; ++i)
-            if (!encode(file, samples[m_impl->remapTable[i]]))
+        za::SizeT chunkSize = 0u;
+
+        while (count >= channelCount && chunkSize + channelCount * sizeof(za::I16) <= sizeof(chunk))
+        {
+            for (auto i = 0u; i < channelCount; ++i)
             {
-                priv::errMsg("WAV writer: sample encode failed; output truncated");
-                return;
+                const auto sample = static_cast<za::U16>(samples[m_impl->remapTable[i]]);
+
+                chunk[chunkSize++] = static_cast<char>(sample & 0xFFu);
+                chunk[chunkSize++] = static_cast<char>(sample >> 8u);
             }
 
-        samples += m_impl->channelCount;
-        count -= m_impl->channelCount;
+            samples += channelCount;
+            count -= channelCount;
+        }
+
+        // The base class's `write` is `void`; we can't propagate errors upward.
+        // Log via `errMsg` so the user notices a truncated/corrupt output file.
+        if (!m_impl->file->write(chunk, chunkSize))
+        {
+            priv::errMsg("WAV writer: write failed; output truncated");
+            return;
+        }
     }
 }
 
 
 ////////////////////////////////////////////////////////////
-void SoundFileWriterWav::writeHeader(unsigned int sampleRate, unsigned int channelCount, unsigned int channelMask)
+bool SoundFileWriterWav::writeHeader(unsigned int sampleRate, unsigned int channelCount, unsigned int channelMask)
 {
     ZA_ASSERT(m_impl->file.hasValue() && "WAV writer: `writeHeader` called before `open`");
 
-    auto& file = *m_impl->file;
+    const bool extensible = channelCount > 2u;
 
-    const auto fail = []()
+    WavHeader header;
+
+    header.addTag("RIFF");
+    header.addU32(0u); // RIFF chunk size, patched in the destructor
+    header.addTag("WAVE");
+
+    header.addTag("fmt ");
+    header.addU32(extensible ? 40u : 16u);         // Chunk size
+    header.addU16(extensible ? 65'534u : 1u);      // `WAVE_FORMAT_EXTENSIBLE` or `WAVE_FORMAT_PCM`
+    header.addU16(channelCount);                   // Channel count
+    header.addU32(sampleRate);                     // Sample rate
+    header.addU32(sampleRate * channelCount * 2u); // Bytes per second
+    header.addU16(channelCount * 2u);              // Bytes per frame
+    header.addU16(16u);                            // Bits per sample
+
+    if (extensible)
     {
-        priv::errMsg("WAV writer: header write failed; output truncated");
+        header.addU16(22u); // Size of the fields below
+        header.addU16(16u); // Valid bits per sample
+        header.addU32(channelMask);
+
+        // PCM subformat: 00000001-0000-0010-8000-00AA00389B71
+        header.addU32(0x00'00'00'01u);
+        header.addU32(0x00'10'00'00u);
+        header.addU32(0xAA'00'00'80u);
+        header.addU32(0x71'9B'38'00u);
+    }
+
+    header.addTag("data");
+    header.addU32(0u); // Data chunk size, patched in the destructor
+
+    m_impl->headerSize = static_cast<za::PtrDiffT>(header.size);
+
+    if (!m_impl->file->write(header.bytes, header.size))
+    {
+        priv::errMsg("WAV writer: header write failed");
         return false;
-    };
-
-    constexpr const char mainChunkId[]{'R', 'I', 'F', 'F'};
-    if (!file.write(mainChunkId, za::getArraySize(mainChunkId)))
-    {
-        (void)fail();
-        return;
     }
 
-    // Placeholder; main chunk size will be patched in the destructor.
-    if (!encode(file, za::U32{0}))
-    {
-        (void)fail();
-        return;
-    }
-
-    constexpr const char mainChunkFormat[]{'W', 'A', 'V', 'E'};
-    if (!file.write(mainChunkFormat, za::getArraySize(mainChunkFormat)))
-    {
-        (void)fail();
-        return;
-    }
-
-    // Sub-chunk 1 ("format") id and size
-    constexpr const char fmtChunkId[]{'f', 'm', 't', ' '};
-    if (!file.write(fmtChunkId, za::getArraySize(fmtChunkId)))
-    {
-        (void)fail();
-        return;
-    }
-
-    if (channelCount > 2)
-    {
-        if (!encode(file, za::U32{40}))
-        {
-            (void)fail();
-            return;
-        }
-        if (!encode(file, za::U16{65'534}))
-        {
-            (void)fail();
-            return;
-        } // Extensible
-    }
-    else
-    {
-        if (!encode(file, za::U32{16}))
-        {
-            (void)fail();
-            return;
-        }
-        if (!encode(file, za::U16{1}))
-        {
-            (void)fail();
-            return;
-        } // PCM
-    }
-
-    // Sound attributes
-    if (!encode(file, static_cast<za::U16>(channelCount)))
-    {
-        (void)fail();
-        return;
-    }
-    if (!encode(file, sampleRate))
-    {
-        (void)fail();
-        return;
-    }
-    if (!encode(file, za::U32{sampleRate * channelCount * 2}))
-    {
-        (void)fail();
-        return;
-    } // byteRate
-    if (!encode(file, static_cast<za::U16>(channelCount * 2)))
-    {
-        (void)fail();
-        return;
-    } // blockAlign
-
-    constexpr za::U16 bitsPerSample = 16;
-    if (!encode(file, bitsPerSample))
-    {
-        (void)fail();
-        return;
-    }
-
-    if (channelCount > 2)
-    {
-        if (!encode(file, za::U16{16}))
-        {
-            (void)fail();
-            return;
-        } // extensionSize
-        if (!encode(file, bitsPerSample))
-        {
-            (void)fail();
-            return;
-        }
-        if (!encode(file, channelMask))
-        {
-            (void)fail();
-            return;
-        }
-
-        // PCM subformat
-        constexpr char subformat[] =
-            {'\x01', '\x00', '\x00', '\x00', '\x00', '\x00', '\x10', '\x00', '\x80', '\x00', '\x00', '\xAA', '\x00', '\x38', '\x9B', '\x71'};
-        if (!file.write(subformat, za::getArraySize(subformat)))
-        {
-            (void)fail();
-            return;
-        }
-    }
-
-    // Sub-chunk 2 ("data") id and placeholder size (patched in the destructor)
-    constexpr const char dataChunkId[]{'d', 'a', 't', 'a'};
-    if (!file.write(dataChunkId, za::getArraySize(dataChunkId)))
-    {
-        (void)fail();
-        return;
-    }
-    if (!encode(file, za::U32{0}))
-    {
-        (void)fail();
-        return;
-    }
+    return true;
 }
-
 
 } // namespace za::priv

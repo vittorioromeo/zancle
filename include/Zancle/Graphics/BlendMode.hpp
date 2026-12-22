@@ -184,7 +184,7 @@ inline constexpr auto BlendNone = BlendMode::from(BlendMode::Factor::One, BlendM
 /// 0 and 1. Where necessary, the result is clamped to fit in that range.
 ///
 /// The most common blending modes are predefined as inline
-/// `constexpr` constants in the `sf` namespace:
+/// `constexpr` constants in the `za` namespace:
 ///
 /// \code
 /// za::BlendMode alphaBlending          = za::BlendAlpha;

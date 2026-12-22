@@ -18,7 +18,6 @@
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
-#include "Zancle/Base/Memcpy.hpp"
 
 
 namespace za
@@ -56,11 +55,7 @@ bool SoundBufferRecorder::onStart(CaptureDevice&)
 ////////////////////////////////////////////////////////////
 bool SoundBufferRecorder::onProcessSamples(const za::I16* samples, za::SizeT sampleCount)
 {
-    const za::SizeT oldSize = m_impl->samples.size();
-    m_impl->samples.resize(oldSize + sampleCount);
-
-    ZA_MEMCPY(m_impl->samples.data() + oldSize, samples, sampleCount * sizeof(za::I16));
-
+    m_impl->samples.emplaceBackRange(samples, sampleCount);
     return true;
 }
 

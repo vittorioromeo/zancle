@@ -9,6 +9,7 @@
 #include "SystemUtil.hpp"
 #include "Tst/Tst.hpp"
 
+#include "Zancle/Audio/InputSoundFile.hpp"
 #include "Zancle/Audio/MusicReader.hpp"
 
 #include "Zancle/Lifetime/LifetimeDependee.hpp"
@@ -24,7 +25,10 @@
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
+#include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Memcmp.hpp"
 #include "Zancle/Base/Memset.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include "Zancle/Trait/HasVirtualDestructor.hpp"
 #include "Zancle/Trait/IsCopyAssignable.hpp"
@@ -32,6 +36,48 @@
 #include "Zancle/Trait/IsNothrowMoveAssignable.hpp"
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
+
+TEST_CASE("[Audio] za::MusicReader")
+{
+    SECTION("Invalid sample rate")
+    {
+        // FLAC file with 16 samples and a sample rate of 0
+        constexpr za::U8 flac[]{0x66, 0x4C, 0x61, 0x43, 0x80, 0x00, 0x00, 0x22, 0x00, 0x10, 0x00, 0x10, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xF0, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00,
+                                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                0xFF, 0xF8, 0x60, 0x00, 0x00, 0x0F, 0xC7, 0x00, 0x00, 0x05, 0x72, 0x00};
+
+        CHECK(!za::MusicReader::openFromMemory(flac, sizeof(flac)).hasValue());
+    }
+
+    SECTION("seekAndRead()")
+    {
+        for (const char* filename : {"ding.flac", "ding.mp3", "doodle_pop.ogg", "killdeer.wav"})
+        {
+            auto file        = za::InputSoundFile::openFromFile(filename).value();
+            auto musicReader = za::MusicReader::openFromFile(filename).value();
+
+            const za::SizeT chunkSize = za::SizeT{1000u} * file.getChannelCount();
+
+            za::Vector<za::I16> expected(chunkSize * 20u);
+            CHECK(file.read(expected.data(), expected.size()) == expected.size());
+
+            za::Vector<za::I16> chunk(chunkSize);
+
+            // Chunks 3, 4 and 5 follow each other, the other ones need a seek
+            for (const za::SizeT index : {3u, 4u, 5u, 5u, 0u, 19u})
+            {
+                const auto [sampleOffset, samplesRead] = musicReader.seekAndRead(index * chunkSize, chunk.data(), chunkSize);
+
+                CHECK(sampleOffset == index * chunkSize);
+                CHECK(samplesRead == chunkSize);
+                CHECK(ZA_MEMCMP(chunk.data(), expected.data() + index * chunkSize, chunkSize * sizeof(za::I16)) == 0);
+            }
+
+            CHECK(musicReader.seekAndRead(file.getSampleCount(), chunk.data(), chunkSize).samplesRead == 0u);
+        }
+    }
+}
 
 TEST_CASE("[Audio] za::Music" * tst::skip(skipAudioDeviceTests))
 {
@@ -73,7 +119,7 @@ TEST_CASE("[Audio] za::Music" * tst::skip(skipAudioDeviceTests))
             {
                 const za::Path filename = U"ding" + filenameSuffix + U".mp3";
 
-                auto musicReader = za::MusicReader::openFromFile("ding.mp3").value();
+                auto musicReader = za::MusicReader::openFromFile(filename).value();
                 CHECK(musicReader.getDuration() == za::microseconds(1'990'884));
 
                 za::Music music(playbackDevice, musicReader);
@@ -205,6 +251,26 @@ TEST_CASE("[Audio] za::Music" * tst::skip(skipAudioDeviceTests))
         CHECK(!music.isPlaying());
         CHECK(music.getPlayingOffset() == za::Time{});
         CHECK(!music.isLooping());
+    }
+
+    SECTION("Looping disabled before the end of the loop range")
+    {
+        auto musicReader = za::MusicReader::openFromFile("killdeer.wav").value();
+
+        za::Music music(playbackDevice, musicReader);
+        music.setLoopPoints({za::Time{}, za::milliseconds(100)});
+        music.setLooping(true);
+        music.play();
+
+        while (music.getPlayingOffset() == za::Time{})
+            za::ThisThread::sleepFor(za::milliseconds(1));
+
+        // The music does not go back any more, and plays past the end of the range
+        music.setLooping(false);
+        za::ThisThread::sleepFor(za::milliseconds(250));
+
+        CHECK(music.isPlaying());
+        CHECK(music.getPlayingOffset() > za::milliseconds(100));
     }
 
 #if defined(ZA_ENABLE_LIFETIME_TRACKING)

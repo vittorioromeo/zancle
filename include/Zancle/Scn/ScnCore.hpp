@@ -124,13 +124,10 @@ constexpr void scnSkipPast(S& src, const char delim)
     if constexpr (ContiguousScnSource<S>)
     {
         const StringView rem = src.remaining();
-        SizeT            k   = 0u;
-
-        while (k < rem.size() && rem.data()[k] != delim)
-            ++k;
+        const SizeT      pos = rem.find(delim);
 
         // Either we found the delimiter (skip past it) or hit EOF (skip the rest).
-        src.advance(k < rem.size() ? k + 1u : k);
+        src.advance(pos == StringView::nPos ? rem.size() : pos + 1u);
     }
     else
     {

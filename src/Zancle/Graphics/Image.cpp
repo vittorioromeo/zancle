@@ -13,6 +13,7 @@
 
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/InputStream.hpp"
+#include "Zancle/IO/InputStreamUtils.hpp"
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
 
@@ -152,7 +153,10 @@ struct QOISaveData
     const auto ptr = MallocPtr(static_cast<za::U8*>(qoi_decode(data, static_cast<int>(size), &formatDesc, 4)));
 
     if (!ptr)
+    {
+        za::priv::errMsg("Failed to load image from memory. Reason: invalid QOI data");
         return za::nullOpt;
+    }
 
     const za::Vec2u imageSize{formatDesc.width, formatDesc.height};
     return za::makeOptional<za::Image>(ZA_MOVE(passKey), imageSize, ptr.get(), ptr.get() + imageSize.x * imageSize.y * 4);
@@ -174,19 +178,19 @@ za::Optional<Image> Image::create(Vec2u size, Color color)
         return result; // Empty optional
     }
 
-    result.emplace(za::PassKey<Image>{}, size, za::SizeT{size.x} * za::SizeT{size.y} * 4);
+    result.emplace(za::PassKey<Image>{}, size, za::SizeT{0});
 
-    // Fill it with the specified color
+    // Skip the zero-init pass that a sized construction would do: every byte is written below
+    const auto byteCount = za::SizeT{size.x} * za::SizeT{size.y} * 4;
+    result->m_pixels.reserve(byteCount);
+    result->m_pixels.unsafeSetSize(byteCount);
+
+    // Fill it with the specified color, a whole pixel at a time
     za::U8*       ptr = result->m_pixels.data();
-    za::U8* const end = ptr + result->m_pixels.size();
+    za::U8* const end = ptr + byteCount;
 
-    while (ptr != end)
-    {
-        *ptr++ = color.r;
-        *ptr++ = color.g;
-        *ptr++ = color.b;
-        *ptr++ = color.a;
-    }
+    for (; ptr != end; ptr += 4)
+        ZA_MEMCPY(ptr, &color, 4);
 
     return result;
 }
@@ -315,8 +319,9 @@ za::Optional<Image> Image::loadFromMemory(const void* data, za::SizeT size)
 za::Optional<Image> Image::loadFromStream(InputStream& stream)
 {
     // stb_image and QOI both need the entire encoded blob in memory anyway, so
-    // skip the streaming-callbacks dance: slurp the stream into the scratch
-    // buffer and delegate to `loadFromMemory`.
+    // skip the streaming-callbacks dance: slurp the stream into a buffer and
+    // delegate to `loadFromMemory`. Not the thread-local scratch buffer, which
+    // the user's stream may use itself.
     if (!stream.seek(0).hasValue())
     {
         priv::errMsg("Failed to seek image stream");
@@ -330,18 +335,18 @@ za::Optional<Image> Image::loadFromStream(InputStream& stream)
         return za::nullOpt;
     }
 
-    za::Vector<char>& scratch = getThreadLocalScratchCharBuffer();
-    scratch.reserve(*streamSize);
-    scratch.unsafeSetSize(*streamSize);
+    za::Vector<char> encoded;
+    encoded.reserve(*streamSize);
+    encoded.unsafeSetSize(*streamSize);
 
-    const za::Optional readSize = stream.read(scratch.data(), *streamSize);
+    const za::Optional readSize = priv::readFully(stream, encoded.data(), *streamSize);
     if (!readSize.hasValue() || *readSize != *streamSize)
     {
         priv::errMsg("Failed to read full image stream contents");
         return za::nullOpt;
     }
 
-    return loadFromMemory(scratch.data(), scratch.size());
+    return loadFromMemory(encoded.data(), encoded.size());
 }
 
 
@@ -411,12 +416,12 @@ bool Image::copy(const Image& source, Vec2u dest, const Rect2i& sourceRect, bool
               dest.y >= srcRect.position.y + dstSize.y || srcRect.position.y >= dest.y + dstSize.y);
 
     // Precompute as much as possible
-    const za::SizeT    pitch     = static_cast<za::SizeT>(dstSize.x) * 4;
-    const unsigned int srcStride = source.m_size.x * 4;
-    const unsigned int dstStride = m_size.x * 4;
+    const auto pitch     = za::SizeT{dstSize.x} * 4;
+    const auto srcStride = za::SizeT{source.m_size.x} * 4;
+    const auto dstStride = za::SizeT{m_size.x} * 4;
 
-    const za::U8* srcPixels = source.m_pixels.data() + (srcRect.position.x + srcRect.position.y * source.m_size.x) * 4;
-    za::U8*       dstPixels = m_pixels.data() + (dest.x + dest.y * m_size.x) * 4;
+    const za::U8* srcPixels = source.m_pixels.data() + srcRect.position.y * srcStride + za::SizeT{srcRect.position.x} * 4;
+    za::U8* dstPixels = m_pixels.data() + dest.y * dstStride + za::SizeT{dest.x} * 4;
 
     // Copy the pixels
     if (applyAlpha)
@@ -470,7 +475,7 @@ void Image::setPixel(Vec2u coords, Color color)
     ZA_ASSERT(coords.x < m_size.x && "Image::setPixel() x coordinate is out of bounds");
     ZA_ASSERT(coords.y < m_size.y && "Image::setPixel() y coordinate is out of bounds");
 
-    const auto index = (coords.x + coords.y * m_size.x) * 4;
+    const auto index = (coords.x + za::SizeT{coords.y} * m_size.x) * 4;
     za::U8*    pixel = &m_pixels[index];
 
     *pixel++ = color.r;
@@ -486,7 +491,7 @@ Color Image::getPixel(Vec2u coords) const
     ZA_ASSERT(coords.x < m_size.x && "Image::getPixel() x coordinate is out of bounds");
     ZA_ASSERT(coords.y < m_size.y && "Image::getPixel() y coordinate is out of bounds");
 
-    const auto    index = (coords.x + coords.y * m_size.x) * 4;
+    const auto    index = (coords.x + za::SizeT{coords.y} * m_size.x) * 4;
     const za::U8* pixel = &m_pixels[index];
 
     return {pixel[0], pixel[1], pixel[2], pixel[3]};
@@ -506,7 +511,7 @@ void Image::flipHorizontally()
 {
     ZA_ASSERT(!m_pixels.empty());
 
-    const za::SizeT rowSize = m_size.x * 4;
+    const auto rowSize = za::SizeT{m_size.x} * 4;
 
     for (za::SizeT y = 0; y < m_size.y; ++y)
     {
@@ -515,7 +520,13 @@ void Image::flipHorizontally()
 
         for (za::SizeT x = 0; x < m_size.x / 2; ++x)
         {
-            za::swapRanges(left, left + 4, right);
+            // Swap whole pixels: a range swap would be a call and four byte swaps per pixel in debug builds
+            za::U32 leftPixel{};
+            za::U32 rightPixel{};
+            ZA_MEMCPY(&leftPixel, left, 4);
+            ZA_MEMCPY(&rightPixel, right, 4);
+            ZA_MEMCPY(left, &rightPixel, 4);
+            ZA_MEMCPY(right, &leftPixel, 4);
 
             left += 4;
             right -= 4;
@@ -529,7 +540,7 @@ void Image::flipVertically()
 {
     ZA_ASSERT(!m_pixels.empty());
 
-    const auto rowSize = static_cast<za::PtrDiffT>(m_size.x * 4);
+    const auto rowSize = static_cast<za::PtrDiffT>(za::SizeT{m_size.x} * 4);
 
     auto* top    = m_pixels.begin();
     auto* bottom = m_pixels.end() - rowSize;
@@ -555,8 +566,6 @@ void Image::rotateHue(const float degrees)
 ////////////////////////////////////////////////////////////
 bool Image::saveToFile(const Path& filename) const
 {
-    // Extract the extension
-    const Path extension     = filename.getExtension();
     const auto convertedSize = m_size.toVec2i();
 
     // Context for the stbi write callback. The callback's signature is fixed
@@ -584,50 +593,50 @@ bool Image::saveToFile(const Path& filename) const
         if (!optFile.hasValue())
             return false;
 
+        // Close explicitly: buffered data that cannot be written is only reported there
         StbiOutCtx ctx{*optFile};
-        return writerFn(&ctx) != 0 && !ctx.error;
-        // Destructor closes the file when `optFile` goes out of scope.
+        return writerFn(&ctx) != 0 && !ctx.error && optFile->close();
     };
 
     // Deduce the image type from its extension
-    if (extension == ".bmp")
+    if (filename.extensionIs(".bmp"))
     {
         if (runStbiWriter([&](void* ctx)
         { return stbi_write_bmp_to_func(writeStdOfstream, ctx, convertedSize.x, convertedSize.y, 4, m_pixels.data()); }))
             return true;
     }
-    else if (extension == ".tga")
+    else if (filename.extensionIs(".tga"))
     {
         if (runStbiWriter([&](void* ctx)
         { return stbi_write_tga_to_func(writeStdOfstream, ctx, convertedSize.x, convertedSize.y, 4, m_pixels.data()); }))
             return true;
     }
-    else if (extension == ".png")
+    else if (filename.extensionIs(".png"))
     {
         if (runStbiWriter([&](void* ctx) {
             return stbi_write_png_to_func(writeStdOfstream, ctx, convertedSize.x, convertedSize.y, 4, m_pixels.data(), 0);
         }))
             return true;
     }
-    else if (extension == ".jpg" || extension == ".jpeg")
+    else if (filename.extensionIs(".jpg") || filename.extensionIs(".jpeg"))
     {
         if (runStbiWriter([&](void* ctx) {
             return stbi_write_jpg_to_func(writeStdOfstream, ctx, convertedSize.x, convertedSize.y, 4, m_pixels.data(), 90);
         }))
             return true;
     }
-    else if (extension == ".qoi")
+    else if (filename.extensionIs(".qoi"))
     {
         if (const auto [data, size] = saveQOIImpl(m_pixels.data(), m_size); data)
         {
             auto optFile = OutFile::open(filename.c_str(), FileOpenMode::bin);
-            if (optFile.hasValue() && optFile->write(reinterpret_cast<const char*>(data.get()), size))
+            if (optFile.hasValue() && optFile->write(reinterpret_cast<const char*>(data.get()), size) && optFile->close())
                 return true;
         }
     }
     else
     {
-        priv::errMsg("Image file extension {} not supported\n", extension);
+        priv::errMsg("Image file extension {} not supported\n", filename.getExtension());
     }
 
     priv::errMsg("Failed to save image\n{}", priv::PathDebugFormatter{filename});
@@ -675,7 +684,9 @@ za::Vector<za::U8> Image::saveToMemory(SaveFormat format) const
         }
     }
 
-    ZA_ASSERT(false);
+    priv::errMsg("Failed to save image to memory");
+
+    buffer.clear(); // The encoder may have written a part of the image before failing
     return buffer;
 }
 

@@ -43,7 +43,10 @@
 namespace za
 {
 ////////////////////////////////////////////////////////////
-/// \brief Default float precision when a spec omits `.N` (matches `std::format` / `printf`).
+/// \brief Default float precision when a spec omits `.N`, as for `{:f}` in `std::format` and `%f` in `printf`.
+///
+/// Unlike in `std::format`, it also applies to `{}`: `0.1` gives "0.100000"
+/// rather than the shortest exact text, and `1e-7` gives "0.000000".
 ///
 ////////////////////////////////////////////////////////////
 inline constexpr int defaultFloatPrecision = 6;
@@ -63,7 +66,18 @@ inline constexpr SizeT fmtScratchSize = 512u;
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-// Dual-mode failure for `parseFmtSpec`. At consteval the `throw` makes
+/// \brief Call that makes a constant evaluation fail, with `msg` in the compile error
+///
+/// Neither `constexpr` nor `inline` on purpose (GCC's `-fimplicit-constexpr`
+/// makes inline functions `constexpr`), and never defined, as it is only
+/// called in constant evaluations. Unlike `throw`, it also compiles with
+/// exceptions disabled.
+////////////////////////////////////////////////////////////
+void rejectFmtString(const char* msg) noexcept;
+
+
+////////////////////////////////////////////////////////////
+// Dual-mode failure for `parseFmtSpec`. At consteval `rejectFmtString` makes
 // the format-string-literal constructor reject the bad input with the
 // diagnostic string surfacing in the compile error. At runtime the
 // assert fires in debug (stringifying `false && (msg)` keeps the literal
@@ -75,7 +89,7 @@ namespace za::priv
     {                                         \
         if consteval                          \
         {                                     \
-            throw(msg);                       \
+            ::za::priv::rejectFmtString(msg); \
         }                                     \
                                               \
         ZA_ASSERT_AND_ASSUME(false && (msg)); \
@@ -87,7 +101,7 @@ namespace za::priv
 /// \brief Parse a format spec body (everything between '{:' and '}').
 ///
 /// `p` is advanced to the position of the closing '}'. Caller verifies '}' presence.
-/// At consteval, throws on width/precision overflow for a clear compile-time
+/// At consteval, fails on width/precision overflow with a clear compile-time
 /// diagnostic; at runtime, the corresponding asserts fire (debug only).
 ///
 /// Grammar:
@@ -189,7 +203,7 @@ struct FmtStringInfo
 /// \brief Walk the format string once, validating each placeholder and
 /// reporting placeholder count + escape presence.
 ///
-/// Throws (at consteval) on:
+/// Fails to compile (see `rejectFmtString`) on:
 ///   - unclosed `{`
 ///   - unescaped `}`
 ///   - malformed spec body (anything that leaves the parser short of `}`)
@@ -225,17 +239,17 @@ struct FmtStringInfo
                 parseFmtSpec(p, end, spec);
             }
 
-            // Bare throws here (no `ZA_PRIV_FMT_FAIL`): this
+            // Bare calls here (no `ZA_PRIV_FMT_FAIL`): this
             // function is `consteval`, so the macro's `if consteval`
             // branch would be trivially always-true and trigger
             // `-Wredundant-consteval-if`. The macro stays for
             // `parseFmtSpec`, which is `constexpr` and reachable at
             // runtime.
             if (p >= end)
-                throw "Invalid format string: Unclosed '{'";
+                rejectFmtString("Invalid format string: Unclosed '{'");
 
             if (*p != '}')
-                throw "Invalid format string: malformed spec (expected '}')";
+                rejectFmtString("Invalid format string: malformed spec (expected '}')");
 
             ++p; // skip '}'
             ++info.placeholderCount;
@@ -249,7 +263,8 @@ struct FmtStringInfo
                 p += 2;
                 continue;
             }
-            throw "Invalid format string: unescaped '}'";
+
+            rejectFmtString("Invalid format string: unescaped '}'");
         }
         else
         {
@@ -286,7 +301,7 @@ struct [[nodiscard]] FmtString
         const priv::FmtStringInfo info = priv::analyzeFmtString(str);
 
         if (info.placeholderCount != sizeof...(Args))
-            throw "Mismatch between number of '{}' and number of arguments.";
+            priv::rejectFmtString("Mismatch between number of '{}' and number of arguments.");
 
         isPureLiteral = (info.placeholderCount == 0u) && !info.hasEscapes;
     }

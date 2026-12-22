@@ -27,7 +27,9 @@
 # The installed targets carry ZA_ENABLE_LIFETIME_TRACKING, which must match between Zancle and your code.
 # If it was left at its default (on in Debug, off otherwise) and only one configuration of Zancle is
 # installed, build your project in that same configuration, or install both Debug and Release.
-# Otherwise linking fails with an undefined zancleInternalAbiCheckLifetimeTracking* symbol.
+# Otherwise linking fails with an undefined zancleInternalAbiCheckLifetimeTracking* symbol, or with
+# "mismatch detected for 'ZA_ENABLE_LIFETIME_TRACKING'" (static libraries with the MSVC ABI). Except with
+# the MSVC ABI, optimized builds do not detect the mismatch: they link, and the program misbehaves.
 #
 # When searching for Zancle with find_package(), keep in mind that it will also find versions which are
 # in development (i.e. between two released versions), if you have them in your search path.

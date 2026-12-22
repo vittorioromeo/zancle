@@ -81,6 +81,28 @@ TEST_CASE("[Graphics] za::Color")
         STATIC_CHECK(za::Color(255, 255, 255, 255).toInteger() == 0xFF'FF'FF'FF);
     }
 
+    SECTION("fromVec4() and toVec4()")
+    {
+        struct Vec4
+        {
+            float x, y, z, w;
+        };
+
+        // Rounds to the nearest integer, like `fromFloats`
+        STATIC_CHECK(za::Color::fromVec4(Vec4{0.f, 0.5f, 0.999f, 1.f}) == za::Color(0, 128, 255, 255));
+        STATIC_CHECK(za::Color::fromVec4(Vec4{0.f, 0.5f, 0.999f, 1.f}) == za::Color::fromFloats(0.f, 0.5f, 0.999f, 1.f));
+
+        // Clamps out-of-range components
+        STATIC_CHECK(za::Color::fromVec4(Vec4{-1.f, -0.01f, 1.01f, 100.f}) == za::Color(0, 0, 255, 255));
+
+        for (unsigned int i = 0u; i < 256u; ++i)
+        {
+            const auto      component = static_cast<za::U8>(i);
+            const za::Color color(component, component, component, component);
+            CHECK(za::Color::fromVec4(color.toVec4<Vec4>()) == color);
+        }
+    }
+
     SECTION("Operations")
     {
         SECTION("operator==")
@@ -230,7 +252,7 @@ TEST_CASE("[Graphics] za::Color")
     {
         SECTION("Tiny negative hue wraps to red")
         {
-            // Used to wrap to hue `360`, producing an out-of-range hue segment
+            // A hue of exactly `360` would produce an out-of-range hue segment
             CHECK(za::Color::fromHSLA({-1e-6f, 1.f, 0.5f}) == za::Color(255, 0, 0));
         }
 
@@ -275,7 +297,7 @@ TEST_CASE("[Graphics] za::Color")
         // Hue > 360 should wrap
         CHECK(za::Color::fromHSLA({480.f, 1.f, 0.5f}) == za::Color::fromHSLA({120.f, 1.f, 0.5f}));
 
-        // Tiny negative hue: `positiveRemainder` rounds to exactly 360, which must fold to 0
+        // Tiny negative hue: `-1e-7f + 360.f` rounds to exactly 360, which must fold to 0
         CHECK(za::Color::fromHSLA({-1e-7f, 1.f, 0.5f}) == za::Color::fromHSLA({0.f, 1.f, 0.5f}));
     }
 

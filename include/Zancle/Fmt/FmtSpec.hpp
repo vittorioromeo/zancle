@@ -15,7 +15,8 @@ namespace za
 ///     '0'       = zero padding after the sign (`{:05}` on -42 gives "-0042"),
 ///                 ignored after an align; "inf" and other content that does
 ///                 not start with a digit is right-aligned with spaces instead
-///     width     = decimal digits (0..65535)
+///     width     = decimal digits (0..65535); it counts bytes, not displayed
+///                 columns as in `std::format`
 ///     precision = '.' followed by decimal digits (0..10, floats only)
 ///     type      = 'd' (decimal int), 'x' / 'X' (hex), 'o' (octal),
 ///                 'b' (binary), 'c' (char glyph), 'f' (float fixed)

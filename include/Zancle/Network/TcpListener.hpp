@@ -126,8 +126,10 @@ private:
 /// {
 ///     if (auto result = listener.accept(); result.status == za::Socket::Status::Done)
 ///     {
-///         // A new client just connected!
-///         std::cout << "New connection received from " << result.socket->getRemoteAddress().value() << '\n';
+///         // A new client just connected, but it can already be gone
+///         if (const auto address = result.socket->getRemoteAddress(); address.hasValue())
+///             za::printLn("New connection received from {}", za::IpAddressUtils::toString(*address));
+///
 ///         doSomethingWith(*result.socket);
 ///     }
 /// }

@@ -237,11 +237,13 @@ private:
 ///
 /// // Create a socket and bind it to the port 55001
 /// auto socket = za::UdpSocket::create(/* isBlocking */ true).value();
-/// socket.bind(55001);
+/// if (socket.bind(55001) != za::Socket::Status::Done)
+///     return;
 ///
 /// // Send a message to 192.168.1.50 on port 55002
-/// std::string message = "Hi, I am " + za::IpAddress::getLocalAddress().toString();
-/// socket.send(message.c_str(), message.size() + 1, "192.168.1.50", 55002);
+/// constexpr za::StringView message = "Hi, I am a client";
+/// if (socket.send(message.data(), message.size(), za::IpAddress(192, 168, 1, 50), 55002) != za::Socket::Status::Done)
+///     return;
 ///
 /// // Receive an answer (most likely from 192.168.1.50, but could be anyone else)
 /// char buffer[1024];
@@ -249,25 +251,29 @@ private:
 /// za::Optional<za::IpAddress> sender;
 /// unsigned short port;
 /// if (socket.receive(buffer, sizeof(buffer), received, sender, port) == za::Socket::Status::Done)
-///     std::cout << sender->toString() << " said: " << buffer << '\n';
+///     za::printLn("{} said: {}", za::IpAddressUtils::toString(*sender), za::StringView{buffer, received});
 ///
 /// // ----- The server -----
 ///
 /// // Create a socket and bind it to the port 55002
 /// auto socket = za::UdpSocket::create(/* isBlocking */ true).value();
-/// socket.bind(55002);
+/// if (socket.bind(55002) != za::Socket::Status::Done)
+///     return;
 ///
 /// // Receive a message from anyone
 /// char buffer[1024];
 /// za::SizeT received = 0;
 /// za::Optional<za::IpAddress> sender;
 /// unsigned short port;
-/// if (socket.receive(buffer, sizeof(buffer), received, sender, port) == za::Socket::Status::Done)
-///     std::cout << sender->toString() << " said: " << buffer << '\n';
+/// if (socket.receive(buffer, sizeof(buffer), received, sender, port) != za::Socket::Status::Done)
+///     return;
+///
+/// za::printLn("{} said: {}", za::IpAddressUtils::toString(*sender), za::StringView{buffer, received});
 ///
 /// // Send an answer
-/// std::string message = "Welcome " + sender.toString();
-/// socket.send(message.c_str(), message.size() + 1, sender, port);
+/// constexpr za::StringView message = "Welcome, client";
+/// if (socket.send(message.data(), message.size(), *sender, port) != za::Socket::Status::Done)
+///     return;
 /// \endcode
 ///
 /// \see `za::Socket`, `za::TcpSocket`, `za::Packet`

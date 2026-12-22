@@ -491,8 +491,8 @@ public:
     /// \brief Adds raw vertex data to the batch
     ///
     /// Appends vertices to the batch. The `type` parameter currently
-    /// only supports `za::PrimitiveType::Triangles`, `za::PrimitiveType::TriangleFan`,
-    /// `za::PrimitiveType::TriangleFan` and `za::PrimitiveType::TriangleStrip`.
+    /// only supports `za::PrimitiveType::Triangles`, `za::PrimitiveType::TriangleFan`
+    /// and `za::PrimitiveType::TriangleStrip`.
     /// Other types may lead to undefined behavior or be ignored.
     ///
     /// \param settings Struct containing vertex data, count, and primitive type
@@ -506,8 +506,8 @@ public:
     /// \brief Adds raw indexed vertex data to the batch
     ///
     /// Appends indexed vertices to the batch. The `type` parameter currently
-    /// only supports `za::PrimitiveType::Triangles`, `za::PrimitiveType::TriangleFan`,
-    /// `za::PrimitiveType::TriangleFan` and `za::PrimitiveType::TriangleStrip`.
+    /// only supports `za::PrimitiveType::Triangles`, `za::PrimitiveType::TriangleFan`
+    /// and `za::PrimitiveType::TriangleStrip`.
     /// Other types may lead to undefined behavior or be ignored.
     ///
     /// Indices are adjusted to be relative to the start of the newly added vertices.
@@ -864,9 +864,9 @@ private:
     /// \param pointFn A function that takes an index and returns the coordinate of an outer point
     /// \param localApex Optional fan apex in LOCAL (untransformed) coordinates. When non-null, the
     ///                  apex is transformed alongside the perimeter points, so the caller does not
-    ///                  need to pre-transform anything. When null, the world-space bounding-box
-    ///                  center of the perimeter is used (suitable for convex/centrally-symmetric
-    ///                  shapes).
+    ///                  need to pre-transform anything. When null, the center of the perimeter's
+    ///                  LOCAL bounding box is used. The apex must see every edge of the perimeter,
+    ///                  which that center always does only for convex shapes.
     ///
     /// \return A `BatchedGeometry` with `fill` and `outline` spans referring to the added vertices.
     ///

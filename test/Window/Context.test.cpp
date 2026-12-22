@@ -8,6 +8,8 @@
 
 #include "Zancle/Window/ContextSettings.hpp"
 
+#include <csignal>
+
 #if defined(ZA_SYSTEM_WINDOWS)
     #define GLAPI __stdcall
 #else
@@ -30,6 +32,20 @@ TEST_CASE("[Window] WindowContext install/uninstall lifecycle" * tst::skip(skipD
         CHECK(TestContext::isActiveGlContextSharedContext());
     }
     CHECK(!za::WindowContext::isInstalled());
+}
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Window] WindowContext leaves SIGINT and SIGTERM alone" * tst::skip(skipDisplayTests))
+{
+    std::signal(SIGINT, SIG_DFL);
+    std::signal(SIGTERM, SIG_DFL);
+
+    [[maybe_unused]] const auto windowContext = za::WindowContext::create().value();
+
+    // `std::signal` returns the previous handler
+    CHECK(std::signal(SIGINT, SIG_DFL) == SIG_DFL);
+    CHECK(std::signal(SIGTERM, SIG_DFL) == SIG_DFL);
 }
 
 

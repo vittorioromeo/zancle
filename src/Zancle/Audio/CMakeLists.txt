@@ -7,7 +7,7 @@ file(GLOB SRC CONFIGURE_DEPENDS "${INCROOT}/*.hpp" "${INCROOT}/*.inl"  "${SRCROO
 # See: https://miniaud.io/docs/manual/index.html#Building
 if(ZA_OS_IOS)
     enable_language(OBJCXX)
-    set_source_files_properties(${SRCROOT}/Miniaudio.cpp PROPERTIES LANGUAGE OBJCXX)
+    set_source_files_properties(${SRCROOT}/MiniaudioUnity.cpp PROPERTIES LANGUAGE OBJCXX)
 endif()
 
 # find external libraries
@@ -149,12 +149,6 @@ endif()
 
 # miniaudio sources
 target_include_directories(zancle-audio SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/miniaudio")
-
-# needed because PCH is defined in the System module
-if(ZA_ENABLE_PCH)
-    # TODO P2: restore, needs to be fixed when Zancle is used as a dependency
-    # target_include_directories(zancle-system SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/miniaudio")
-endif()
 
 # minimp3 sources
 target_include_directories(zancle-audio SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/minimp3")

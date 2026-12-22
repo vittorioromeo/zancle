@@ -361,7 +361,8 @@ public:
     /// Updates the window's hardware cursor based on what ImGui
     /// currently wants to display (arrow, text caret, resize, etc.).
     /// Hidden when ImGui is drawing its own software cursor or when
-    /// the cursor type cannot be loaded.
+    /// the cursor type cannot be loaded. Left alone while the ImGui
+    /// config flag `ImGuiConfigFlags_NoMouseCursorChange` is set.
     ///
     /// This is called automatically by `update(Window&, RenderTarget&, Time)`
     /// and `update(RenderWindow&, Time)`; it only needs to be invoked
@@ -392,15 +393,15 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Begin a new ImGui frame for a window/target pair
     ///
-    /// Updates the mouse cursor, polls real-time mouse and gamepad
-    /// state, sets the ImGui display size to match `renderTarget`,
-    /// and starts a new ImGui frame.
+    /// Updates the mouse cursor, polls the real-time gamepad state,
+    /// sets the ImGui display size to match `renderTarget`, and starts
+    /// a new ImGui frame. The mouse state comes from `processEvent`.
     ///
     /// Use this overload when the input window and render target
     /// differ (for example, rendering ImGui to an off-screen
     /// `za::RenderTexture`).
     ///
-    /// \param window       Window providing input (mouse position, focus, etc.)
+    /// \param window       Window whose mouse cursor is updated
     /// \param renderTarget Render target whose size becomes the ImGui display size
     /// \param dt           Time elapsed since the previous call
     ///
@@ -441,9 +442,9 @@ public:
     /// `ImGui::*` widget calls for the current frame and before
     /// `window.display()`.
     ///
-    /// The current OpenGL texture and shader bindings of the target
-    /// are saved and restored around the call so that ImGui rendering
-    /// does not disturb subsequent Zancle draw calls.
+    /// `RenderTarget::resetGLStates` is called on the target before and
+    /// after the ImGui draw calls, so that they do not disturb subsequent
+    /// Zancle draw calls. OpenGL states set by user code are not restored.
     ///
     /// \param target Render target to draw the ImGui frame into
     ///
@@ -613,11 +614,11 @@ public:
     /// \param color           Outline color
     /// \param rounding        Corner rounding radius in pixels (`0` for sharp corners)
     /// \param roundingCorners Bitmask of `ImDrawFlags_RoundCorners*` flags
-    ///                        selecting which corners to round (defaults to all four)
+    ///                        selecting which corners to round (`0` for all four)
     /// \param thickness       Outline thickness in pixels
     ///
     ////////////////////////////////////////////////////////////
-    void drawRect(const Rect2f& rect, Color color, float rounding = 0.f, int roundingCorners = 0x0F, float thickness = 1.f);
+    void drawRect(const Rect2f& rect, Color color, float rounding = 0.f, int roundingCorners = 0, float thickness = 1.f);
 
     ////////////////////////////////////////////////////////////
     /// \brief Draw a filled rectangle on the current ImGui window's draw list
@@ -629,10 +630,10 @@ public:
     /// \param color           Fill color
     /// \param rounding        Corner rounding radius in pixels (`0` for sharp corners)
     /// \param roundingCorners Bitmask of `ImDrawFlags_RoundCorners*` flags
-    ///                        selecting which corners to round (defaults to all four)
+    ///                        selecting which corners to round (`0` for all four)
     ///
     ////////////////////////////////////////////////////////////
-    void drawRectFilled(const Rect2f& rect, Color color, float rounding = 0.f, int roundingCorners = 0x0F);
+    void drawRectFilled(const Rect2f& rect, Color color, float rounding = 0.f, int roundingCorners = 0);
 
 private:
     ////////////////////////////////////////////////////////////

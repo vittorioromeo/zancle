@@ -634,7 +634,7 @@ private:
     ////////////////////////////////////////////////////////////
     /// \brief Bind all the textures used by the shader
     ///
-    /// This function each texture to a different unit, and
+    /// This function binds each texture to a different unit, and
     /// updates the corresponding variables in the shader accordingly.
     ///
     ////////////////////////////////////////////////////////////
@@ -657,7 +657,9 @@ private:
 
     mutable za::U32 m_uniformGeneration{0}; //!< Bumped on every uniform mutation (autobatch invalidation)
 
-    mutable za::U32 m_textureBindingsGeneration{0}; //!< Bumped on every texture uniform (re)assignment (draw-path rebind)
+    // Tells a `RenderTarget` whether the shader it bound last is this one, with the same texture uniforms.
+    // The GL name of the program cannot: drivers hand out the name of a deleted program again.
+    mutable za::U64 m_bindId; //!< Never reused, renewed on every texture uniform (re)assignment
 
     // Shadows of the last uploaded built-in uniform values, used by
     // `RenderTarget` to skip redundant uploads. Uniform values are stored in

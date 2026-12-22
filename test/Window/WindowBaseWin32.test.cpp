@@ -4,14 +4,25 @@
 
     #include "SystemUtil.hpp"
     #include "Tst/Tst.hpp"
+    #include "WindowUtil.hpp"
 
+    #include "Zancle/Window/Event.hpp"
+    #include "Zancle/Window/VideoMode.hpp"
+    #include "Zancle/Window/VideoModeUtils.hpp"
     #include "Zancle/Window/WindowBase.hpp"
     #include "Zancle/Window/WindowContext.hpp"
+    #include "Zancle/Window/WindowHandle.hpp"
+    #include "Zancle/Window/WindowSettings.hpp"
 
     #include "Zancle/Vocabulary/Optional.hpp"
 
     #include "Zancle/Base/Assert.hpp"
     #include "Zancle/Base/WindowsHeader.hpp" // IWYU pragma: keep
+
+    #ifdef ZA_TEST_SDL_EVENTS
+        #include <SDL3/SDL_events.h>
+        #include <SDL3/SDL_video.h>
+    #endif
 
 
 namespace
@@ -73,14 +84,32 @@ private:
 };
 } // namespace
 
-TEST_CASE("[Window] za::WindowBase (Win32)")
+TEST_CASE("[Window] za::WindowBase (Win32) hidden borderless window of the size of the desktop" * tst::skip(skipDisplayTests))
+{
+    [[maybe_unused]] auto& windowContext = TST_CASE_SHARED(za::WindowContext::create().value());
+
+    const auto windowBase = za::WindowBase::create(
+                                {
+                                    .size        = za::VideoModeUtils::getDesktopMode().size,
+                                    .resizable   = false,
+                                    .closable    = false,
+                                    .hasTitlebar = false,
+                                    .visible     = false,
+                                })
+                                .value();
+
+    CHECK(!IsWindowVisible(static_cast<HWND>(windowBase.getNativeHandle())));
+}
+
+TEST_CASE("[Window] za::WindowBase (Win32)" * tst::skip(skipDisplayTests))
 {
     [[maybe_unused]] auto& windowContext = TST_CASE_SHARED(za::WindowContext::create().value());
 
     za::Optional<NativeWindow>   nativeWindow(za::inPlace);
     za::Optional<za::WindowBase> windowBase;
 
-    const HWND handle = nativeWindow->getHandle();
+    const HWND handle          = nativeWindow->getHandle();
+    const auto originalWndProc = GetWindowLongPtrW(handle, GWLP_WNDPROC);
 
     SECTION("WindowHandle constructor")
     {
@@ -97,9 +126,51 @@ TEST_CASE("[Window] za::WindowBase (Win32)")
 
     windowBase.reset();
     CHECK(IsWindow(handle)); // The window is not destroyed.
+    CHECK(GetWindowLongPtrW(handle, GWLP_WNDPROC) == originalWndProc);
+
+    // The same handle can be wrapped again
+    windowBase = za::WindowBase::create(handle);
+    CHECK(windowBase.hasValue());
+
+    windowBase.reset();
+    CHECK(GetWindowLongPtrW(handle, GWLP_WNDPROC) == originalWndProc);
 
     nativeWindow.reset();
     CHECK(!IsWindow(handle)); // Now it is gone
 }
+
+    #ifdef ZA_TEST_SDL_EVENTS
+TEST_CASE("[Window] za::WindowBase (Win32) created from a handle repeats held keys by default")
+{
+    [[maybe_unused]] auto& windowContext = TST_CASE_SHARED(za::WindowContext::create().value());
+
+    const NativeWindow nativeWindow;
+    auto               windowBase = za::WindowBase::create(nativeWindow.getHandle()).value();
+
+    SDL_Event e{};
+    e.type         = SDL_EVENT_KEY_DOWN;
+    e.key.windowID = SDL_GetWindowID(windowBase.getSDLHandle());
+    e.key.key      = SDLK_F24;
+    e.key.repeat   = true;
+    CHECK(SDL_PushEvent(&e));
+
+    const auto countKeyPresses = [&]
+    {
+        int result = 0;
+
+        while (const auto event = windowBase.pollEvent())
+            if (const auto* keyPressed = event->getIf<za::Event::KeyPressed>())
+                result += keyPressed->code == za::Keyboard::Key::F24;
+
+        return result;
+    };
+
+    CHECK(countKeyPresses() == 1);
+
+    windowBase.setKeyRepeatEnabled(false);
+    CHECK(SDL_PushEvent(&e));
+    CHECK(countKeyPresses() == 0);
+}
+    #endif
 
 #endif

@@ -32,11 +32,8 @@
 ////////////////////////////////////////////////////////////
 namespace za
 {
-class CPUDrawableBatch;
 class RenderTarget;
-class Texture;
 struct Color;
-struct RenderStates;
 } // namespace za
 
 
@@ -90,7 +87,9 @@ public:
     ///
     /// The texture rect is useful when you don't want to display
     /// the whole texture, but rather a part of it.
-    /// By default, the texture rect covers the entire texture.
+    /// By default, the texture rect is empty: the whole shape shows
+    /// the color of the top-left texel. Use `za::Texture::getRect`
+    /// to display the entire texture.
     ///
     /// \param rect Rectangle defining the region of the texture to display
     ///
@@ -104,7 +103,9 @@ public:
     ///
     /// The texture rect is useful when you don't want to display
     /// the whole texture, but rather a part of it.
-    /// By default, the texture rect covers the entire texture.
+    /// By default, the texture rect is empty: the whole outline shows
+    /// the color of the top-left texel. Use `za::Texture::getRect`
+    /// to display the entire texture.
     ///
     /// \param rect Rectangle defining the region of the texture to display
     ///
@@ -145,9 +146,8 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Set the thickness of the shape's outline
     ///
-    /// Note that negative values are allowed (so that the outline
-    /// expands towards the center of the shape), and using zero
-    /// disables the outline.
+    /// Using zero disables the outline. Negative values are allowed:
+    /// the outline then grows on the other side of the perimeter.
     /// By default, the outline thickness is 0.
     ///
     /// The outline is generated in the shape's **local** coordinate
@@ -171,21 +171,18 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Set the limit on the ratio between miter length and outline thickness
     ///
-    /// Outline segments around each shape corner are joined either
-    /// with a miter or a bevel join.
-    /// - A miter join is formed by extending outline segments until
-    ///   they intersect. The distance between the point of
-    ///   intersection and the shape's corner is the miter length.
-    /// - A bevel join is formed by connecting outline segments with
-    ///   a straight line perpendicular to the corner's bissector.
+    /// Outline segments around each shape corner are joined with a
+    /// miter join: they are extended until they intersect. The
+    /// distance between the point of intersection and the shape's
+    /// corner is the miter length.
     ///
-    /// The miter limit is used to determine whether ouline segments
-    /// around a corner are joined with a bevel or a miter.
     /// When the ratio between the miter length and outline thickness
-    /// exceeds the miter limit, a bevel is used instead of a miter.
+    /// exceeds the miter limit, the miter is shortened to that ratio
+    /// (its tip moves towards the corner). The outline next to such a
+    /// corner is thinner than `getOutlineThickness`.
     ///
-    /// The miter limit is linked to the maximum inner angle of a
-    /// corner below which a bevel is used by the following formula:
+    /// The miter limit is linked to the inner angle of a corner below
+    /// which the miter is shortened by the following formula:
     ///
     /// miterLimit = 1 / sin(angle / 2)
     ///
@@ -329,8 +326,8 @@ protected:
     /// \brief Recompute the internal geometry of the shape
     ///
     /// This function must be called by the derived class every time
-    /// the shape's points change (i.e. the result of either
-    /// getPointCount or getPoint is different).
+    /// the shape's points change. Fewer than 3 points produce an
+    /// empty shape.
     ///
     ////////////////////////////////////////////////////////////
     void update(const za::Vec2f* points, za::SizeT pointCount); // TODO P1: make public?
@@ -339,8 +336,8 @@ protected:
     /// \brief Recompute the internal geometry of the shape
     ///
     /// This function must be called by the derived class every time
-    /// the shape's points change (i.e. the result of either
-    /// getPointCount or getPoint is different).
+    /// the shape's points change. Fewer than 3 points produce an
+    /// empty shape.
     ///
     ////////////////////////////////////////////////////////////
     void updateFromFunc(auto&& getPointFunc, const za::SizeT pointCount) // TODO P1: make public?

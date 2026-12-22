@@ -95,10 +95,8 @@ template <ScnSource S>
     if constexpr (ContiguousScnSource<S>)
     {
         const StringView rem = src.remaining();
-        SizeT            k   = 0u;
-
-        while (k < rem.size() && rem.data()[k] != '\n')
-            ++k;
+        const SizeT      pos = rem.find('\n');
+        const SizeT      k   = pos == StringView::nPos ? rem.size() : pos;
 
         if (k != 0u)
             out.append(rem.data(), k);

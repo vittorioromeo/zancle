@@ -19,14 +19,13 @@
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
+#include "Zancle/Math/MinMax.hpp"
+
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 // TODO P1: move to SDLLayer
-#include <SDL3/SDL_dialog.h>
 #include <SDL3/SDL_error.h>
-#include <SDL3/SDL_gamepad.h>
-#include <SDL3/SDL_guid.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
 #include <SDL3/SDL_stdinc.h>
@@ -39,21 +38,20 @@ namespace
 {
 
     za::priv::JoystickCapabilities caps{
-        .buttonCount = sdlLayer.getJoystickButtonCount(handle),
+        // Devices can have more buttons than `JoystickState` stores
+        .buttonCount = za::min(sdlLayer.getJoystickButtonCount(handle), static_cast<unsigned int>(za::Joystick::ButtonCount)),
     };
 
     const unsigned int numAxes = sdlLayer.getJoystickAxisCount(handle);
 
     for (unsigned int i = 0u; i < za::Joystick::AxisCount; ++i)
-        caps.axes[static_cast<za::Joystick::Axis>(i)] = (i < static_cast<unsigned int>(numAxes));
+        caps.axes[static_cast<za::Joystick::Axis>(i)] = (i < numAxes);
 
-    const unsigned int numHats = sdlLayer.getJoystickHatCount(handle);
+    // The last two axes are the first hat, never the seventh and eighth axis of the device
+    const bool hasHat = sdlLayer.getJoystickHatCount(handle) > 0u;
 
-    if (numHats > 0u)
-    {
-        caps.axes[za::Joystick::Axis::PovX] = true;
-        caps.axes[za::Joystick::Axis::PovY] = true;
-    }
+    caps.axes[za::Joystick::Axis::PovX] = hasHat;
+    caps.axes[za::Joystick::Axis::PovY] = hasHat;
 
     return caps;
 }
@@ -136,7 +134,6 @@ namespace za::priv
 ////////////////////////////////////////////////////////////
 struct JoystickImpl
 {
-    SDL_GUID       guid{};          //!< GUID of the joystick
     SDL_JoystickID id{};            //!< ID of the joystick
     SDL_Joystick*  handle{nullptr}; //!< SDL handle to the joystick
 };
@@ -193,14 +190,8 @@ void JoystickManager::update()
     SDL_UpdateJoysticks();
 
     ////////////////////////////////////////////////////////////
-    struct JoystickInfo
-    {
-        SDL_JoystickID id;
-        SDL_GUID       guid;
-    };
-
-    za::Optional<JoystickInfo> connectedJoystickInfos[Joystick::MaxCount];
-    za::SizeT                  nextInfoIdx = 0u;
+    SDL_JoystickID connectedIds[Joystick::MaxCount];
+    za::SizeT      connectedCount = 0u;
 
     ////////////////////////////////////////////////////////////
     SDL_LockJoysticks();
@@ -217,13 +208,7 @@ void JoystickManager::update()
         }
 
         for (int i = 0; i < count; ++i)
-        {
-            const auto guid = SDL_GetJoystickGUIDForID(ids[i]);
-            ZA_ASSERT(!sdlLayer.areGUIDsEqual(guid, SDL_GUID{}));
-
-            ZA_ASSERT(nextInfoIdx < Joystick::MaxCount);
-            connectedJoystickInfos[nextInfoIdx++].emplace(ids[i], guid);
-        }
+            connectedIds[connectedCount++] = ids[i];
 
         SDL_free(ids);
     }
@@ -238,16 +223,10 @@ void JoystickManager::update()
         if (!joyImpl.hasValue())
             continue; // Empty slot
 
-        if (za::anyOf(connectedJoystickInfos,
-                      connectedJoystickInfos + nextInfoIdx,
-                      [&](const za::Optional<JoystickInfo>& info)
-        {
-            ZA_ASSERT(info.hasValue());
-            return info->id == joyImpl->id;
+        if (za::anyOf(connectedIds, connectedIds + connectedCount, [&](const SDL_JoystickID id) {
+            return id == joyImpl->id;
         }))
-        {
             continue; // Not newly disconnected
-        }
 
         ZA_ASSERT(joyImpl->handle != nullptr);
         SDL_CloseJoystick(joyImpl->handle);
@@ -262,10 +241,9 @@ void JoystickManager::update()
 
     ////////////////////////////////////////////////////////////
     // Find newly connected joysticks
-    for (za::SizeT iInfo = 0u; iInfo < nextInfoIdx; ++iInfo)
+    for (za::SizeT iConnected = 0u; iConnected < connectedCount; ++iConnected)
     {
-        ZA_ASSERT(connectedJoystickInfos[iInfo].hasValue());
-        const auto& [id, guid] = *connectedJoystickInfos[iInfo];
+        const SDL_JoystickID id = connectedIds[iConnected];
 
         if (za::anyOf(m_impl->impls, m_impl->impls + Joystick::MaxCount, [&](const za::Optional<JoystickImpl>& impl) {
             return impl.hasValue() && impl->id == id;
@@ -282,7 +260,6 @@ void JoystickManager::update()
 
             joyImpl.emplace();
             joyImpl->id     = id;
-            joyImpl->guid   = guid;
             joyImpl->handle = SDL_OpenJoystick(id);
 
             if (joyImpl->handle == nullptr)
@@ -318,7 +295,9 @@ void JoystickManager::update()
 ////////////////////////////////////////////////////////////
 JoystickManager::JoystickManager()
 {
-    SDL_InitSubSystem(SDL_INIT_JOYSTICK);
+    if (!SDL_InitSubSystem(SDL_INIT_JOYSTICK))
+        errMsg("Failed to initialize the joystick subsystem: {}", SDL_GetError());
+
     SDL_SetJoystickEventsEnabled(false);
 }
 

@@ -32,6 +32,10 @@
 
 #include <string>
 
+#ifdef ZA_SYSTEM_WINDOWS
+    #include "Zancle/Base/WindowsHeader.hpp" // IWYU pragma: keep
+#endif
+
 #ifdef ZA_SYSTEM_LINUX
     #include "Zancle/IO/FileInputStream.hpp"
 
@@ -124,6 +128,28 @@ TEST_CASE("[System] za::OutFile and za::InFile")
         CHECK(optIfs->read(buffer, 6, got));
         CHECK(got == 6u);
         CHECK(za::StringView(buffer, 6) == "abcXYZ"_sv);
+    }
+
+    SECTION("OutFile opened with app and ate starts at the end of the file")
+    {
+        const TemporaryFile temporaryFile("0123456789");
+
+        auto optOfs = za::OutFile::open(temporaryFile.getPath(),
+                                        za::FileOpenMode::app | za::FileOpenMode::ate | za::FileOpenMode::bin);
+        REQUIRE(optOfs.hasValue());
+
+        za::PtrDiffT pos = 0;
+        CHECK(optOfs->tellPos(pos));
+        CHECK(pos == 10);
+
+        CHECK(optOfs->write("abc", 3));
+        CHECK(optOfs->tellPos(pos));
+        CHECK(pos == 13);
+        CHECK(optOfs->close());
+
+        za::String contents;
+        CHECK(za::readFromFile(temporaryFile.getPath(), contents));
+        CHECK(contents == "0123456789abc");
     }
 
     SECTION("InFile seekPos and tellPos")
@@ -1079,6 +1105,53 @@ TEST_CASE("[System] File names are UTF-8 in every API")
 
     CHECK(path.removeFromDisk());
 }
+
+
+#ifdef ZA_SYSTEM_WINDOWS
+TEST_CASE("[System] za::readFromFile of a named pipe")
+{
+    // More than the pipe and one read chunk can hold
+    std::string payload;
+    for (int i = 0; i < 10'000; ++i)
+        payload += static_cast<char>('a' + i % 26);
+
+    const std::string name = "\\\\.\\pipe\\zancle-test-" + std::to_string(za::testing::getProcessUniqueId());
+
+    // Read the pipe with `read` while another thread writes `payload` to it
+    const auto readPipe = [&](auto&& read)
+    {
+        const ::HANDLE pipe = ::CreateNamedPipeA(name.c_str(),
+                                                 PIPE_ACCESS_OUTBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                                 PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                                                 1u,
+                                                 1024u,
+                                                 1024u,
+                                                 0u,
+                                                 nullptr);
+        REQUIRE(pipe != INVALID_HANDLE_VALUE);
+
+        za::Thread writer{[&]
+        {
+            ::DWORD written = 0u;
+            (void)::ConnectNamedPipe(pipe, nullptr); // fails harmlessly if the reader is already connected
+            (void)::WriteFile(pipe, payload.data(), static_cast<::DWORD>(payload.size()), &written, nullptr);
+            ::CloseHandle(pipe);
+        }};
+
+        CHECK(read());
+        writer.join();
+    };
+
+    za::String string;
+    readPipe([&] { return za::readFromFile(za::StringView{name}, string); });
+    CHECK(za::StringView{string} == za::StringView{payload});
+
+    za::Vector<char> vector;
+    vector.pushBack('>');
+    readPipe([&] { return za::appendFromFile(za::Path{name}, vector); });
+    CHECK(za::StringView{vector} == za::StringView{">" + payload});
+}
+#endif
 
 
 #ifdef ZA_SYSTEM_LINUX

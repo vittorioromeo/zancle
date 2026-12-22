@@ -4,6 +4,8 @@
 
 #include "Zancle/Graphics/ShaderUtils.hpp"
 
+#include "Zancle/Err/Err.hpp"
+
 #include "Zancle/Fmt/FmtToString.hpp"
 
 #include "Zancle/IO/IO.hpp"
@@ -17,6 +19,7 @@
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/PtrDiffT.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 
 using za::testing::TemporaryFile;
@@ -288,8 +291,25 @@ TEST_CASE("[Graphics] za::ShaderUtils::preprocessGlslIncludes")
 
         const auto source = za::fmtToString("#include \"{}\"\n", nameB);
 
+        const auto capture = [](void* ctx, const char* data, za::SizeT size)
+        { static_cast<za::String*>(ctx)->append(data, size); };
+
+        za::String error;
+        za::priv::setErrSink(capture, &error);
+
         za::Vector<char> output;
         CHECK_FALSE(za::ShaderUtils::preprocessGlslIncludes(source.toStringView(), pathA, output));
+
+        za::priv::setErrSink(nullptr, nullptr);
+
+        // A single message, with the chain of includes: A -> B -> A
+        const auto absA  = pathA.getAbsolute().value();
+        const auto absB  = pathB.getAbsolute().value();
+        const auto chain = za::fmtToString(":\n  {} ->\n  {} ->\n  {}\n", absA, absB, absA);
+
+        const za::StringView errorView = error.toStringView();
+        CHECK(errorView.find(chain.toStringView()) != za::StringView::nPos);
+        CHECK(errorView.find("[[ZANCLE ERROR]]") == errorView.rfind("[[ZANCLE ERROR]]"));
 
         // Cleanup
         [[maybe_unused]] const bool removedA = pathA.removeFromDisk();

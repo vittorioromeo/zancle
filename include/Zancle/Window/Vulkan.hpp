@@ -83,6 +83,10 @@ struct VulkanSurfaceData
 /// the Vulkan features. If it returns `false`, then
 /// any attempt to use Vulkan will fail.
 ///
+/// Vulkan is only available while a `za::WindowContext` (or
+/// a `za::GraphicsContext`) exists: the result is always
+/// `false` without one.
+///
 /// If only compute is required, set `requireGraphics`
 /// to `false` to skip checking for the extensions necessary
 /// for graphics rendering.

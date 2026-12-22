@@ -55,8 +55,6 @@ struct RectPacker::Impl
         ZA_ASSERT(size.x > 0u && size.y > 0u && "Bin size must be non-zero");
         ZA_ASSERT(size.x <= unsigned{ZA_INT_MAX} && size.y <= unsigned{ZA_INT_MAX} && "Bin size must fit in an `int`");
 
-        // TODO P1: add limits header to Zancle/Base and fix all hardcoded values/macros
-
         stbrp_init_target(&context,
                           static_cast<int>(size.x),
                           static_cast<int>(size.y),

@@ -10,6 +10,8 @@
 
 #include "Zancle/Window/ContextSettings.hpp"
 
+#include "Zancle/Base/IntTypes.hpp"
+
 
 ////////////////////////////////////////////////////////////
 // Forward declarations
@@ -161,6 +163,15 @@ public:
     [[nodiscard]] static unsigned int getActiveThreadLocalGlContextId() noexcept;
 
     ////////////////////////////////////////////////////////////
+    /// \brief Return a tag for OpenGL state that the calling thread caches for its active context
+    ///
+    /// As long as the tag of a cached value is the current one, the same context is active and no other thread
+    /// activated it in between. The tag is `0` if no context is current. Tags are never reused.
+    ///
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] static za::U64 getActiveThreadLocalGlContextStateId() noexcept;
+
+    ////////////////////////////////////////////////////////////
     /// \brief Check whether a context is active on the calling thread
     ///
     ////////////////////////////////////////////////////////////
@@ -245,6 +256,9 @@ private:
     // Member data
     ////////////////////////////////////////////////////////////
     const unsigned int m_id; //!< Unique numeric ID assigned by `WindowContext`
+
+    const void* m_lastThread{nullptr}; //!< Identifies the thread that activated this context last
+    za::U64     m_stateId{0u};         //!< Renewed when a different thread activates this context
 };
 
 } // namespace za::priv

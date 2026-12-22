@@ -514,7 +514,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Get the name of the TLS ciphersuite currently in use
     ///
-    /// \return TLS ciphersuite currently in use or `std::nullopt` if TLS is not set up
+    /// \return TLS ciphersuite currently in use or `za::nullOpt` if TLS is not set up
     ///
     /// \see `setupTlsClient`, `setupTlsServer`
     ///
@@ -543,6 +543,13 @@ public:
     /// \brief Send raw data to the remote peer
     ///
     /// This function will fail if the socket is not connected.
+    ///
+    /// In non-blocking mode, `za::Socket::Status::Partial` means that
+    /// only the first `sent` bytes (possibly none) were sent. The next
+    /// call must continue with the byte after them, and can offer more
+    /// or less data than this one. With TLS, do not skip a message of
+    /// which nothing was sent: its first bytes (up to 16 KB) can already
+    /// be encrypted, and then the peer gets them anyway.
     ///
     /// \param data Pointer to the sequence of bytes to send
     /// \param size Number of bytes to send
@@ -579,7 +586,8 @@ public:
     /// In non-blocking mode, if this function returns `za::Socket::Status::Partial`,
     /// you \em must retry sending the same unmodified packet before sending
     /// anything else in order to guarantee the packet arrives at the remote
-    /// peer uncorrupted.
+    /// peer uncorrupted. Retry until the result is `za::Socket::Status::Done`:
+    /// `za::Socket::Status::NotReady` only means that no progress was made.
     /// This function will fail if the socket is not connected.
     ///
     /// \param packet Packet to send
@@ -683,39 +691,47 @@ private:
 /// // ----- The client -----
 ///
 /// // Create a socket and connect it to 192.168.1.50 on port 55001
-/// za::TcpSocket socket;
-/// socket.connect("192.168.1.50", 55001);
+/// auto socket = za::TcpSocket::create(/* isBlocking */ true).value();
+/// if (socket.connect(za::IpAddress(192, 168, 1, 50), 55001) != za::Socket::Status::Done)
+///     return;
 ///
 /// // Send a message to the connected host
-/// std::string message = "Hi, I am a client";
-/// socket.send(message.c_str(), message.size() + 1);
+/// constexpr za::StringView message = "Hi, I am a client";
+/// if (socket.send(message.data(), message.size()) != za::Socket::Status::Done)
+///     return;
 ///
 /// // Receive an answer from the server
 /// char buffer[1024];
 /// za::SizeT received = 0;
-/// socket.receive(buffer, sizeof(buffer), received);
-/// std::cout << "The server said: " << buffer << '\n';
+/// if (socket.receive(buffer, sizeof(buffer), received) == za::Socket::Status::Done)
+///     za::printLn("The server said: {}", za::StringView{buffer, received});
 ///
 /// // ----- The server -----
 ///
-/// // Create a listener to wait for incoming connections on port 55001
-/// za::TcpListener listener;
-/// listener.listen(55001);
+/// // Create a listener that waits for incoming connections on port 55001
+/// auto listener = za::TcpListener::create(55001, /* isBlocking */ true).value();
 ///
 /// // Wait for a connection
-/// za::TcpSocket socket;
-/// listener.accept(socket);
-/// std::cout << "New client connected: " << socket.getRemoteAddress().value() << '\n';
+/// auto result = listener.accept();
+/// if (result.status != za::Socket::Status::Done)
+///     return;
+///
+/// za::TcpSocket& socket = *result.socket;
+///
+/// // The client can already be gone
+/// if (const auto address = socket.getRemoteAddress(); address.hasValue())
+///     za::printLn("New client connected: {}", za::IpAddressUtils::toString(*address));
 ///
 /// // Receive a message from the client
 /// char buffer[1024];
 /// za::SizeT received = 0;
-/// socket.receive(buffer, sizeof(buffer), received);
-/// std::cout << "The client said: " << buffer << '\n';
+/// if (socket.receive(buffer, sizeof(buffer), received) == za::Socket::Status::Done)
+///     za::printLn("The client said: {}", za::StringView{buffer, received});
 ///
 /// // Send an answer
-/// std::string message = "Welcome, client";
-/// socket.send(message.c_str(), message.size() + 1);
+/// constexpr za::StringView message = "Welcome, client";
+/// if (socket.send(message.data(), message.size()) != za::Socket::Status::Done)
+///     return;
 /// \endcode
 ///
 /// \see `za::Socket`, `za::UdpSocket`, `za::Packet`

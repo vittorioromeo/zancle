@@ -107,10 +107,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Change the current playing position of the sound
     ///
-    /// The playing position can be changed when the sound is
-    /// either paused or playing. Changing the playing position
-    /// when the sound is stopped has no effect, since playing
-    /// the sound will reset its position.
+    /// The playing position can be changed at any time. If the
+    /// sound is not playing, `resume()` starts from the new
+    /// position, while `play()` starts from its own argument (the
+    /// beginning by default).
     ///
     /// \param playingOffset New playing position, from the beginning of the sound
     ///

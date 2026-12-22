@@ -158,7 +158,7 @@ constinit Atomic<za::U64> gNextThreadId{1u};
 
 ////////////////////////////////////////////////////////////
 // Run the user callable + free the single-block entry. The
-// header instantiates `entry->deinit` per `F` and embeds the
+// header instantiates `entry->run` per `F` and embeds the
 // payload's offset+alignment into the thunk, so this function
 // stays type-erased.
 //
@@ -175,7 +175,7 @@ inline void runEntry(priv::ThreadEntry* const entry) noexcept
     tlCurrentThreadId = entry->id;
 
     // Runs the callable, destroys it, and frees the entry block.
-    entry->deinit(entry, /* runFirst */ true);
+    entry->run(entry);
 }
 
 
@@ -213,13 +213,8 @@ Thread::Thread(int, priv::ThreadEntry* entry)
 
 #if ZA_THREAD_POSIX
 
-    if (const int rc = pthread_create(&asNative(m_native), /* attr */ nullptr, &threadStartRoutine, entry); rc != 0)
-    {
-        // Destroys the user callable and frees the single-block entry
-        // (without running the callable, since spawn never happened).
-        entry->deinit(entry, /* runFirst */ false);
+    if (pthread_create(&asNative(m_native), /* attr */ nullptr, &threadStartRoutine, entry) != 0)
         za::abort();
-    }
 
 #elif ZA_THREAD_WIN32
 
@@ -233,15 +228,9 @@ Thread::Thread(int, priv::ThreadEntry* entry)
                        /* thrdaddr    */ nullptr));
 
     if (native.handle == nullptr)
-    {
-        // Same single-block cleanup as the POSIX failure path above.
-        entry->deinit(entry, /* runFirst */ false);
         za::abort();
-    }
 
 #endif
-
-    m_joinable = true;
 }
 
 
@@ -249,12 +238,10 @@ Thread::Thread(int, priv::ThreadEntry* entry)
 void Thread::takeFrom(Thread& dst, Thread& other) noexcept
 {
     ZA_MEMCPY(dst.m_native, other.m_native, sizeof(dst.m_native));
-    dst.m_id       = other.m_id;
-    dst.m_joinable = other.m_joinable;
+    dst.m_id = other.m_id;
 
     ZA_MEMSET(other.m_native, 0, sizeof(other.m_native));
-    other.m_id       = 0u;
-    other.m_joinable = false;
+    other.m_id = 0u;
 }
 
 
@@ -273,7 +260,7 @@ Thread& Thread::operator=(Thread&& other) noexcept
 
     // `std::jthread`-style semantics: an existing joinable thread is
     // implicitly joined before the slot is overwritten.
-    if (m_joinable)
+    if (joinable())
         join();
 
     takeFrom(*this, other);
@@ -284,7 +271,7 @@ Thread& Thread::operator=(Thread&& other) noexcept
 ////////////////////////////////////////////////////////////
 Thread::~Thread()
 {
-    if (m_joinable)
+    if (joinable())
         join();
 }
 
@@ -292,7 +279,7 @@ Thread::~Thread()
 ////////////////////////////////////////////////////////////
 void Thread::join()
 {
-    ZA_ASSERT(m_joinable);
+    ZA_ASSERT(joinable());
     ZA_ASSERT(ThisThread::getId() != getId() && "a thread cannot join itself (deadlock)");
 
 #if ZA_THREAD_POSIX
@@ -308,15 +295,14 @@ void Thread::join()
 
 #endif
 
-    m_id       = 0u; // no thread any more (see `getId`)
-    m_joinable = false;
+    m_id = 0u; // no thread any more (see `getId`)
 }
 
 
 ////////////////////////////////////////////////////////////
 void Thread::detach()
 {
-    ZA_ASSERT(m_joinable);
+    ZA_ASSERT(joinable());
 
 #if ZA_THREAD_POSIX
 
@@ -330,15 +316,14 @@ void Thread::detach()
 
 #endif
 
-    m_id       = 0u; // the thread is no longer this object's (see `getId`)
-    m_joinable = false;
+    m_id = 0u; // the thread is no longer this object's (see `getId`)
 }
 
 
 ////////////////////////////////////////////////////////////
 bool Thread::joinable() const noexcept
 {
-    return m_joinable;
+    return m_id != 0u;
 }
 
 

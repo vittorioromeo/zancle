@@ -55,6 +55,8 @@ struct [[nodiscard]] ZA_GRAPHICS_API StarShapeData : LocalAnchorPointMixin, Glob
     ////////////////////////////////////////////////////////////
     /// \brief Local-space AABB (enclosing outer-tip disk).
     ///
+    /// Too small if `innerRadius` is larger than `outerRadius`.
+    ///
     /// Returns an empty bbox when `hasVisibleGeometry()` is `false`.
     ///
     ////////////////////////////////////////////////////////////
@@ -71,7 +73,7 @@ struct [[nodiscard]] ZA_GRAPHICS_API StarShapeData : LocalAnchorPointMixin, Glob
     /// \brief Tight world-space AABB of the star.
     ///
     /// Folds the 2*pointCount actual tip and notch vertices through
-    /// the shape transform (outer tips drive the bbox in general).
+    /// the shape transform.
     ///
     /// \par Cost
     /// **Vertex iteration, O(pointCount)** -- transforms `2 * pointCount`

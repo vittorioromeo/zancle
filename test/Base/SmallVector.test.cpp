@@ -245,6 +245,39 @@ TEST_CASE("[Base] Base/SmallVector.hpp")
         CHECK(dtorCount == 2);
     }
 
+    SECTION("Constructors do not write the unused inline storage")
+    {
+        using SV = za::SmallVector<int, 64>;
+
+        alignas(SV) unsigned char buffer[sizeof(SV)];
+        volatile unsigned char* const bytes = buffer; // optimizers may ignore what is written to unused storage otherwise
+
+        const auto countUnusedBytesWritten = [&](auto&&... args)
+        {
+            for (za::SizeT i = 0u; i < sizeof(SV); ++i)
+                bytes[i] = 0xAA;
+
+            SV* const v = ZA_PLACEMENT_NEW(buffer) SV(static_cast<decltype(args)>(args)...);
+
+            int result = 0;
+
+            for (za::SizeT i = sizeof(SV) - (v->capacity() - v->size()) * sizeof(int); i < sizeof(SV); ++i)
+                result += bytes[i] != 0xAA;
+
+            v->~SV();
+            return result;
+        };
+
+        SV        source{1, 2, 3};
+        const int value = 7;
+
+        CHECK(countUnusedBytesWritten(static_cast<const SV&>(source)) == 0);
+        CHECK(countUnusedBytesWritten(static_cast<SV&&>(source)) == 0);
+        CHECK(countUnusedBytesWritten(za::SizeT{2}) == 0);
+        CHECK(countUnusedBytesWritten(za::SizeT{2}, value) == 0);
+        CHECK(countUnusedBytesWritten(&value, &value + 1) == 0);
+    }
+
     SECTION("Swap")
     {
         SECTION("Inline <-> Inline")

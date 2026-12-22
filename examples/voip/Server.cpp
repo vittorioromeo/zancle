@@ -118,7 +118,10 @@ public:
             if (acceptResult.status != za::Socket::Status::Done)
                 return;
             m_client = ZA_MOVE(acceptResult.socket);
-            za::printLn("Client connected: {}", za::IpAddressUtils::toString(m_client->getRemoteAddress().value()));
+
+            // The client can already be gone
+            if (const auto address = m_client->getRemoteAddress(); address.hasValue())
+                za::printLn("Client connected: {}", za::IpAddressUtils::toString(*address));
 
             play();
             receiveLoop();

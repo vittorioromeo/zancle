@@ -20,9 +20,9 @@
 #endif
 
 #if @RC_PRERELEASE@
-    #define VER_PRERELEASE 0
-#else
     #define VER_PRERELEASE VS_FF_PRERELEASE
+#else
+    #define VER_PRERELEASE 0
 #endif
 
 #ifndef DEBUG

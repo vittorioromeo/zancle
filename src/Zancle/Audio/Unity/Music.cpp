@@ -55,11 +55,12 @@ namespace
     const unsigned int channelCount,
     const za::Time     position)
 {
-    // Always ROUND, no unchecked truncation, hence the addition in the numerator.
-    // This avoids most precision errors arising from "samples => Time => samples" conversions
-    // Original rounding calculation is ((Micros * Freq * Channels) / 1'000'000) + 0.5
-    // We refactor it to keep za::I64 as the data type throughout the whole operation.
-    return ((static_cast<za::U64>(position.asMicroseconds()) * sampleRate * channelCount) + 500'000u) / 1'000'000u;
+    // Round to the nearest FRAME, hence the addition in the numerator: this avoids precision errors arising
+    // from "samples => Time => samples" conversions, and the result never lies between two channels.
+    // Whole seconds are converted separately, as the product would overflow with huge times.
+    const auto micros = static_cast<za::U64>(position.asMicroseconds());
+
+    return (micros / 1'000'000u * sampleRate + (micros % 1'000'000u * sampleRate + 500'000u) / 1'000'000u) * channelCount;
 }
 
 } // namespace
@@ -101,8 +102,9 @@ struct Music::Impl
         {
             const LockGuard lock(loopMutex);
 
-            // Size the output buffer to hold up to 1 second of audio samples
-            outBuffer.resize(musicReader.getSampleRate() * musicReader.getChannelCount());
+            // Size the output buffer to hold up to 100 ms of audio samples. They are decoded inside of the audio
+            // callback, larger chunks would block it for longer.
+            outBuffer.resize(za::max(musicReader.getSampleRate() / 10u, 1u) * musicReader.getChannelCount());
 
             za::SizeT     toFill  = outBuffer.size();
             const za::U64 loopEnd = loopSpan.offset + loopSpan.length;
@@ -134,22 +136,22 @@ struct Music::Impl
         {
             const LockGuard lock(loopMutex);
 
-            if (!source.isLooping())
-                return za::nullOpt;
+            const bool looping = source.isLooping();
 
-            if ((loopSpan.length != 0) && (sampleOffset == loopSpan.offset + loopSpan.length))
+            if (looping && (loopSpan.length != 0) && (sampleOffset == loopSpan.offset + loopSpan.length))
             {
                 sampleOffset = loopSpan.offset;
-                return za::makeOptional(sampleOffset);
             }
-
-            if (sampleOffset >= musicReader.getSampleCount())
+            else if (sampleOffset >= musicReader.getSampleCount())
             {
+                if (!looping)
+                    return za::nullOpt;
+
                 sampleOffset = 0u;
-                return za::makeOptional(sampleOffset);
             }
 
-            return za::nullOpt;
+            // Also gets here at the end of the loop range while not looping: the music goes on to its own end
+            return za::makeOptional(sampleOffset);
         }
     };
 
@@ -234,6 +236,13 @@ void Music::setLoopPoints(const TimeSpan timePoints)
 
     const auto fileSampleCount = state.musicReader.getSampleCount();
 
+    // The audio thread might be running, as `stop()` does not wait for it
+    const auto setLoopSpan = [&state](const Span<za::U64> loopSpan)
+    {
+        const LockGuard lock(state.loopMutex);
+        state.loopSpan = loopSpan;
+    };
+
     Span<za::U64> samplePoints{timeToSamples(sampleRate, channelCount, timePoints.offset),
                                timeToSamples(sampleRate, channelCount, timePoints.length)};
 
@@ -243,23 +252,17 @@ void Music::setLoopPoints(const TimeSpan timePoints)
         return;
     }
 
-    // Round up to the next even sample if needed
-    samplePoints.offset += (channelCount - 1u);
-    samplePoints.offset -= (samplePoints.offset % channelCount);
-    samplePoints.length += (channelCount - 1u);
-    samplePoints.length -= (samplePoints.length % channelCount);
-
     if (samplePoints.offset >= fileSampleCount)
     {
         priv::errMsg("LoopPoints offset val must be in range [0, Duration).");
-        state.loopSpan = {0u, state.musicReader.getSampleCount()};
+        setLoopSpan({0u, fileSampleCount});
         return;
     }
 
     if (samplePoints.length == 0u)
     {
         priv::errMsg("LoopPoints length val must be nonzero.");
-        state.loopSpan = {0u, state.musicReader.getSampleCount()};
+        setLoopSpan({0u, fileSampleCount});
         return;
     }
 
@@ -272,7 +275,7 @@ void Music::setLoopPoints(const TimeSpan timePoints)
     const Time oldPos       = getPlayingOffset();
 
     stop();
-    state.loopSpan = samplePoints;
+    setLoopSpan(samplePoints);
 
     if (oldPos != Time{})
         setPlayingOffset(oldPos);

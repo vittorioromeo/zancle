@@ -14,20 +14,13 @@ if(ZA_OS_WINDOWS)
         )
     endif()
 elseif(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    if(ZA_USE_DRM)
-        set(PLATFORM_SRC
+    if(ZA_OPENGL_ES)
+        list(APPEND PLATFORM_SRC
             ${SRCROOT}/EGL/EGLCheck.cpp
             ${SRCROOT}/EGL/EGLCheck.hpp
+            ${SRCROOT}/EGL/EGLGlad.cpp
+            ${SRCROOT}/EGL/EGLGlad.hpp
         )
-    else()
-        if(ZA_OPENGL_ES)
-            list(APPEND PLATFORM_SRC
-                ${SRCROOT}/EGL/EGLCheck.cpp
-                ${SRCROOT}/EGL/EGLCheck.hpp
-                ${SRCROOT}/EGL/EGLGlad.cpp
-                ${SRCROOT}/EGL/EGLGlad.hpp
-            )
-        endif()
     endif()
 elseif(ZA_OS_IOS)
     enable_language(OBJCXX)
@@ -43,16 +36,6 @@ zancle_add_library(GLUtils
                  SOURCES ${SRC} ${PLATFORM_SRC}
                  DEPENDENCIES "Dependencies.cmake.in")
 
-# DRM libraries
-if(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    if(ZA_USE_DRM)
-        find_package(DRM REQUIRED)
-        find_package(GBM REQUIRED)
-        target_link_libraries(zancle-glutils PRIVATE DRM::DRM GBM::GBM)
-    endif()
-endif()
-
-
 target_link_libraries(zancle-glutils PUBLIC Zancle::System)
 target_link_libraries(zancle-glutils PRIVATE $<BUILD_INTERFACE:zancle-glad-headers>)
 
@@ -67,14 +50,13 @@ if((NOT BUILD_SHARED_LIBS) AND ZA_OS_MACOS)
     target_link_libraries(zancle-glutils PRIVATE -ObjC)
 endif()
 
-# Vulkan headers
-target_include_directories(zancle-glutils SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/vulkan")
-
 # GL backend + Apple frameworks come from cmake/PlatformLibs.cmake.
 target_link_libraries(zancle-glutils PRIVATE ${ZA_GL_BACKEND_LIBS})
 
 if(ZA_OS_WINDOWS)
     target_link_libraries(zancle-glutils PRIVATE ${ZA_WINDOWS_GL_LIBS})
+elseif(ZA_OS_LINUX)
+    target_link_libraries(zancle-glutils PRIVATE dl) # used by glad's EGL loader
 elseif(ZA_OS_MACOS)
     target_link_libraries(zancle-glutils PRIVATE ${ZA_APPLE_FRAMEWORK_LIBS})
 elseif(ZA_OS_IOS)

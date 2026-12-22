@@ -7,6 +7,7 @@
 #include "Zancle/GLUtils/Glad.hpp"
 
 #include "Zancle/Graphics/CircleShape.hpp"
+#include "Zancle/Graphics/CircleShapeData.hpp"
 #include "Zancle/Graphics/Color.hpp"
 #include "Zancle/Graphics/DepthStencilFormat.hpp"
 #include "Zancle/Graphics/DrawInstancedIndexedVerticesSettings.hpp"
@@ -19,8 +20,10 @@
 #include "Zancle/Graphics/InstancedQuad.hpp"
 #include "Zancle/Graphics/PrimitiveType.hpp"
 #include "Zancle/Graphics/RectangleShape.hpp"
+#include "Zancle/Graphics/RectangleShapeData.hpp"
 #include "Zancle/Graphics/RenderStates.hpp"
 #include "Zancle/Graphics/RenderTexture.hpp"
+#include "Zancle/Graphics/RingShapeData.hpp"
 #include "Zancle/Graphics/Shader.hpp"
 #include "Zancle/Graphics/StencilMode.hpp"
 #include "Zancle/Graphics/Text.hpp"
@@ -39,6 +42,8 @@
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Math/Fabs.hpp"
+
+#include "Zancle/Base/Macros.hpp"
 
 
 // Shared multi-context test helper, used by both this file and
@@ -512,6 +517,21 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
             renderTexture.draw(shape, states);
             shader.setUniform(loc, 0.5f);
             renderTexture.draw(shape, states);
+            CHECK(renderTexture.display().drawCalls == 2u);
+        }
+
+        SECTION("Shader move assignment breaks batch")
+        {
+            const auto loadShader = []
+            { return za::Shader::loadFromMemory({.fragmentCode = blinkAlphaFragSource}).value(); };
+
+            auto shader = loadShader();
+            auto other  = loadShader();
+
+            renderTexture.clear();
+            renderTexture.draw(shape, za::RenderStates{.shader = &shader});
+            shader = ZA_MOVE(other);
+            renderTexture.draw(shape, za::RenderStates{.shader = &shader});
             CHECK(renderTexture.display().drawCalls == 2u);
         }
 
@@ -1079,6 +1099,34 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
             CHECK(bumpsObserved < 32u);
         }
 
+        SECTION("PersistentGPUDrawableBatch::add reserves the vertices of an outlined shape at once")
+        {
+            // The outline pass reads the fill vertices back. If the VBO grew between
+            // the fill and the outline, it would read them from a new mapping before
+            // the server-side copy of the old contents has run.
+            struct TestableBatch : za::PersistentGPUDrawableBatch
+            {
+                using za::PersistentGPUDrawableBatch::m_storage;
+            };
+
+            const auto countVBOGrowths = [](const auto& shapeData)
+            {
+                TestableBatch batch;
+                batch.m_storage.reserveIndexCapacity(4096u); // only VBO growth bumps `attribStateGen` below
+
+                const auto* vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
+
+                const unsigned int genStart = vg->attribStateGen;
+                batch.add(shapeData);
+                return vg->attribStateGen - genStart;
+            };
+
+            CHECK(countVBOGrowths(za::CircleShapeData{.outlineThickness = 2.f, .radius = 10.f}) == 1u);
+            CHECK(countVBOGrowths(za::RectangleShapeData{.outlineThickness = 2.f, .size = {10.f, 10.f}}) == 1u);
+            CHECK(countVBOGrowths(za::RingShapeData{.outlineThickness = 2.f, .outerRadius = 10.f, .innerRadius = 5.f}) ==
+                  1u);
+        }
+
         SECTION("GPU autobatch survives many clear/draw/display frame cycles after initial growth")
         {
             // Exercises the autobatch's per-frame-state rotation path
@@ -1110,6 +1158,47 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
                 const auto image = rt.getTexture().copyToImage();
                 CHECK(image.getPixel({25u, 25u}) == za::Color::Green);
             }
+        }
+
+        SECTION("Filling or destroying a persistent GPU batch between draws leaves the target's index buffer alone")
+        {
+            // Growing, unmapping, and deleting the index buffer of the batch must
+            // not touch the VAO of the render target, which is still bound.
+            const za::RectangleShape left{{.position = {10.f, 10.f}, .fillColor = za::Color::Green, .size = {20.f, 20.f}}};
+            const za::RectangleShape right{{.position = {60.f, 10.f}, .fillColor = za::Color::Red, .size = {20.f, 20.f}}};
+
+            za::CPUDrawableBatch oneRect;
+            oneRect.add(left);
+
+            za::CPUDrawableBatch twoRects;
+            twoRects.add(left);
+            twoRects.add(right);
+
+            auto rt = za::RenderTexture::create({100, 100}).value();
+
+            {
+                za::PersistentGPUDrawableBatch gpuBatch;
+
+                rt.clear(za::Color::Black);
+                rt.draw(oneRect);
+                gpuBatch.add(left);
+                rt.draw(twoRects);
+                rt.display();
+
+                const auto image = rt.getTexture().copyToImage();
+                CHECK(image.getPixel({20, 20}) == za::Color::Green);
+                CHECK(image.getPixel({70, 20}) == za::Color::Red);
+
+                rt.clear(za::Color::Black);
+                rt.draw(oneRect);
+            }
+
+            rt.draw(twoRects);
+            rt.display();
+
+            const auto image = rt.getTexture().copyToImage();
+            CHECK(image.getPixel({20, 20}) == za::Color::Green);
+            CHECK(image.getPixel({70, 20}) == za::Color::Red);
         }
 
         SECTION("Instanced draw survives VBOHandle growth across many draws")
@@ -1372,7 +1461,7 @@ void main()
         // Emscripten/WebGL does not support multiple GL contexts.
         SECTION("Shader cache is invalidated when active GL context changes")
         {
-            // Regression: `readCurrentProgramOrQuery` uses `currentProgramCacheContextId`
+            // Regression: `readCurrentProgramOrQuery` uses `currentProgramCacheStateId`
             // to detect when the cache was populated under a different GL
             // context, falling back to a query in that case.
             //
@@ -1389,7 +1478,7 @@ void main()
 
             // 1) Prime the cache on the shared graphics context by drawing
             //    once. After this, `currentProgramCacheValue` holds shader's
-            //    program id, tagged with the shared context's id.
+            //    program id, tagged with the shared context's state id.
             shader.setUniform(loc, za::Glsl::Vec4{1.f, 0.f, 0.f, 1.f});
             rt.clear(za::Color::Black);
             rt.draw(full, za::RenderStates{.shader = &shader});
@@ -1428,6 +1517,72 @@ void main()
 
             CHECK(rt.getTexture().copyToImage().getPixel({20, 20}) == za::Color::Green);
         }
+
+        SECTION("Uniforms go to the right shader after another thread used the GL context")
+        {
+            const auto redOf = [](const za::Shader& shader)
+            {
+                GLfloat color[4]{};
+                glCheck(glGetUniformfv(shader.getNativeHandle(),
+                                       shader.getUniformLocation("u_color").value().getNativeHandle(),
+                                       color));
+                return color[0];
+            };
+
+            auto       shaderA = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+            auto       shaderB = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+            const auto locA    = shaderA.getUniformLocation("u_color").value();
+            const auto locB    = shaderB.getUniformLocation("u_color").value();
+
+            TestContext fresh;
+            shaderB.setUniform(locB, za::Glsl::Vec4{0.5f, 0.f, 0.f, 1.f});
+
+            const auto drawWith = [](const za::Shader& shader)
+            {
+                auto rt = za::RenderTexture::create({40, 40}).value();
+                rt.draw(za::RectangleShape{{.size = {40.f, 40.f}}}, za::RenderStates{.shader = &shader});
+                rt.display();
+            };
+
+            drawWith(shaderA); // leaves `shaderA` current
+            CHECK(fresh.setActive(false));
+
+            za::Thread{[&]
+            {
+                CHECK(fresh.setActive(true));
+                drawWith(shaderB); // leaves `shaderB` current
+                CHECK(fresh.setActive(false));
+            }}.join();
+
+            CHECK(fresh.setActive(true));
+            shaderA.setUniform(locA, za::Glsl::Vec4{0.25f, 0.f, 0.f, 1.f});
+
+            CHECK(redOf(shaderA) == 0.25f);
+            CHECK(redOf(shaderB) == 0.5f);
+        }
+
+        SECTION("A shader destroyed in one GL context is not made current again in another one")
+        {
+            auto rt     = za::RenderTexture::create({40, 40}).value();
+            auto shader = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+
+            {
+                auto shaderTemp = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+                rt.draw(za::RectangleShape{{.size = {40.f, 40.f}}}, za::RenderStates{.shader = &shaderTemp});
+                rt.display(); // leaves `shaderTemp` current in the shared context
+
+                TestContext fresh;
+                shader.setUniform(shader.getUniformLocation("u_color").value(), za::Glsl::Vec4{1.f, 0.f, 0.f, 1.f});
+
+                [[maybe_unused]] const auto destroyed = ZA_MOVE(shaderTemp);
+            }
+
+            shader.setUniform(shader.getUniformLocation("u_color").value(), za::Glsl::Vec4{0.f, 1.f, 0.f, 1.f});
+
+            GLint currentProgram = -1;
+            glCheck(glGetIntegerv(GL_CURRENT_PROGRAM, &currentProgram));
+            CHECK(currentProgram == 0);
+        }
 #endif
 
         SECTION("Multiple RenderTextures with different views render correctly")
@@ -1463,12 +1618,174 @@ void main()
             CHECK(rtLarge.getTexture().copyToImage().getPixel({40, 40}) == za::Color::Red);
         }
 
+        SECTION("Move-assigning a VAO group releases the overwritten VAO")
+        {
+            za::GLVAOGroup groupA;
+            za::GLVAOGroup groupB;
+
+            groupA.bind();
+            groupB.bind();
+
+            const unsigned int idA = groupA.getId();
+            const unsigned int idB = groupB.getId();
+
+            groupA = ZA_MOVE(groupB);
+
+            CHECK(groupA.getId() == idB);
+            CHECK(glCheck(glIsVertexArray(idA)) == GL_FALSE);
+            CHECK(glCheck(glIsVertexArray(idB)) == GL_TRUE);
+        }
+
+        SECTION("Shaders that receive the GL name of a destroyed shader are bound")
+        {
+            // Drivers may hand out the name of a deleted program again, so the
+            // name alone does not tell whether a shader is the one last used.
+            auto                     rt = za::RenderTexture::create({40, 40}).value();
+            const za::RectangleShape leftHalf{{.size = {20.f, 40.f}}};
+            const za::RectangleShape rightHalf{{.position = {20.f, 0.f}, .size = {20.f, 40.f}}};
+
+            {
+                auto shaderTemp = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+                shaderTemp.setUniform(shaderTemp.getUniformLocation("u_color").value(), za::Glsl::Vec4{1.f, 0.f, 0.f, 1.f});
+
+                rt.clear(za::Color::Black);
+                rt.draw(leftHalf, za::RenderStates{.shader = &shaderTemp});
+                rt.flush();
+            }
+
+            // The deleted program stays current, and keeps its name, until setting
+            // the uniform of `shaderA` makes another program current.
+            auto shaderA = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+            shaderA.setUniform(shaderA.getUniformLocation("u_color").value(), za::Glsl::Vec4{0.f, 1.f, 0.f, 1.f});
+
+            auto shaderB = za::Shader::loadFromMemory({.fragmentCode = solidColorFragSource}).value();
+            shaderB.setUniform(shaderB.getUniformLocation("u_color").value(), za::Glsl::Vec4{0.f, 0.f, 1.f, 1.f});
+
+            // `shaderB` first: it is the one that can have the name of the destroyed shader.
+            rt.clear(za::Color::Black);
+            rt.draw(rightHalf, za::RenderStates{.shader = &shaderB});
+            rt.draw(leftHalf, za::RenderStates{.shader = &shaderA});
+            rt.display();
+
+            const auto image = rt.getTexture().copyToImage();
+            CHECK(image.getPixel({10, 20}) == za::Color::Green);
+            CHECK(image.getPixel({30, 20}) == za::Color::Blue);
+        }
+
+        SECTION("A texture uniform and the current texture replace each other at the same location")
+        {
+            constexpr auto sampleFragSource = R"glsl(
+layout(location = 2) uniform sampler2D za_u_texture;
+
+layout(location = 0) out vec4 za_fragColor;
+
+void main()
+{
+    za_fragColor = texture(za_u_texture, vec2(0.5, 0.5));
+}
+)glsl";
+
+            const auto makeTexture = [](const za::Color color)
+            { return za::Texture::loadFromImage(za::Image::create({4u, 4u}, color).value()).value(); };
+
+            auto       rt     = za::RenderTexture::create({40, 40}).value();
+            const auto red    = makeTexture(za::Color::Red);
+            auto       shader = za::Shader::loadFromMemory({.fragmentCode = sampleFragSource}).value();
+            const auto loc    = shader.getUniformLocation("za_u_texture").value();
+
+            const auto drawnColor = [&]
+            {
+                rt.clear(za::Color::Black);
+                rt.draw(za::RectangleShape{{.size = {40.f, 40.f}}}, za::RenderStates{.texture = &red, .shader = &shader});
+                rt.display();
+
+                return rt.getTexture().copyToImage().getPixel({20, 20});
+            };
+
+            {
+                const auto blue = makeTexture(za::Color::Blue);
+
+                shader.setUniform(loc, za::Shader::CurrentTexture);
+                CHECK(drawnColor() == za::Color::Red);
+
+                CHECK(shader.setUniform(loc, blue));
+                CHECK(drawnColor() == za::Color::Blue);
+
+                shader.setUniform(loc, za::Shader::CurrentTexture);
+                CHECK(drawnColor() == za::Color::Red);
+            }
+
+            // The replaced texture is no longer used, so it can be destroyed
+            CHECK(drawnColor() == za::Color::Red);
+        }
+
+        SECTION("Geometry of immediate draws does not reappear after enabling CPU auto-batching")
+        {
+            auto rt = za::RenderTexture::create({100, 100}).value();
+            rt.setAutoBatchMode(za::RenderTarget::AutoBatchMode::Disabled);
+
+            rt.draw(za::RectangleShapeData{.position = {10.f, 10.f}, .fillColor = za::Color::Red, .size = {20.f, 20.f}});
+            rt.clear(za::Color::Black);
+
+            rt.setAutoBatchMode(za::RenderTarget::AutoBatchMode::CPUStorage);
+            rt.draw(za::RectangleShapeData{.position = {60.f, 10.f}, .fillColor = za::Color::Green, .size = {20.f, 20.f}});
+            rt.display();
+
+            const auto image = rt.getTexture().copyToImage();
+            CHECK(image.getPixel({20, 20}) == za::Color::Black);
+            CHECK(image.getPixel({70, 20}) == za::Color::Green);
+        }
+
+        SECTION("display() is not clipped by the scissor of another render target")
+        {
+            auto rt    = za::RenderTexture::create({100, 100}).value();
+            auto other = za::RenderTexture::create({100, 100}).value();
+
+            rt.clear(za::Color::Green);
+
+            auto scissoredView    = za::View::fromScreenSize({100.f, 100.f});
+            scissoredView.scissor = {{0.f, 0.f}, {0.25f, 0.25f}};
+
+            other.draw(za::RectangleShape{{.size = {100.f, 100.f}}}, za::RenderStates{.view = scissoredView});
+            other.flush();
+
+            rt.display(); // nothing left to draw, so nothing re-applies the view of `rt`
+
+            const auto image = rt.getTexture().copyToImage();
+            CHECK(image.getPixel({10, 10}) == za::Color::Green);
+            CHECK(image.getPixel({50, 50}) == za::Color::Green);
+            CHECK(image.getPixel({90, 90}) == za::Color::Green);
+        }
+
+        SECTION("resetGLStates restores the stencil write mask and the sRGB conversion")
+        {
+            auto rt = za::RenderTexture::create({40, 40}, {.depthStencilFormat = za::DepthStencilFormat::Stencil8}).value();
+
+            rt.clear(za::Color::Black);
+            rt.draw(za::RectangleShape{{.size = {40.f, 40.f}}});
+            rt.flush(); // the cached states are in effect
+
+            glCheck(glStencilMask(0u));
+#ifndef ZA_OPENGL_ES
+            glCheck(glEnable(GL_FRAMEBUFFER_SRGB));
+#endif
+
+            rt.resetGLStates();
+
+            GLint stencilWriteMask = 0;
+            glCheck(glGetIntegerv(GL_STENCIL_WRITEMASK, &stencilWriteMask));
+            CHECK(stencilWriteMask != 0);
+#ifndef ZA_OPENGL_ES
+            CHECK(glCheck(glIsEnabled(GL_FRAMEBUFFER_SRGB)) == GL_FALSE);
+#endif
+        }
+
         SECTION("VertexBuffer draws correctly when interleaved with regular draws")
         {
             // Regression: `RenderTarget::draw(VertexBuffer&)` previously
             // force-zeroed `cache.lastVaoGroup` before the DrawGuard,
             // forcing a full VAO rebind. The light cache-hit path in
-            // `applyDrawCacheStates` should be sufficient: after
+            // `setupDraw` should be sufficient: after
             // `bindGLObjects(m_impl->vaoGroup)` at the end of the function
             // restores the standard VAO's attribs, subsequent draws (regular
             // or another VertexBuffer) must produce correct geometry.
@@ -1525,17 +1842,42 @@ void main()
 
 #ifndef ZA_SYSTEM_EMSCRIPTEN
         // Emscripten/WebGL does not support multiple GL contexts.
+        SECTION("States are applied again when an RT returns to a context that it used before")
+        {
+            // The states cache of a target describes a single context.
+            auto rt = za::RenderTexture::create({40, 40}).value();
+
+            const za::RectangleShape full{{.fillColor = za::Color{100, 100, 100}, .size = {40.f, 40.f}}};
+            const za::RenderStates   additive{.blendMode = za::BlendAdd};
+
+            rt.clear(za::Color::Black);
+            rt.draw(full);
+            rt.flush();
+
+            {
+                TestContext fresh;
+
+                rt.draw(full, additive);
+                rt.flush();
+            }
+
+            rt.clear(za::Color::Black);
+            rt.draw(full, additive);
+            rt.flush();
+            rt.draw(full, additive);
+            rt.display();
+
+            CHECK(rt.getTexture().copyToImage().getPixel({20, 20}) == za::Color{200, 200, 200});
+        }
+
         SECTION("Persistent GL states are reset when an RT moves to a context already owned by another RT")
         {
-            // Regression: when `setActive(true)` is called on a context whose
-            // slot in `contextRenderTargetMap` already holds a *different*
-            // RT id (not `invalidId`), `RenderTarget::setActive` clears
-            // `cache.enable` but leaves `cache.glStatesSet` untrue. The next
-            // `setupDraw` therefore skips `resetGLStatesImpl`, and persistent
-            // states owned only by that helper (`GL_CULL_FACE`,
-            // `GL_DEPTH_TEST`, `GL_COLOR_MASK`, the active texture unit)
-            // inherit whatever the previous occupant or raw GL code left in
-            // the context.
+            // When `setActive(true)` is called on a context whose slot in
+            // `contextRenderTargetMap` already holds a *different* RT id (not
+            // `invalidId`), the next `setupDraw` must run `resetGLStatesImpl`:
+            // the persistent states owned only by that helper (`GL_CULL_FACE`,
+            // `GL_DEPTH_TEST`, `GL_COLOR_MASK`, the active texture unit) are
+            // whatever the previous occupant or raw GL code left in the context.
             //
             // We exercise the case using `GL_CULL_FACE` + `glCullFace(GL_FRONT_AND_BACK)`,
             // which culls every triangle until something disables it.
@@ -1545,7 +1887,7 @@ void main()
             const za::RectangleShape full{{.fillColor = za::Color::Green, .size = {40.f, 40.f}}};
 
             // 1) Prime rtA on the shared graphics context. After this draw
-            //    rtA's `glStatesSet` is true, slot[shared] = rtA.id, and the
+            //    rtA's states cache is enabled, slot[shared] = rtA.id, and the
             //    shared context's GL state is the one `resetGLStatesImpl`
             //    establishes (cull off, etc.).
             rtA.clear(za::Color::Red);
@@ -1557,7 +1899,7 @@ void main()
                 CHECK(fresh.getId() != 0u);
 
                 // 2) Activate rtB on `fresh`. slot[fresh] starts invalid, so
-                //    rtB's `glStatesSet` is forced false → `setupDraw` runs
+                //    rtB's states cache is disabled → `setupDraw` runs
                 //    `resetGLStatesImpl` on `fresh` → `fresh`'s persistent
                 //    GL state is sane. After this, slot[fresh] = rtB.id.
                 rtB.clear(za::Color::Black);
@@ -1573,13 +1915,9 @@ void main()
                 glCheck(glCullFace(GL_FRONT_AND_BACK));
 
                 // 4) Activate rtA on `fresh`. setActive sees slot[fresh] = rtB.id,
-                //    which is neither `invalidId` nor `rtA.id`. With the bug,
-                //    only `cache.enable` is reset; rtA's `glStatesSet` stays
-                //    true (carried over from step 1), so `setupDraw` skips
-                //    `resetGLStatesImpl` and the cull-everything state leaks
-                //    into the draw. The expected fix forces `glStatesSet =
-                //    false` on this branch (or tags it with the context id),
-                //    so the draw resets persistent state and the green quad
+                //    which is neither `invalidId` nor `rtA.id`: it must disable
+                //    rtA's states cache (carried over from step 1), so that the
+                //    draw resets the persistent state and the green quad
                 //    actually rasterizes.
                 rtA.clear(za::Color::Red);
                 rtA.draw(full);

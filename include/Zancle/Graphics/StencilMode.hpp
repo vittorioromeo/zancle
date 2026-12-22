@@ -142,9 +142,10 @@ struct [[nodiscard]] ZA_GRAPHICS_API StencilMode
 /// that is being drawn to.
 ///
 /// Initially, just like with the visible color buffer, the stencil value of
-/// each pixel is set to an undefined value. Calling `za::RenderTarget::clear`
-/// will set each pixel's stencil value to 0. `za::RenderTarget::clear` can be
-/// called at any time to reset the stencil values back to 0.
+/// each pixel is set to an undefined value. Call `za::RenderTarget::clearStencil`,
+/// or the `za::RenderTarget::clear` overload that takes a `za::StencilValue`, to
+/// set the stencil value of every pixel. This can be done at any time. Clearing
+/// only the color does not change the stencil values.
 ///
 /// When drawing an object, before each pixel of the color buffer is updated
 /// with its new color value, the stencil test is performed. During this test

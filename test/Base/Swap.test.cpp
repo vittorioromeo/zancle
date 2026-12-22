@@ -48,6 +48,45 @@ struct TestMemberSwap
     }
 };
 
+// Has no `swap` of its own, but `a.swap(b)` is valid
+struct TestInheritedMemberSwap : za::Vector<int>
+{
+    int id = 0;
+};
+
+template <typename Derived>
+struct TestCrtpSwapBase
+{
+    void swap(Derived& other) noexcept
+    {
+        static_cast<Derived&>(*this).swapped = 1;
+        other.swapped                        = 2;
+    }
+};
+
+struct TestCrtpSwap : TestCrtpSwapBase<TestCrtpSwap>
+{
+    int swapped = 0;
+};
+
+struct TestVirtualSwapBase
+{
+    virtual ~TestVirtualSwapBase() = default;
+
+    virtual void swap(TestVirtualSwapBase& other) noexcept = 0;
+};
+
+struct TestVirtualSwap : TestVirtualSwapBase
+{
+    int swapped = 0;
+
+    void swap(TestVirtualSwapBase& other) noexcept override
+    {
+        swapped                                      = 1;
+        static_cast<TestVirtualSwap&>(other).swapped = 2;
+    }
+};
+
 struct TestHiddenFriend
 {
     int swapped = 0;
@@ -215,6 +254,36 @@ TEST_CASE("[Base] Base/Swap.hpp")
 
         CHECK(a.swapped == 1);
         CHECK(b.swapped == 2);
+    }
+
+    SECTION("Member swap inherited from a base class")
+    {
+        TestInheritedMemberSwap a;
+        a.pushBack(10);
+        a.id = 1;
+
+        TestInheritedMemberSwap b;
+        b.pushBack(20);
+        b.id = 2;
+
+        za::genericSwap(a, b);
+
+        CHECK(a[0] == 20);
+        CHECK(a.id == 2);
+        CHECK(b[0] == 10);
+        CHECK(b.id == 1);
+    }
+
+    SECTION("Member swap for the whole object, declared in or overriding that of a base class")
+    {
+        const auto usesMember = []<typename T>(T a, T b)
+        {
+            za::genericSwap(a, b);
+            return a.swapped == 1 && b.swapped == 2;
+        };
+
+        CHECK(usesMember(TestCrtpSwap{}, TestCrtpSwap{}));
+        CHECK(usesMember(TestVirtualSwap{}, TestVirtualSwap{}));
     }
 
     SECTION("Hidden friend, explicit namespace")

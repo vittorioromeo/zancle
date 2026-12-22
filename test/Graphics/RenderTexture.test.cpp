@@ -6,6 +6,9 @@
 
 #include "Zancle/Graphics/RenderTexture.hpp"
 
+#include "Zancle/GLUtils/GLCheck.hpp"
+#include "Zancle/GLUtils/Glad.hpp"
+
 #include "Zancle/Graphics/Color.hpp"
 #include "Zancle/Graphics/DepthStencilFormat.hpp"
 #include "Zancle/Graphics/GraphicsContext.hpp"
@@ -247,6 +250,28 @@ TEST_CASE("[Graphics] za::RenderTexture" * tst::skip(skipDisplayTests))
         CHECK(finalImage.getPixel({6u, 58u}) == za::Color::Green);
         CHECK(finalImage.getPixel({58u, 6u}) == za::Color::Green);
         CHECK(finalImage.getPixel({61u, 61u}) == za::Color::Green);
+    }
+
+    SECTION("Raw OpenGL drawing continues after display() without another setActive()")
+    {
+        for (const unsigned int sampleCount : {0u, 4u})
+        {
+            if (sampleCount > za::RenderTexture::getMaximumSampleCount())
+                continue;
+
+            auto renderTexture = za::RenderTexture::create({16, 16}, {.sampleCount = sampleCount}).value();
+            REQUIRE(renderTexture.setActive(true));
+
+            glCheck(glClearColor(1.f, 0.f, 0.f, 1.f));
+            glCheck(glClear(GL_COLOR_BUFFER_BIT));
+            renderTexture.display();
+            CHECK(renderTexture.getTexture().copyToImage().getPixel({3, 3}) == za::Color::Red);
+
+            glCheck(glClearColor(0.f, 1.f, 0.f, 1.f));
+            glCheck(glClear(GL_COLOR_BUFFER_BIT));
+            renderTexture.display();
+            CHECK(renderTexture.getTexture().copyToImage().getPixel({3, 3}) == za::Color::Green);
+        }
     }
 
     SECTION("Move assignment")

@@ -400,7 +400,7 @@ struct [[nodiscard]] Transform
     /// can be chained.
     /// \code
     /// za::Transform transform;
-    /// transform.rotate(za::degrees(90)).translate(50, 20);
+    /// transform.rotate(za::degrees(90)).translate(za::Vec2f{50, 20});
     /// \endcode
     ///
     /// \param angle Rotation angle
@@ -434,7 +434,7 @@ struct [[nodiscard]] Transform
     /// The center of rotation is provided for convenience as a second
     /// argument, so that you can build rotations around arbitrary points
     /// more easily (and efficiently) than the usual
-    /// `translate(-center).rotate(angle).translate(center)`.
+    /// `translate(center).rotate(angle).translate(-center)`.
     ///
     /// This function returns a reference to `*this`, so that calls
     /// can be chained.
@@ -512,13 +512,13 @@ struct [[nodiscard]] Transform
     /// The center of scaling is provided for convenience as a second
     /// argument, so that you can build scaling around arbitrary points
     /// more easily (and efficiently) than the usual
-    /// `translate(-center).scaleBy(factors).translate(center)`.
+    /// `translate(center).scaleBy(factors).translate(-center)`.
     ///
     /// This function returns a reference to `*this`, so that calls
     /// can be chained.
     /// \code
     /// za::Transform transform;
-    /// transform.scaleBy(za::Vec2f{2, 1}, za::Vec2f{8, 3}).rotate(45);
+    /// transform.scaleBy(za::Vec2f{2, 1}, za::Vec2f{8, 3}).rotate(za::degrees(45));
     /// \endcode
     ///
     /// \param factors Scaling factors

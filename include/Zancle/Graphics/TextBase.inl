@@ -131,6 +131,15 @@ VertexSpan TextBase::getVerticesMut(this Self& self)
 
 ////////////////////////////////////////////////////////////
 template <typename Self>
+za::SizeT TextBase::getFillVerticesStartIndex(this const Self& self)
+{
+    self.ensureGeometryUpdate();
+    return self.m_fillVerticesStartIndex;
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename Self>
 void TextBase::ensureGeometryUpdate(this const Self& self)
 {
     if (!self.m_geometryNeedUpdate)

@@ -2,9 +2,11 @@
 
 // Other 1st party headers
 #include "GraphicsUtil.hpp"
+#include "PiecewiseInputStream.hpp"
 #include "Tst/Tst.hpp"
 
 #include "Zancle/IO/FileInputStream.hpp"
+#include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/Container/Vector.hpp"
@@ -15,6 +17,7 @@
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 #include "Zancle/Trait/IsCopyAssignable.hpp"
@@ -71,6 +74,16 @@ TEST_CASE("[Graphics] za::Image")
                     CHECK(image.getPixel(za::Vec2u{i, j}) == za::Color::Red);
                 }
             }
+        }
+
+        SECTION("Every channel of the color is stored in every pixel")
+        {
+            const za::Color color{10, 20, 30, 40};
+            const auto      image = za::Image::create(za::Vec2u{7, 3}, color).value();
+
+            for (za::U32 i = 0; i < 7; ++i)
+                for (za::U32 j = 0; j < 3; ++j)
+                    CHECK(image.getPixel(za::Vec2u{i, j}) == color);
         }
 
         SECTION("Vec2 and za::U8* constructor")
@@ -203,6 +216,11 @@ TEST_CASE("[Graphics] za::Image")
                 memory.pushBackMultiple(za::U8{1}, za::U8{2}, za::U8{3}, za::U8{4});
             }
 
+            SECTION("QOI magic number followed by junk data")
+            {
+                memory.pushBackMultiple(za::U8{'q'}, za::U8{'o'}, za::U8{'i'}, za::U8{'f'}, za::U8{1}, za::U8{2});
+            }
+
             CHECK(!za::Image::loadFromMemory(memory.data(), memory.size()).hasValue());
         }
 
@@ -227,6 +245,39 @@ TEST_CASE("[Graphics] za::Image")
         CHECK(image.getPixelsPtr() != nullptr);
         CHECK(image.getPixel({0, 0}) == za::Color(255, 255, 255, 0));
         CHECK(image.getPixel({200, 150}) == za::Color(144, 208, 62));
+    }
+
+    SECTION("loadFromStream() with a stream that returns its data in pieces")
+    {
+        za::testing::PiecewiseInputStream stream("zancle-logo-big.png");
+
+        const auto image = za::Image::loadFromStream(stream);
+        REQUIRE(image.hasValue());
+        CHECK(image->getPixel({200, 150}) == za::Color(144, 208, 62));
+    }
+
+    SECTION("loadFromStream() with a stream that uses the scratch buffer")
+    {
+        struct ScratchInputStream : za::testing::PiecewiseInputStream
+        {
+            using PiecewiseInputStream::PiecewiseInputStream;
+
+            [[nodiscard]] za::Optional<za::SizeT> read(void* data, za::SizeT size) override
+            {
+                za::Vector<char>& scratch = za::getThreadLocalScratchCharBuffer();
+                scratch.resize(3u);
+
+                const za::Optional count = PiecewiseInputStream::read(scratch.data(), size);
+                ZA_MEMCPY(data, scratch.data(), count.valueOr(0u));
+                return count;
+            }
+        };
+
+        ScratchInputStream stream("zancle-logo-big.png");
+
+        const auto image = za::Image::loadFromStream(stream);
+        REQUIRE(image.hasValue());
+        CHECK(image->getPixel({200, 150}) == za::Color(144, 208, 62));
     }
 
     SECTION("saveToFile()")
@@ -293,6 +344,17 @@ TEST_CASE("[Graphics] za::Image")
                 CHECK(loadedImage.getPixelsPtr() != nullptr);
 
                 CHECK(filename.removeFromDisk());
+            }
+
+            SECTION("To an extension with upper-case letters")
+            {
+                for (const char* const name : {"test.BMP", "test.Tga", "test.PNG", "test.Jpg", "test.JPEG", "test.QOI"})
+                {
+                    const auto filename = za::Path::getTempDirectory().value() / za::Path(name);
+                    CHECK(image.saveToFile(filename));
+                    CHECK(za::Image::loadFromFile(filename).hasValue());
+                    CHECK(filename.removeFromDisk());
+                }
             }
 
             SECTION("To Spanish Latin1 filename .png")

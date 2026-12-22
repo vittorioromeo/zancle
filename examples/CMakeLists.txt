@@ -3,26 +3,29 @@
 #
 # General-purpose example helpers (Sampler, Scaling, Fmt, LoadedSound, ...).
 # Profiling lives in its own pair of libraries below.
+# Needs the Graphics module: without it, only the CLI based examples are built.
 # ===========================================================================
-set(INCROOT ${PROJECT_SOURCE_DIR}/examples/include/ExampleUtils)
-set(SRCROOT ${PROJECT_SOURCE_DIR}/examples/src/ExampleUtils)
+if(ZA_BUILD_GRAPHICS)
+    set(INCROOT ${PROJECT_SOURCE_DIR}/examples/include/ExampleUtils)
+    set(SRCROOT ${PROJECT_SOURCE_DIR}/examples/src/ExampleUtils)
 
-file(GLOB SRC CONFIGURE_DEPENDS "${INCROOT}/*.hpp" "${INCROOT}/*.inl" "${SRCROOT}/*.hpp" "${SRCROOT}/*.inl" "${SRCROOT}/*.cpp")
+    file(GLOB SRC CONFIGURE_DEPENDS "${INCROOT}/*.hpp" "${INCROOT}/*.inl" "${SRCROOT}/*.hpp" "${SRCROOT}/*.inl" "${SRCROOT}/*.cpp")
 
-if(NOT ZA_BUILD_AUDIO)
-    list(REMOVE_ITEM SRC "${SRCROOT}/LoadedSound.cpp")
+    if(NOT ZA_BUILD_AUDIO)
+        list(REMOVE_ITEM SRC "${SRCROOT}/LoadedSound.cpp")
+    endif()
+
+    add_library(ExampleUtils STATIC ${SRC})
+    target_link_libraries(ExampleUtils PUBLIC Zancle::System Zancle::Window Zancle::Graphics)
+    target_include_directories(ExampleUtils PRIVATE ${PROJECT_SOURCE_DIR}/examples/include)
+
+    if(ZA_BUILD_AUDIO)
+        target_link_libraries(ExampleUtils PRIVATE Zancle::Audio)
+    endif()
+
+    # add flags required for emscripten support (e.g. pthread)
+    zancle_apply_emscripten_options(ExampleUtils)
 endif()
-
-add_library(ExampleUtils STATIC ${SRC})
-target_link_libraries(ExampleUtils PUBLIC Zancle::System Zancle::Window Zancle::Graphics)
-target_include_directories(ExampleUtils PRIVATE ${PROJECT_SOURCE_DIR}/examples/include)
-
-if(ZA_BUILD_AUDIO)
-    target_link_libraries(ExampleUtils PRIVATE Zancle::Audio)
-endif()
-
-# add flags required for emscripten support (e.g. pthread)
-zancle_apply_emscripten_options(ExampleUtils)
 
 
 # ===========================================================================
@@ -100,26 +103,35 @@ if(ZA_BUILD_GRAPHICS)
     if(NOT ZA_OS_IOS)
         add_subdirectory(arkanoid)
         add_subdirectory(batching_benchmark)
-        add_subdirectory(batching)
-        add_subdirectory(block_puzzle)
-        add_subdirectory(bubble_idle)
         add_subdirectory(coroutine)
         add_subdirectory(coroutine_dialogue)
         add_subdirectory(coroutine_tutorial)
-        add_subdirectory(imgui_minimal)
-        add_subdirectory(imgui_physics)
         add_subdirectory(island)
         add_subdirectory(joystick)
-        add_subdirectory(particles)
         add_subdirectory(pixel_perfect)
-        add_subdirectory(rockets)
         add_subdirectory(shader)
-        add_subdirectory(showcase)
-        add_subdirectory(tetris_survivors)
 
-        if (NOT ZA_OS_EMSCRIPTEN)
-            add_subdirectory(imgui_multiple_windows)
+        if(NOT ZA_OS_EMSCRIPTEN)
             add_subdirectory(vulkan)
+        endif()
+
+        if(ZA_BUILD_IMGUI)
+            add_subdirectory(batching)
+            add_subdirectory(imgui_minimal)
+            add_subdirectory(imgui_physics)
+            add_subdirectory(particles)
+            add_subdirectory(rockets)
+
+            if(NOT ZA_OS_EMSCRIPTEN)
+                add_subdirectory(imgui_multiple_windows)
+            endif()
+
+            if(ZA_BUILD_AUDIO)
+                add_subdirectory(block_puzzle)
+                add_subdirectory(bubble_idle)
+                add_subdirectory(showcase)
+                add_subdirectory(tetris_survivors)
+            endif()
         endif()
     endif()
 
@@ -127,9 +139,7 @@ if(ZA_BUILD_GRAPHICS)
         add_subdirectory(win32)
         add_subdirectory(raw_input)
     elseif(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD)
-        if(NOT ZA_USE_DRM)
-            add_subdirectory(raw_input)
-        endif()
+        add_subdirectory(raw_input)
     endif()
 endif()
 

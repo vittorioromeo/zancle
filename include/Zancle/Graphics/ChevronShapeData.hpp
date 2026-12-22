@@ -17,6 +17,8 @@
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
 
+#include "Zancle/Math/MinMaxMacros.hpp"
+
 #include "Zancle/Base/RequireDesignatedInitializers.hpp"
 
 
@@ -85,8 +87,8 @@ struct [[nodiscard]] ZA_GRAPHICS_API ChevronShapeData : LocalAnchorPointMixin, G
     /// lies on that axis. With `s = thickness / size.y` and
     /// `w = size.x`, direct shoelace on the 6 perimeter vertices
     /// gives the closed form
-    /// `Cx = w * (1 - (1 - 2s)^3) / (12 * s * (1 - s))`
-    /// for `0 < s < 0.5`. When `s` reaches or exceeds `0.5`, the
+    /// `Cx = w * (3 - 6s + 4s^2) / (6 * (1 - s))`
+    /// for `0 <= s <= 0.5`. When `s` reaches or exceeds `0.5`, the
     /// chevron cleanly degenerates to a filled triangle with
     /// vertices `(0, 0)`, `(w, size.y / 2)`, `(0, size.y)`, whose
     /// centroid is `(w / 3, size.y / 2)`.
@@ -101,21 +103,12 @@ struct [[nodiscard]] ZA_GRAPHICS_API ChevronShapeData : LocalAnchorPointMixin, G
         const float w = size.x;
         const float h = size.y;
 
-        if (!hasVisibleGeometry() || h <= 0.f) [[unlikely]]
+        if (!hasVisibleGeometry()) [[unlikely]]
             return {w * 0.5f, h * 0.5f};
 
-        // Degenerate filled-triangle fallback when the inner tip collapses to x = 0.
-        if (thickness * 2.f >= h) [[unlikely]]
-            return {w * (1.f / 3.f), h * 0.5f};
+        const float s = ZA_MIN(thickness / h, 0.5f);
 
-        const float s          = thickness / h;
-        const float oneMinus2s = 1.f - 2.f * s;
-        const float denom      = 12.f * s * (1.f - s);
-
-        if (denom <= 0.f) [[unlikely]]
-            return {w * 0.5f, h * 0.5f};
-
-        return {w * (1.f - oneMinus2s * oneMinus2s * oneMinus2s) / denom, h * 0.5f};
+        return {w * (3.f - 6.f * s + 4.f * s * s) / (6.f * (1.f - s)), h * 0.5f};
     }
 };
 

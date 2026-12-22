@@ -203,16 +203,17 @@ namespace za
 ////////////////////////////////////////////////////////////
 struct [[nodiscard]] StatesCache
 {
-    bool enable{false};      //!< Is the cache enabled?
-    bool glStatesSet{false}; //!< Are our internal GL states set yet?
+    RenderTargetImpl::IdType contextId{RenderTargetImpl::invalidId}; //!< GL context whose states are cached
 
-    View lastView; //!< Cached latest view
+    bool enable{false}; //!< Does the cache match the GL states? If not, the next draw resets both
+
+    View  lastView;             //!< Cached latest view
+    Vec2u lastViewTargetSize{}; //!< Size of the target when `lastView` was applied (the viewport depends on it)
 
     bool scissorEnabled{false}; //!< Is scissor testing enabled?
     bool stencilEnabled{false}; //!< Is stencil testing enabled?
 
-    unsigned int lastVaoGroup{0u};          //!< Last bound vertex array object id
-    unsigned int lastVaoGroupContextId{0u}; //!< Last bound vertex array object context id
+    unsigned int lastVaoGroup{0u}; //!< Last bound vertex array object id
 
     unsigned int lastVaoGroupAttribStateGen{0u}; //!< Snapshot of `lastVaoGroup`'s `attribStateGen` at the time
                                                  //!< `bindGLObjects` ran. The VAO group bumps that counter
@@ -229,9 +230,7 @@ struct [[nodiscard]] StatesCache
     StencilMode lastStencilMode{};         //!< Cached stencil
     za::U64     lastTextureId{0u};         //!< Cached texture
 
-    GLuint lastProgramId{0u}; //!< GL id of the last used shader program
-
-    za::U32 lastTextureBindingsGeneration{0u}; //!< `Shader::m_textureBindingsGeneration` at the last (re)bind
+    za::U64 lastShaderBindId{0u}; //!< `Shader::m_bindId` of the last bound shader
 };
 
 
@@ -263,7 +262,6 @@ struct [[nodiscard]] RenderTarget::Impl
         theVAOGroup.bind();
 
         cache.lastVaoGroup               = theVAOGroup.getId();
-        cache.lastVaoGroupContextId      = GraphicsContext::getActiveThreadLocalGlContextId();
         cache.lastVaoGroupAttribStateGen = theVAOGroup.attribStateGen;
 
         RenderTargetImpl::setupVertexAttribPointers();
@@ -327,19 +325,8 @@ RenderTarget& RenderTarget::operator=(RenderTarget&&) noexcept = default;
     // Unbind texture to fix RenderTexture preventing clear
     unapplyTexture(); // See https://en.zancle.org/forums/index.php?topic=9350
 
-    // Disable scissor so `clear` always affects the whole target.
-    // The next `setupDraw` will automatically re-enable it if the view demands it.
-    if (!m_impl->cache.enable || m_impl->cache.scissorEnabled)
-    {
-        glCheck(glDisable(GL_SCISSOR_TEST));
-        m_impl->cache.scissorEnabled = false;
-
-        // Also invalidate the cached view: `applyView` is the only place that
-        // re-enables scissor, and `setupDraw` skips it when the view compares
-        // equal to the cache -- so an unchanged scissored view would otherwise
-        // render unclipped from the second frame onwards.
-        m_impl->cache.lastView = View{};
-    }
+    // Disable scissor so `clear` always affects the whole target
+    disableScissorTest();
 
     // Reset the stencil write mask so `clear`/`clearStencil` always affect
     // every stencil bit (`glClear` honors the write mask). Mirror the change
@@ -407,6 +394,9 @@ void RenderTarget::setAutoBatchMode(const AutoBatchMode mode)
 
     flush();
     m_autoBatchMode = mode;
+
+    // Immediate draws use the CPU batch as scratch storage and leave their geometry in it
+    m_impl->cpuAutoBatch.clear();
 }
 
 
@@ -989,38 +979,35 @@ bool RenderTarget::setActive(const bool active)
     // Mark this RenderTarget as active or no longer active in the tracking map
     const RenderTargetImpl::IdType contextId = GraphicsContext::getActiveThreadLocalGlContextId();
 
-    // If this RenderTarget is already active on the current GL context, do nothing
+    // If this RenderTarget is already active on the current GL context, do nothing. The cache must also be about that
+    // context: a target that was used on another one in the meantime is still registered as active here.
     if (const bool isAlreadyActive = RenderTargetImpl::isActive(contextId, m_impl->id);
-        (active && isAlreadyActive) || (!active && !isAlreadyActive))
+        (active && isAlreadyActive && m_impl->cache.contextId == contextId) || (!active && !isAlreadyActive))
         return true;
 
     ZA_ASSERT(contextId < RenderTargetImpl::maxIdCount);
     za::Atomic<RenderTargetImpl::IdType>& renderTargetId = RenderTargetImpl::contextRenderTargetMap[contextId];
 
-    [[maybe_unused]] const auto loadedRenderTargetId = renderTargetId.loadSeqCst();
-
     // Deactivation
     if (!active)
     {
-        ZA_ASSERT(loadedRenderTargetId != RenderTargetImpl::invalidId);
         renderTargetId.storeSeqCst(RenderTargetImpl::invalidId);
 
         m_impl->cache.enable = false;
         return true;
     }
 
-    // The slot held either `invalidId` (first activation in this context)
-    // or a different RT id (another RT was last active here, possibly on
-    // a different context entirely). In both cases this RT's persistent
+    // The slot held `invalidId` (first activation in this context), a
+    // different RT id (another RT was last active here), or this RT was last
+    // active on a different context. In all cases this RT's persistent
     // GL state (cull, depth, color mask, ...) is not guaranteed to match
-    // what `cache.glStatesSet` claims -- it was set under whichever
-    // context the previous draw ran on, or never set at all. Force a
-    // full `resetGLStatesImpl` on the next `setupDraw`.
-    ZA_ASSERT(loadedRenderTargetId != m_impl->id);
+    // the cache -- it was set under whichever context the previous draw ran
+    // on, or never set at all. Force a full `resetGLStatesImpl` on the next
+    // `setupDraw`.
     renderTargetId.storeSeqCst(m_impl->id);
 
-    m_impl->cache.glStatesSet = false;
-    m_impl->cache.enable      = false;
+    m_impl->cache.contextId = contextId;
+    m_impl->cache.enable    = false;
     return true;
 }
 
@@ -1053,6 +1040,9 @@ void RenderTarget::resetGLStatesImpl()
     if (!setActive(true))
         return;
 
+    // The real states are unknown: the `apply*` functions below must not skip anything
+    m_impl->cache.enable = false;
+
 #ifdef ZA_DEBUG
     // Make sure that the user didn't leave an unchecked OpenGL error
     if (const GLenum error = glGetError(); error != GL_NO_ERROR)
@@ -1070,29 +1060,36 @@ void RenderTarget::resetGLStatesImpl()
     glCheck(glEnable(GL_BLEND));
     glCheck(glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE));
 
+    // GL_FRAMEBUFFER_SRGB is not available on OpenGL ES
+    // If a framebuffer supports sRGB, it will always be enabled on OpenGL ES
+#ifndef ZA_OPENGL_ES
+    // Enable or disable sRGB encoding
+    // This is needed for drivers that do not check the format of the surface drawn to before applying sRGB conversion
+    if (isSrgb())
+        glCheck(glEnable(GL_FRAMEBUFFER_SRGB));
+    else
+        glCheck(glDisable(GL_FRAMEBUFFER_SRGB));
+#endif
+
     m_impl->cache.scissorEnabled             = false;
     m_impl->cache.stencilEnabled             = false;
     m_impl->cache.lastVaoGroup               = 0u;
     m_impl->cache.lastVaoGroupAttribStateGen = 0u;
-
-    m_impl->cache.glStatesSet = true;
 
     // Apply the default Zancle states
     applyBlendMode(BlendAlpha);
     applyStencilMode(StencilMode{});
     unapplyTexture();
 
-    {
-        Shader::unbind();
-        m_impl->cache.lastProgramId = 0u;
-    }
+    Shader::unbind();
+    m_impl->cache.lastShaderBindId = 0u;
 
     VertexBuffer::unbind();
 
     // Reapply the current view to re-sync `glViewport` / `glScissor` with
     // `cache.lastView`. Otherwise, raw GL (or third-party code such as the
     // ImGui backend) that mutated the viewport between draws can leave the
-    // pipeline pointing at the wrong rectangle: the next `applyDrawCacheStates`
+    // pipeline pointing at the wrong rectangle: the next `setupDraw`
     // would compare `usedView == cache.lastView`, find them equal, and skip
     // the `applyView` call that would otherwise correct it.
     applyView(m_impl->cache.lastView);
@@ -1102,9 +1099,19 @@ void RenderTarget::resetGLStatesImpl()
 
 
 ////////////////////////////////////////////////////////////
-bool RenderTarget::isScissorEnabledCached() const
+void RenderTarget::disableScissorTest()
 {
-    return m_impl->cache.scissorEnabled;
+    if (m_impl->cache.enable && !m_impl->cache.scissorEnabled)
+        return;
+
+    glCheck(glDisable(GL_SCISSOR_TEST));
+    m_impl->cache.scissorEnabled = false;
+
+    // Also invalidate the cached view: `applyView` is the only place that
+    // re-enables scissor, and `setupDraw` skips it when the view compares
+    // equal to the cache -- so an unchanged scissored view would otherwise
+    // render unclipped from now on.
+    m_impl->cache.lastView = View{};
 }
 
 
@@ -1165,18 +1172,22 @@ RenderTarget::DrawStatistics RenderTarget::flush()
             if (vertexCount == 0u || indexCount == 0u)
                 return;
 
-            batch.flushVertexWritesToGPU(vertexCount, vertexOffset);
-            batch.flushIndexWritesToGPU(indexCount, indexOffset);
+            // The writes must be flushed in the context that draws them
+            if (setActive(true))
+            {
+                batch.flushVertexWritesToGPU(vertexCount, vertexOffset);
+                batch.flushIndexWritesToGPU(indexCount, indexOffset);
 
-            immediateDrawPersistentMappedIndexedVertices(
-                {
-                    .gpuDrawableBatch = batch,
-                    .indexCount       = indexCount,
-                    .indexOffset      = indexOffset,
-                    .vertexOffset     = 0u, // Vertex offset is always `0` for GPU autobatching
-                    .primitiveType    = PrimitiveType::Triangles,
-                },
-                m_lastRenderStates);
+                immediateDrawPersistentMappedIndexedVertices(
+                    {
+                        .gpuDrawableBatch = batch,
+                        .indexCount       = indexCount,
+                        .indexOffset      = indexOffset,
+                        .vertexOffset     = 0u, // Vertex offset is always `0` for GPU autobatching
+                        .primitiveType    = PrimitiveType::Triangles,
+                    },
+                    m_lastRenderStates);
+            }
 
             indexOffset  = batch.getNumIndices();
             vertexOffset = batch.getNumVertices();
@@ -1300,7 +1311,8 @@ void RenderTarget::applyView(const View& view)
         }
     }
 
-    m_impl->cache.lastView = view;
+    m_impl->cache.lastView           = view;
+    m_impl->cache.lastViewTargetSize = getSize();
 }
 
 
@@ -1368,33 +1380,17 @@ void RenderTarget::unapplyTexture()
 ////////////////////////////////////////////////////////////
 void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& states)
 {
-    // GL_FRAMEBUFFER_SRGB is not available on OpenGL ES
-    // If a framebuffer supports sRGB, it will always be enabled on OpenGL ES
-#ifndef ZA_OPENGL_ES
-    // Enable or disable sRGB encoding
-    // This is needed for drivers that do not check the format of the surface drawn to before applying sRGB conversion
+    // First set the persistent OpenGL states if they are unknown. The cache
+    // describes the actual states from here on.
     if (!m_impl->cache.enable)
-    {
-        if (isSrgb())
-            glCheck(glEnable(GL_FRAMEBUFFER_SRGB));
-        else
-            glCheck(glDisable(GL_FRAMEBUFFER_SRGB));
-    }
-#endif
-
-    // First set the persistent OpenGL states if it's the very first call
-    if (!m_impl->cache.glStatesSet)
         resetGLStatesImpl();
 
     // Bind GL objects
     {
         const bool mustRebindVAO = m_impl->cache.lastVaoGroup == 0u || m_impl->cache.lastVaoGroup != vaoGroup.getId() ||
-                                   m_impl->cache.lastVaoGroupContextId == 0u ||
-                                   m_impl->cache.lastVaoGroupContextId !=
-                                       GraphicsContext::getActiveThreadLocalGlContextId() ||
                                    m_impl->cache.lastVaoGroupAttribStateGen != vaoGroup.attribStateGen;
 
-        if (!m_impl->cache.enable || mustRebindVAO)
+        if (mustRebindVAO)
         {
             // Full rebind path. Also runs after a persistent ring-buffer
             // growth, which move-assigns a fresh `GLBufferObject` into the
@@ -1422,31 +1418,19 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
     const Shader& usedShader = states.shader != nullptr ? *states.shader : GraphicsContext::getInstalledBuiltInShader();
 
     // Select view to be used
-    const View usedView = states.view == View{} ? computeView() : states.view;
+    const Vec2u targetSize = getSize();
+    const View  usedView   = states.view == View{} ? View::fromScreenSize(targetSize.toVec2f()) : states.view;
 
-    // Update shader
-    const auto usedNativeHandle = usedShader.getNativeHandle();
-    const bool shaderChanged    = m_impl->cache.lastProgramId != usedNativeHandle;
-
-    if (!m_impl->cache.enable || shaderChanged)
+    // Update shader. `setUniform(loc, texture)` / `setUniform(loc, CurrentTexture)`
+    // only record CPU-side state and change `m_bindId`: the GL work happens in `bind`.
+    if (m_impl->cache.lastShaderBindId != usedShader.m_bindId)
     {
         usedShader.bind();
-        m_impl->cache.lastProgramId = usedNativeHandle;
+        m_impl->cache.lastShaderBindId = usedShader.m_bindId;
     }
-    else if (usedShader.m_textureBindingsGeneration != m_impl->cache.lastTextureBindingsGeneration)
-    {
-        // Same program, but a texture uniform was (re)assigned since the last
-        // draw: `setUniform(loc, texture)` / `setUniform(loc, CurrentTexture)`
-        // only record CPU-side state -- the GL work happens at bind time, and
-        // the full `bind()` above was skipped. Re-run the texture bindings.
-        usedShader.bindTextures();
-    }
-
-    m_impl->cache.lastTextureBindingsGeneration = usedShader.m_textureBindingsGeneration;
 
     // Apply the view
-    const bool viewChanged = m_impl->cache.lastView != usedView;
-    if (!m_impl->cache.enable || viewChanged)
+    if (m_impl->cache.lastView != usedView || m_impl->cache.lastViewTargetSize != targetSize)
         applyView(usedView);
 
     // Set the model-view-projection matrix. Always evaluated: uniform values
@@ -1457,11 +1441,11 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
     setupDrawMVP(states.transform, m_impl->cache.lastView.getTransform(), usedShader);
 
     // Apply the blend mode
-    if (!m_impl->cache.enable || (states.blendMode != m_impl->cache.lastBlendMode))
+    if (states.blendMode != m_impl->cache.lastBlendMode)
         applyBlendMode(states.blendMode);
 
     // Apply the stencil mode
-    if (!m_impl->cache.enable || (states.stencilMode != m_impl->cache.lastStencilMode))
+    if (states.stencilMode != m_impl->cache.lastStencilMode)
         applyStencilMode(states.stencilMode);
 
     // Mask the color buffer off if necessary
@@ -1519,13 +1503,12 @@ void RenderTarget::setupDrawTexture(const RenderStates& states, const Shader& us
 
     // If the texture is an FBO attachment, always rebind it in order to inform the OpenGL driver that we
     // want changes made to it in other contexts to be visible here as well. This saves us from having to
-    // call `glFlush()` in `RenderTextureImplFBO` which can be quite costly
+    // call `glFlush()` in `RenderTexture::display` which can be quite costly
     //
     // See: https://www.khronos.org/opengl/wiki/Memory_Model
 
     // Should the texture be bound?
-    const bool mustApplyTexture = !m_impl->cache.enable || usedTexture.m_fboAttachment ||
-                                  usedTexture.m_cacheId != m_impl->cache.lastTextureId;
+    const bool mustApplyTexture = usedTexture.m_fboAttachment || usedTexture.m_cacheId != m_impl->cache.lastTextureId;
 
     // Bind the texture if needed
     if (mustApplyTexture)
@@ -1564,9 +1547,6 @@ void RenderTarget::cleanupDraw(const RenderStates& states)
     // Mask the color buffer back on if necessary
     if (states.stencilMode.stencilOnly)
         glCheck(glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE));
-
-    // Re-enable the cache at the end of the draw if it was disabled
-    m_impl->cache.enable = true;
 }
 
 
@@ -1670,14 +1650,14 @@ void RenderTarget::invokeInstancedPrimitiveDrawCallIndexed(
 //   identifier system to ensure consistent caching.
 //
 // * Shader
-//   Shaders are very hard to optimize, because they have
-//   parameters that can be hard (if not impossible) to track,
-//   like matrices or textures. The only optimization that we
-//   do is that we avoid setting a null shader if there was
-//   already none for the previous draw.
+//   Like for textures, a unique identifier tells whether the
+//   last used shader is still bound. A shader gets a new one
+//   when one of its texture uniforms changes, because binding
+//   a shader also binds its textures. The built-in uniforms
+//   are compared to the values last uploaded to the program.
 //
 ////////////////////////////////////////////////////////////
 
 // TODO P0: document autobatching limitations
 // - shader uniform updates tracked, but require manual flush
-// - texture updates not tracked in same batch (would break additive font atlases)
+// - partial texture updates not tracked in same batch (would break additive font atlases)

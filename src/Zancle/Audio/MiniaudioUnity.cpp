@@ -9,7 +9,6 @@
 // NOLINTBEGIN(bugprone-suspicious-include)
 #include "Zancle/Audio/Unity/AudioContext.cpp"
 #include "Zancle/Audio/Unity/AudioDeviceHandle.cpp"
-#include "Zancle/Audio/Unity/AudioSettings.cpp"
 #include "Zancle/Audio/Unity/CaptureDevice.cpp"
 #include "Zancle/Audio/Unity/Miniaudio.cpp"
 #include "Zancle/Audio/Unity/MiniaudioSoundSource.cpp"

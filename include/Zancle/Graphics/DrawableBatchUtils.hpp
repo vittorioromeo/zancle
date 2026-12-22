@@ -100,18 +100,22 @@ namespace za::DrawableBatchUtils
     const float absSizeX = ZA_MATH_FABSF(size.x);
     const float absSizeY = ZA_MATH_FABSF(size.y);
 
+    // Kept in locals: reading `vertexPtr` back is very slow if it points to a write-only GPU mapping
+    const float bottomLeftX = transform.a01 * absSizeY + transform.a02;
+    const float bottomLeftY = transform.a11 * absSizeY + transform.a12;
+
     // Position
     vertexPtr[0].position.x = transform.a02;
     vertexPtr[0].position.y = transform.a12;
 
-    vertexPtr[1].position.x = transform.a01 * absSizeY + transform.a02;
-    vertexPtr[1].position.y = transform.a11 * absSizeY + transform.a12;
+    vertexPtr[1].position.x = bottomLeftX;
+    vertexPtr[1].position.y = bottomLeftY;
 
     vertexPtr[2].position.x = transform.a00 * absSizeX + transform.a02;
     vertexPtr[2].position.y = transform.a10 * absSizeX + transform.a12;
 
-    vertexPtr[3].position.x = transform.a00 * absSizeX + vertexPtr[1].position.x;
-    vertexPtr[3].position.y = transform.a10 * absSizeX + vertexPtr[1].position.y;
+    vertexPtr[3].position.x = transform.a00 * absSizeX + bottomLeftX;
+    vertexPtr[3].position.y = transform.a10 * absSizeX + bottomLeftY;
 
     // Color
     vertexPtr[0].color = color;
@@ -256,9 +260,13 @@ namespace za::DrawableBatchUtils
 /// that need maximum throughput when generating quad, triangle,
 /// triangle-fan, or triangle-strip primitives.
 ///
-/// Each helper takes a writable index/vertex pointer **by
-/// reference** and advances it past the data it just wrote, so
-/// they can be chained together cheaply inside a tight loop.
+/// The helpers that emit the indices of a single primitive
+/// (`appendTriangleIndices`, `appendTriangleFanIndices`,
+/// `appendTriangleStripIndices`, `appendQuadIndices`) take the
+/// index pointer **by reference** and advance it past the data
+/// they wrote, so they can be chained together cheaply inside a
+/// tight loop. All others take their pointers by value: advancing
+/// them is up to the caller.
 ///
 /// Most application code does not need this header; it is
 /// exposed for advanced users that build their own batching

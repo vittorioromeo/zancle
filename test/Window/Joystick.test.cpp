@@ -1,11 +1,12 @@
 #include "SystemUtil.hpp"
 #include "Tst/Tst.hpp"
+#include "WindowUtil.hpp"
 
 #include "Zancle/Window/Joystick.hpp"
 
 #include "Zancle/Window/WindowContext.hpp"
 
-TEST_CASE("[Window] za::Joystick")
+TEST_CASE("[Window] za::Joystick" * tst::skip(skipDisplayTests))
 {
     SECTION("Constants")
     {

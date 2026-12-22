@@ -12,7 +12,12 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
 #include "Zancle/Vocabulary/Optional.hpp"
+
+#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
@@ -24,6 +29,7 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <poll.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -101,13 +107,6 @@ SockAddrIn SocketImpl::createAddress(za::U32 address, unsigned short port)
 za::U32 SocketImpl::inaddrAny()
 {
     return INADDR_ANY;
-}
-
-
-////////////////////////////////////////////////////////////
-za::U32 SocketImpl::inaddrLoopback()
-{
-    return INADDR_LOOPBACK;
 }
 
 
@@ -280,7 +279,7 @@ bool SocketImpl::disableNagle(SocketHandle handle)
 ////////////////////////////////////////////////////////////
 bool SocketImpl::disableSigpipe([[maybe_unused]] SocketHandle handle)
 {
-#ifdef ZA_SYSTEM_MACOS
+#ifdef SO_NOSIGPIPE
     int yes = 1;
     return setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, reinterpret_cast<char*>(&yes), sizeof(yes)) != -1;
 #else
@@ -326,7 +325,25 @@ NetworkSSizeT SocketImpl::recv(SocketHandle handle, char* buf, SocketImpl::Size 
 ////////////////////////////////////////////////////////////
 NetworkSSizeT SocketImpl::recvFrom(SocketHandle handle, char* buf, SocketImpl::Size len, int flags, SockAddrIn& address, AddrLength& length)
 {
-    return ::recvfrom(handle, buf, static_cast<za::SizeT>(len), flags, reinterpret_cast<sockaddr*>(&*address.m_impl), &length);
+    iovec block{buf, static_cast<za::SizeT>(len)};
+
+    msghdr message{};
+    message.msg_name    = &*address.m_impl;
+    message.msg_namelen = length;
+    message.msg_iov     = &block;
+    message.msg_iovlen  = 1;
+
+    const NetworkSSizeT result = ::recvmsg(handle, &message, flags);
+
+    // Like Windows, fail if the datagram was cut because the buffer is too small
+    if (result >= 0 && (message.msg_flags & MSG_TRUNC) != 0)
+    {
+        errno = EMSGSIZE;
+        return -1;
+    }
+
+    length = message.msg_namelen;
+    return result;
 }
 
 
@@ -353,20 +370,28 @@ za::Optional<NetworkLong> SocketImpl::convertToHostname(const char* address)
 
 
 ////////////////////////////////////////////////////////////
-int SocketImpl::select(SocketHandle handle, long long timeoutUs)
+bool SocketImpl::waitForConnection(SocketHandle handle, long long timeoutUs)
 {
-    // Setup the selector
-    fd_set selector;
-    FD_ZERO(&selector);
-    FD_SET(handle, &selector);
+    // Not `select`, which is limited to handles smaller than `FD_SETSIZE`
+    pollfd entry{};
+    entry.fd     = handle;
+    entry.events = POLLOUT;
 
-    // Setup the timeout
-    timeval time{};
-    time.tv_sec  = static_cast<long>(timeoutUs / 1'000'000);
-    time.tv_usec = static_cast<int>(timeoutUs % 1'000'000);
+    const Time start = Clock::now();
+    while (true)
+    {
+        const long long remainingUs = za::max(timeoutUs - (Clock::now() - start).asMicroseconds(), 0ll);
 
-    // Wait for something to write on our socket (which means that the connection request has returned)
-    return ::select(static_cast<int>(handle + 1), nullptr, &selector, nullptr, &time);
+        // Rounded up
+        const long long timeoutMs = remainingUs / 1000 + (remainingUs % 1000 != 0);
+        const int       result    = ::poll(&entry, 1, static_cast<int>(za::min(timeoutMs, 2'147'483'647ll)));
+
+        if (result != -1 || errno != EINTR)
+            return result > 0;
+
+        // A signal does not end the attempt. If the time runs out later, `getErrorStatus` must still see it as pending.
+        errno = EINPROGRESS;
+    }
 }
 
 

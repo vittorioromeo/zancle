@@ -8,7 +8,6 @@
 #include "Zancle/GLUtils/GLPersistentBuffer.hpp"
 
 #include "Zancle/GLUtils/GLBufferObject.hpp"
-#include "Zancle/GLUtils/GLUniqueResource.hpp"
 
 #ifdef ZA_OPENGL_ES
     #include "Zancle/Err/Err.hpp"
@@ -67,8 +66,7 @@ void GLPersistentBuffer<TBufferObject>::unmapIfNeeded([[maybe_unused /* not avai
         return;
 
     m_mappedPtr = nullptr;
-
-    obj.bind();
+    m_capacity  = 0u; // Storage without a mapping is of no use: the next `reserve` must allocate again
 
     [[maybe_unused]] const bool rc = glCheck(glUnmapNamedBuffer(obj.getId()));
     ZA_ASSERT(rc);
@@ -91,8 +89,13 @@ void GLPersistentBuffer<TBufferObject>::reserveImpl([[maybe_unused]] TBufferObje
     const auto geometricGrowthTarget = m_capacity + (m_capacity / 2u); // Equivalent to `capacity * 1.5`
     const auto newCapacity           = ZA_MAX(byteCount, geometricGrowthTarget);
 
-    auto newObj = tryCreateGLUniqueResource<TBufferObject>().value();
-    newObj.bind();
+    // Do not bind any buffer in here: the `GL_ELEMENT_ARRAY_BUFFER` binding is part of the currently bound VAO, which
+    // belongs to someone else. `glNamedBufferStorage` needs an existing buffer object, a name obtained through
+    // `glGenBuffers` only becomes one on its first bind.
+    unsigned int newId{};
+    glCheck(glCreateBuffers(1, &newId));
+
+    TBufferObject newObj{newId};
 
     glCheck(glNamedBufferStorage(newObj.getId(),
                                  static_cast<GLsizeiptr>(newCapacity),
@@ -143,7 +146,6 @@ void GLPersistentBuffer<TBufferObject>::reserveImpl([[maybe_unused]] TBufferObje
     }
 
     obj = ZA_MOVE(newObj);
-    obj.bind();
 
     m_mappedPtr = newMappedPtr;
     m_capacity  = newCapacity;

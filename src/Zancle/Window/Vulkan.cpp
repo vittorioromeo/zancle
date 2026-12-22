@@ -7,6 +7,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Window/Vulkan.hpp"
 
+#include "Zancle/Window/SDLLayer.hpp"
+
 #include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Base/Assert.hpp"
@@ -21,42 +23,32 @@
 namespace za::Vulkan
 {
 ////////////////////////////////////////////////////////////
-bool isAvailable([[maybe_unused]] bool requireGraphics)
+bool isAvailable(const bool requireGraphics)
 {
-    static bool checked           = false;
-    static bool computeAvailable  = false;
-    static bool graphicsAvailable = false;
-
-    if (!checked)
+    // Do not cache the answer: SDL loads the library only while a `WindowContext` exists, and unloads it when that is destroyed
+    if (!priv::vulkanLibraryHeld || SDL_Vulkan_GetVkGetInstanceProcAddr() == nullptr)
     {
-        checked          = true;
-        computeAvailable = SDL_Vulkan_LoadLibrary(nullptr);
+        priv::vulkanLibraryHeld = SDL_Vulkan_LoadLibrary(nullptr);
 
-        if (!computeAvailable)
+        if (!priv::vulkanLibraryHeld)
         {
             priv::errMsg("Failed to load Vulkan library: {}", SDL_GetError());
             return false;
         }
-
-        graphicsAvailable = true;
-
-        Uint32             count      = 0;
-        const char* const* extensions = SDL_Vulkan_GetInstanceExtensions(&count);
-
-        if (extensions == nullptr)
-        {
-            priv::errMsg("Failed to get Vulkan extensions: {}", SDL_GetError());
-            graphicsAvailable = false;
-        }
-
-        if (count == 0)
-        {
-            priv::errMsg("No Vulkan extensions available");
-            graphicsAvailable = false;
-        }
     }
 
-    return requireGraphics ? graphicsAvailable : computeAvailable;
+    if (!requireGraphics)
+        return true;
+
+    Uint32 count = 0;
+
+    if (SDL_Vulkan_GetInstanceExtensions(&count) == nullptr || count == 0)
+    {
+        priv::errMsg("No Vulkan extensions available");
+        return false;
+    }
+
+    return true;
 }
 
 

@@ -9,8 +9,6 @@
 
 #include "Zancle/GLUtils/GlContext.hpp"
 
-#include "Zancle/Window/VideoMode.hpp"
-#include "Zancle/Window/VideoModeUtils.hpp"
 #include "Zancle/Window/WindowBase.hpp"
 #include "Zancle/Window/WindowContext.hpp"
 #include "Zancle/Window/WindowHandle.hpp"
@@ -76,9 +74,9 @@ struct Window::Window::Impl
 
 
 ////////////////////////////////////////////////////////////
-Window::Window(za::PassKey<Window>&&, WindowBase&& windowBase, const WindowSettings& windowSettings, unsigned int bitsPerPixel) :
+Window::Window(za::PassKey<Window>&&, WindowBase&& windowBase, const WindowSettings& windowSettings) :
     WindowBase(ZA_MOVE(windowBase)),
-    m_impl(WindowContext::createGlContext(windowSettings.contextSettings, getWindowImpl(), bitsPerPixel))
+    m_impl(WindowContext::createGlContext(windowSettings.contextSettings, getWindowImpl()))
 {
     ZA_ASSERT(m_impl->glContext != nullptr && "Failed to create GL context for window");
 
@@ -98,11 +96,7 @@ za::Optional<Window> Window::create(const WindowSettings& windowSettings)
     auto windowBase = WindowBase::create(windowSettings);
 
     return windowBase.hasValue()
-               ? za::Optional<Window>(za::inPlace,
-                                      za::PassKey<Window>{},
-                                      ZA_MOVE(*windowBase),
-                                      windowSettings,
-                                      windowSettings.bitsPerPixel)
+               ? za::Optional<Window>(za::inPlace, za::PassKey<Window>{}, ZA_MOVE(*windowBase), windowSettings)
                : za::nullOpt;
 }
 
@@ -118,8 +112,7 @@ za::Optional<Window> Window::create(const WindowHandle handle, const ContextSett
     return za::Optional<Window>(za::inPlace,
                                 za::PassKey<Window>{},
                                 ZA_MOVE(*windowBase),
-                                WindowSettings{.size{}, .contextSettings = contextSettings},
-                                VideoModeUtils::getDesktopMode().bitsPerPixel);
+                                WindowSettings{.size{}, .contextSettings = contextSettings});
 }
 
 

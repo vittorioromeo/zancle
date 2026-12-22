@@ -429,6 +429,48 @@ TEST_CASE("[GLUtils] za::GLPersistentBuffer" * tst::skip(skipDisplayTests))
         sb.buffer.unmapIfNeeded(sb.obj);
         CHECK(sb.buffer.data() == nullptr);
     }
+
+    SECTION("Reserve after unmapping allocates storage again")
+    {
+        ScopedPersistentBuffer<VBO> sb;
+        REQUIRE(sb.buffer.reserve(sb.obj, 256u, 0u));
+
+        sb.buffer.unmapIfNeeded(sb.obj);
+        CHECK(sb.buffer.capacity() == 0u);
+
+        CHECK(sb.buffer.reserve(sb.obj, 128u, 0u));
+        CHECK(sb.buffer.data() != nullptr);
+    }
+
+    SECTION("Reserving, unmapping, and destroying an index buffer leave the bound VAO alone")
+    {
+        // The `GL_ELEMENT_ARRAY_BUFFER` binding is part of the bound VAO, which
+        // normally belongs to a render target that knows nothing of this buffer.
+        unsigned int vao = 0u;
+        glCheck(glGenVertexArrays(1, &vao));
+        glCheck(glBindVertexArray(vao));
+
+        const auto vaoIndexBuffer = za::tryCreateGLUniqueResource<EBO>().value();
+        vaoIndexBuffer.bind();
+
+        {
+            ScopedPersistentBuffer<EBO> sb;
+
+            REQUIRE(sb.buffer.reserve(sb.obj, 128u, /* preserveByteCount */ 0u));
+            CHECK(vaoIndexBuffer.isBound());
+
+            REQUIRE(sb.buffer.reserve(sb.obj, 4096u, /* preserveByteCount */ 128u));
+            CHECK(vaoIndexBuffer.isBound());
+
+            sb.buffer.unmapIfNeeded(sb.obj);
+            CHECK(vaoIndexBuffer.isBound());
+        }
+
+        CHECK(vaoIndexBuffer.isBound());
+
+        glCheck(glBindVertexArray(0u));
+        glCheck(glDeleteVertexArrays(1, &vao));
+    }
 }
 
 #endif // !ZA_OPENGL_ES

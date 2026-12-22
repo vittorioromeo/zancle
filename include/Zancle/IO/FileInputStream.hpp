@@ -140,7 +140,7 @@ private:
 ///
 /// Usage example:
 /// \code
-/// void process(InputStream& stream);
+/// void process(za::InputStream& stream);
 ///
 /// za::Optional stream = za::FileInputStream::open("some_file.dat");
 /// if (stream)

@@ -315,7 +315,8 @@ const EffectProcessor& MiniaudioSoundSource::getEffectProcessor() const
 ////////////////////////////////////////////////////////////
 bool MiniaudioSoundSource::isLooping() const
 {
-    return m_impl->audioSettings.looping;
+    // Also called by the audio thread, and only the flag in the `ma_sound` is atomic
+    return static_cast<bool>(ma_sound_is_looping(&getSoundBase().sound));
 }
 
 
@@ -337,10 +338,17 @@ Time MiniaudioSoundSource::getPlayingOffset() const
 ////////////////////////////////////////////////////////////
 bool MiniaudioSoundSource::resume()
 {
+    ma_sound& sound = getSoundBase().sound;
+
+    // A sound that reached its end is only stopped by the next audio callback, and still counts as playing until
+    // then. Stop it here, otherwise that callback would also stop the playback that is being started.
+    if (ma_sound_at_end(&sound))
+        ma_sound_stop(&sound);
+
     if (isPlaying())
         return true;
 
-    if (const ma_result result = ma_sound_start(&getSoundBase().sound); result != MA_SUCCESS)
+    if (const ma_result result = ma_sound_start(&sound); result != MA_SUCCESS)
         return MiniaudioUtils::fail("start playing audio source", result);
 
     return true;
@@ -378,8 +386,10 @@ bool MiniaudioSoundSource::play(const Time playingOffset)
 ////////////////////////////////////////////////////////////
 bool MiniaudioSoundSource::stop()
 {
+    // Pause first: an audio callback in between would play the beginning of the sound
+    const bool paused = pause();
     setPlayingOffset(Time{});
-    return pause();
+    return paused;
 }
 
 } // namespace za::priv

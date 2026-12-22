@@ -41,7 +41,6 @@ class PersistentGPUDrawableBatch;
 class Shader;
 class Shape;
 class Text;
-class VAOHandle;
 class VertexBuffer;
 
 struct BlendMode;
@@ -50,9 +49,7 @@ struct DrawInstancedIndexedVerticesSettings;
 struct DrawInstancedVerticesSettings;
 struct DrawPersistentMappedIndexedVerticesSettings;
 struct DrawQuadsSettings;
-struct GLElementBufferObject;
 struct GLVAOGroup;
-struct GLVertexBufferObject;
 struct GlyphMappedTextData;
 struct GlyphMapping;
 struct InstanceAttributeBinder;
@@ -471,7 +468,7 @@ public:
     ///
     /// Each consecutive group of 4 vertices in `settings.vertexSpan` is
     /// interpreted as one quad and expanded into two triangles by a
-    /// precomputed internal index buffer (pattern `0,1,2,1,2,3` per quad).
+    /// precomputed internal index buffer (pattern `0,1,2,2,1,3` per quad).
     /// Vertex layout per quad must therefore place the shared diagonal
     /// between the 2nd and 3rd vertex.
     ///
@@ -489,6 +486,12 @@ public:
 
     ////////////////////////////////////////////////////////////
     /// \brief Draw primitives defined by a persistent mapped buffer and indices
+    ///
+    /// Low-level counterpart of `draw(const PersistentGPUDrawableBatch&, ...)`
+    /// that can draw a part of the batch. The writes to that part must
+    /// have been flushed with `flushVertexWritesToGPU` and
+    /// `flushIndexWritesToGPU`. No fence is inserted: clearing and
+    /// refilling the batch does not wait for this draw to finish.
     ///
     /// \param settings Draw settings
     ///
@@ -757,31 +760,17 @@ public:
 
 protected:
     ////////////////////////////////////////////////////////////
-    /// \brief Read the cached `GL_SCISSOR_TEST` state (no GL query)
+    /// \brief Disable the scissor test until the next draw
     ///
-    /// Returns the value tracked by the internal state cache,
-    /// avoiding a synchronous `glGetBooleanv` round-trip. The
-    /// cache is kept in sync by every code path inside
-    /// `RenderTarget` that touches scissor state.
+    /// Clears and framebuffer blits are clipped by the scissor test.
+    /// The next draw enables it again if its view needs it.
     ///
-    /// \warning If the cache has not yet been initialized
-    /// (`resetGLStates` has not run on this target on this
-    /// context), this returns the default-constructed value
-    /// (`false`) rather than the actual GL state. Callers in
-    /// hot paths should ensure the target has been activated
-    /// at least once before relying on this.
-    ///
-    /// \warning If the user manipulates `GL_SCISSOR_TEST`
-    /// directly via raw OpenGL outside of `RenderTarget`
-    /// without subsequently calling `resetGLStates`, this
-    /// value will drift from the real GL state. Same caveat
-    /// as for every other piece of cached state on
-    /// `RenderTarget` (blend mode, stencil, etc.).
-    ///
-    /// \return Cached scissor-test enable state
+    /// Relies on the internal state cache instead of querying the
+    /// state, which forces a GPU sync (~1 ms) on some WebGL
+    /// implementations. This target must be the active one.
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool isScissorEnabledCached() const;
+    void disableScissorTest();
 
     ////////////////////////////////////////////////////////////
     /// \brief Default constructor

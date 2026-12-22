@@ -52,3 +52,4 @@ install(TARGETS imgui EXPORT ZancleImGui${_imgui_config_name}Targets FILE_SET pu
 target_link_libraries(zancle-imgui PRIVATE ImGui::ImGui)
 # Found through the include path, so it also resolves in an install
 target_compile_definitions(zancle-imgui PUBLIC IMGUI_USER_CONFIG="Zancle/ImGui/ImConfigZancle.hpp")
+target_compile_definitions(imgui PRIVATE IMGUI_USER_CONFIG="Zancle/ImGui/ImConfigZancle.hpp")

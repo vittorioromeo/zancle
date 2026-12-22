@@ -125,13 +125,7 @@ struct [[nodiscard]] Color
     {
         auto& [hue, saturation, lightness] = hsl;
 
-        hue = za::positiveRemainder(hue, 360.f);
-
-        // Float rounding at the wrap boundary: `positiveRemainder` can return exactly `360.f`
-        // for tiny negative hues; fold it back so `hueSegment` below stays in `[0, 5]`.
-        if (hue >= 360.f)
-            hue = 0.f;
-
+        hue        = za::positiveRemainder(hue, 360.f);
         saturation = ZA_CLAMP(saturation, 0.f, 1.f);
         lightness  = ZA_CLAMP(lightness, 0.f, 1.f);
 
@@ -379,7 +373,7 @@ struct [[nodiscard]] Color
     [[nodiscard, gnu::always_inline, gnu::pure]] static constexpr Color fromVec4(const TVec4& vec)
     {
         const auto convert = []<typename T>(const T value)
-        { return static_cast<za::U8>(ZA_CLAMP(value * T{255}, T{0}, T{255})); };
+        { return static_cast<za::U8>(ZA_CLAMP(value, T{0}, T{1}) * T{255} + T{0.5}); }; // NOLINT(bugprone-incorrect-roundings)
 
         return {convert(vec.x), convert(vec.y), convert(vec.z), convert(vec.w)};
     }
@@ -691,9 +685,6 @@ struct [[nodiscard]] Color
 ////////////////////////////////////////////////////////////
 // Static member data
 ////////////////////////////////////////////////////////////
-
-// Note: the 'inline' keyword here is technically not required, but VS2019 fails
-// to compile with a bogus "multiple definition" error if not explicitly used.
 inline constexpr Color Color::Black(0, 0, 0);
 inline constexpr Color Color::White(255, 255, 255);
 inline constexpr Color Color::Red(255, 0, 0);

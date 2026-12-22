@@ -69,9 +69,11 @@ namespace za
 /// \brief Replace `target` with the contents of a file
 ///
 /// Files whose reported size is zero or meaningless (e.g. `/proc` files,
-/// pipes) are read until EOF.
+/// pipes) are read until EOF. On Windows, a named pipe must be closed by its
+/// server for that: it is an error if the server disconnects it.
 ///
-/// `za::StringView` file names are interpreted as UTF-8.
+/// `za::StringView` file names are interpreted as UTF-8, and must not point
+/// into `target`, which is cleared before the file is opened.
 ///
 /// \return `true` on success; on failure, `target` is left empty
 ///
@@ -90,6 +92,9 @@ namespace za
 /// after a successful call is `target.data()[oldSize, oldSize + fileSize)`.
 /// Skips zero-init via `unsafeSetSize`. On failure, `target` keeps its
 /// original contents and size (its capacity may have grown).
+///
+/// A `za::StringView` file name must not point into `target`, whose storage
+/// may be reallocated.
 ///
 ////////////////////////////////////////////////////////////
 [[nodiscard]] ZA_SYSTEM_API bool appendFromFile(za::StringView filename, za::Vector<char>& target);
@@ -185,8 +190,9 @@ public:
     /// \brief Open a file for output.
     ///
     /// Supported flags: `out` (implied), `app` (append instead of
-    /// truncating), `trunc` (the default without `app`), `ate` (like
-    /// `std::ofstream`, it still truncates), and `bin` (no newline
+    /// truncating), `trunc` (the default without `app`), `ate` (with
+    /// `app`, `tellPos` starts at the end of the file; on its own, it
+    /// still truncates, like `std::ofstream`), and `bin` (no newline
     /// translation on Windows). `in` (read-write) is not supported.
     ///
     /// \return `OutFile` on success, `za::nullOpt` on open failure.
@@ -243,7 +249,7 @@ private:
 /// locale. RAII: construction is only possible through the factory,
 /// which returns `za::nullOpt` if the file can't be opened; once
 /// you have an `InFile` it represents an open file. The destructor
-/// closes the underlying handle (silently).
+/// closes the underlying handle, only logging close errors.
 ///
 /// Move-only. Every fallible I/O operation returns its own success
 /// status via `[[nodiscard]] bool`; there is no sticky-good flag.

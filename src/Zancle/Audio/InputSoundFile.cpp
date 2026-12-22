@@ -245,7 +245,12 @@ za::U64 InputSoundFile::seek(za::U64 sampleOffset)
 ////////////////////////////////////////////////////////////
 za::U64 InputSoundFile::seek(Time timeOffset)
 {
-    return seek(static_cast<za::SizeT>(timeOffset.asSeconds() * static_cast<float>(m_sampleRate)) * m_channelMap.getSize());
+    // Round to the nearest frame, so that the time offset of a frame leads back to it. Whole seconds are converted
+    // separately, as the product would overflow with huge times.
+    const auto micros = static_cast<za::U64>(za::max(timeOffset.asMicroseconds(), za::I64{0}));
+    const auto frameIndex = micros / 1'000'000u * m_sampleRate + (micros % 1'000'000u * m_sampleRate + 500'000u) / 1'000'000u;
+
+    return seek(frameIndex * m_channelMap.getSize());
 }
 
 

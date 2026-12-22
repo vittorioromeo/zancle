@@ -28,6 +28,7 @@
 #include "Zancle/Math/MinMax.hpp"
 #include "Zancle/Math/Remainder.hpp"
 #include "Zancle/Math/Round.hpp"
+#include "Zancle/Math/Sqrt.hpp"
 #include "Zancle/Math/Trunc.hpp"
 
 #include "Zancle/Base/BitCast.hpp"
@@ -140,7 +141,7 @@ struct Checker
     int checks   = 0;
     int failures = 0;
 
-    void operator()(const bool ok, const char* const what, const double a, const double b)
+    void operator()(const bool ok, const char* const what, const auto a, const auto b)
     {
         ++checks;
 
@@ -163,12 +164,13 @@ TEST_CASE("[Base] Math against the standard library, bit for bit")
             if (!isComparable(a))
                 continue;
 
-            const double d = a;
+            const auto d = static_cast<double>(a);
 
             check(same(za::floor(a), std::floor(a)) && same(za::floor(d), std::floor(d)), "floor", a, 0);
             check(same(za::ceil(a), std::ceil(a)) && same(za::ceil(d), std::ceil(d)), "ceil", a, 0);
             check(same(za::round(a), std::round(a)) && same(za::round(d), std::round(d)), "round", a, 0);
             check(same(za::trunc(a), std::trunc(a)) && same(za::trunc(d), std::trunc(d)), "trunc", a, 0);
+            check(same(za::sqrt(a), std::sqrt(a)) && same(za::sqrt(d), std::sqrt(d)), "sqrt", a, 0);
             check(same(za::cbrt(a), std::cbrt(a)) && same(za::cbrt(d), std::cbrt(d)), "cbrt", a, 0);
             check(same(za::log2(a), std::log2(a)) && same(za::log2(d), std::log2(d)), "log2", a, 0);
             check(same(za::exp2(a), std::exp2(a)) && same(za::exp2(d), std::exp2(d)), "exp2", a, 0);

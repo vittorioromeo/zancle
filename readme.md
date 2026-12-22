@@ -80,7 +80,7 @@ PRESET=vrdev_gcc
 # Install necessary tools and dependencies
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends nodejs npm git mesa-utils lld
-sudo apt-get install -y --no-install-recommends libxrandr-dev libxi-dev libxcursor-dev libglfw3-dev libudev-dev libfreetype-dev libogg-dev libvorbis-dev libflac-dev
+sudo apt-get install -y --no-install-recommends libxrandr-dev libxi-dev libxcursor-dev libxss-dev libxtst-dev libglfw3-dev libudev-dev libfreetype-dev libogg-dev libvorbis-dev libflac-dev
 sudo npm install -g setup-cpp@v0.38.3
 sudo setup-cpp --compiler ${COMPILER} --cmake true --ninja true --ccache true --make true
 
@@ -107,7 +107,6 @@ git clone https://github.com/vittorioromeo/Zancle.git
 
 # Cmake Configure and Build
 cd Zancle
-git checkout try-fix-build
 cmake --preset ${PRESET}
 cmake --build build_${PRESET}
 ```

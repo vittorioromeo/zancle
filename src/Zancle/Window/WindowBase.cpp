@@ -161,9 +161,6 @@ void WindowBase::setMinimumSize(const Vec2u& minimumSize)
     setSize(getSize());
 }
 
-// TODO P1: minimumSize/maximumSize are not respected when the window is resized by the user. This is because we only
-// clamp the size when `setSize` is called, but not when processing a resize event
-
 
 ////////////////////////////////////////////////////////////
 void WindowBase::setMinimumSize(const za::Optional<Vec2u>& minimumSize)

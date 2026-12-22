@@ -8,9 +8,7 @@
 #   and invokes the merged `run_test.sh` to launch each in turn -- there is
 #   no equivalent of `runtests` for browser-based tests.
 #
-# Env:
-#   DEBUGGER   forwarded to per-suite invocations on native builds via
-#              run_test.sh. Ignored on Emscripten.
+# To run one suite in a debugger, see the DEBUGGER variable of `run_test.sh`.
 
 set -u
 

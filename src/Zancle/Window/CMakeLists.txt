@@ -67,7 +67,7 @@ endif()
 if(ZA_OS_WINDOWS)
     set(PLATFORM_SRC
         ${SRCROOT}/Win32/Utils.hpp
-        ${SRCROOT}/Win32/Win32ImplUnity.cpp
+        ${SRCROOT}/Win32/Utils.cpp
     )
 elseif(ZA_OS_IOS)
     enable_language(OBJCXX)
@@ -98,16 +98,6 @@ zancle_add_library(Window
                  SOURCES ${SRC} ${PLATFORM_SRC}
                  DEPENDENCIES "Dependencies.cmake.in")
 
-# DRM libraries
-if(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    if(ZA_USE_DRM)
-        find_package(DRM REQUIRED)
-        find_package(GBM REQUIRED)
-        target_link_libraries(zancle-window PRIVATE DRM::DRM GBM::GBM)
-    endif()
-endif()
-
-
 # SDL3
 target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE $<BUILD_INTERFACE:SDL3::SDL3> Zancle::GLUtils)
 
@@ -126,36 +116,12 @@ target_include_directories(zancle-window SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/e
 # GL backend comes from cmake/PlatformLibs.cmake.
 target_link_libraries(zancle-window PRIVATE ${ZA_GL_BACKEND_LIBS})
 
-if(ZA_OS_WINDOWS AND NOT ZA_COMPILER_MSVC)
-    include(CheckIncludeFileCXX)
-    check_include_file_cxx(dinput.h DINPUT_H_FOUND)
-    if(NOT DINPUT_H_FOUND)
-        target_include_directories(zancle-window SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/mingw")
-    endif()
-endif()
-
-if(ZA_OS_LINUX)
-    find_package(UDev REQUIRED)
-    target_link_libraries(zancle-window PRIVATE UDev::UDev dl)
-elseif(ZA_OS_WINDOWS)
+if(ZA_OS_WINDOWS)
     target_link_libraries(zancle-window PRIVATE ${ZA_WINDOWS_GL_LIBS})
-elseif(ZA_OS_FREEBSD)
-    target_link_libraries(zancle-window PRIVATE usbhid)
 elseif(ZA_OS_MACOS)
     target_link_libraries(zancle-window PRIVATE ${ZA_APPLE_FRAMEWORK_LIBS})
 elseif(ZA_OS_IOS)
     target_link_libraries(zancle-window PUBLIC ${ZA_APPLE_FRAMEWORK_LIBS})
 elseif(ZA_OS_ANDROID)
     target_link_libraries(zancle-window PRIVATE android)
-endif()
-
-# on some platforms (e.g. Raspberry Pi 3 armhf), GCC requires linking libatomic to use <atomic> features
-# that aren't supported by native CPU instructions (64-bit atomic operations on 32-bit architecture)
-if(ZA_COMPILER_GCC)
-    include(CheckCXXSourceCompiles)
-    check_cxx_source_compiles("#include <atomic>
-        int main(){std::atomic_ullong x(1); return x.fetch_add(1);}" ATOMIC_TEST)
-    if(NOT ATOMIC_TEST)
-        target_link_libraries(zancle-window PRIVATE atomic)
-    endif()
 endif()

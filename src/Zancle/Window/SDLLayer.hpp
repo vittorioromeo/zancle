@@ -40,7 +40,6 @@
 // Forward declarations
 ////////////////////////////////////////////////////////////
 struct SDL_Joystick;
-struct SDL_GUID;
 
 namespace za
 {
@@ -223,6 +222,11 @@ struct SDLAllocatedArray
 
 
 ////////////////////////////////////////////////////////////
+// Whether `za::Vulkan` holds a reference to the Vulkan library in the current `SDLLayer`. SDL counts the references,
+// and unloads the library together with the last Vulkan window if nobody else holds one.
+inline bool vulkanLibraryHeld = false;
+
+////////////////////////////////////////////////////////////
 class SDLLayer
 {
 public:
@@ -249,9 +253,6 @@ public:
 
     ////////////////////////////////////////////////////////////
     [[nodiscard]] SDLAllocatedArray<SDL_TouchID> getTouchDevices();
-
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] SDLAllocatedArray<SDL_Finger*> getTouchFingers(SDL_TouchID touchDeviceId);
 
     ////////////////////////////////////////////////////////////
     [[nodiscard]] SDL_TouchDeviceType getTouchDeviceType(SDL_TouchID touchDeviceId);
@@ -330,9 +331,6 @@ public:
 
     ////////////////////////////////////////////////////////////
     [[nodiscard]] unsigned int getJoystickProduct(SDL_Joystick& handle);
-
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool areGUIDsEqual(const SDL_GUID& a, const SDL_GUID& b);
 
     ////////////////////////////////////////////////////////////
     void setWindowSize(SDL_Window& window, Vec2u size) const;

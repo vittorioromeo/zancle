@@ -205,7 +205,7 @@ void handleGameLoopScrollInput(Main& main, const float deltaTimeMs, const za::Ve
         {
             const float scrollMult = keyDown(za::Keyboard::Key::LShift) ? 200.f : 100.f;
 
-            if (!ImGui::GetIO().WantCaptureMouse)
+            if (e8->wheel == za::Mouse::Wheel::Vertical && !ImGui::GetIO().WantCaptureMouse)
                 playerInputState.scroll += e8->delta * scrollMult;
         }
 #pragma GCC diagnostic pop

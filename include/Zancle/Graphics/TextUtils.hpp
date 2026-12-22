@@ -118,7 +118,6 @@ template <typename TFontSource>
     const za::SizeT linesPerNewline = za::SizeT{isUnderlined} + za::SizeT{isStrikeThrough};
 
     za::SizeT result          = 0u;
-    char32_t  prevChar        = 0;
     bool      lineHasContents = false;
 
     string.forCodepoints([&] [[gnu::always_inline]] (const char32_t curChar)
@@ -129,9 +128,8 @@ template <typename TFontSource>
 
         if (curChar == U'\n')
         {
-            // A mid-string newline emits a decoration line for the line just ended.
-            // Consecutive newlines (empty lines) skip emission.
-            if (prevChar != U'\n')
+            // A newline emits a decoration line for the line just ended, unless that line is empty
+            if (lineHasContents)
                 result += linesPerNewline;
 
             lineHasContents = false;
@@ -145,8 +143,6 @@ template <typename TFontSource>
 
             lineHasContents = true;
         }
-
-        prevChar = curChar;
     });
 
     if (lineHasContents)
@@ -209,7 +205,8 @@ template <typename F>
     const Glyph&              glyph,
     const float               italicShear)
 {
-    constexpr Vec2f padding{1.f, 1.f};
+    // A glyph without pixels (e.g. a no-break space) is not in the atlas: padding would show the corner of the atlas
+    const Vec2f padding = glyph.textureRect.size.x > 0.f ? Vec2f{1.f, 1.f} : Vec2f{};
 
     const Vec2f p1 = glyph.bounds.position - padding;
     const Vec2f p2 = glyph.bounds.position + glyph.bounds.size + padding;
@@ -401,7 +398,7 @@ inline auto createTextGeometryAndGetBounds(
         // Apply the kerning offset
         x += font.getKerning(prevChar, curChar, inputs.characterSize, inputs.bold);
 
-        if (curChar == U'\n' && prevChar != U'\n')
+        if (curChar == U'\n' && lineHasContents)
         {
             // If we're using the underlined style and there's a new line, draw a line
             if (inputs.underlined)
@@ -480,8 +477,12 @@ inline auto createTextGeometryAndGetBounds(
         if (inputs.outlineThickness != 0.f)
         {
             const float outline = ZA_MATH_CEILF(ZA_MATH_FABSF(inputs.outlineThickness));
-            minX -= outline;
-            maxX += outline;
+
+            // The outline also makes the glyphs taller, and the italic shear moves the added parts sideways
+            const float outlineX = outline * (1.f + italicShear);
+
+            minX -= outlineX;
+            maxX += outlineX;
             minY -= outline;
             maxY += outline;
         }

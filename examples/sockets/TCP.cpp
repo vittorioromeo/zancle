@@ -88,7 +88,10 @@ void runTcpServer(unsigned short port, const bool tls)
         return;
 
     auto& socket = *acceptResult.socket;
-    za::printLn("Client connected: {}", za::IpAddressUtils::toString(socket.getRemoteAddress().value()));
+
+    // The client can already be gone
+    if (const auto address = socket.getRemoteAddress(); address.hasValue())
+        za::printLn("Client connected: {}", za::IpAddressUtils::toString(*address));
 
     if (tls)
     {

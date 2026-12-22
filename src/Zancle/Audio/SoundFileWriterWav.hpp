@@ -84,8 +84,10 @@ private:
     /// \param channelCount Number of channels of the sound
     /// \param channelMask  Channel mask bits if we are writing extensible header
     ///
+    /// \return `true` if the header was successfully written
+    ///
     ////////////////////////////////////////////////////////////
-    void writeHeader(unsigned int sampleRate, unsigned int channelCount, unsigned int channelMask);
+    [[nodiscard]] bool writeHeader(unsigned int sampleRate, unsigned int channelCount, unsigned int channelMask);
 
     ////////////////////////////////////////////////////////////
     // Member data

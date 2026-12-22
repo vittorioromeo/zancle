@@ -38,7 +38,7 @@ namespace za
 ///   to avoid recomputing offsets in tight loops.
 /// - Growth is geometric (x1.5) and never less than what is required;
 ///   growth caused by adding elements is floored at 4 elements.
-///   Constructors and assignments allocate exactly.
+///   Constructors, `operator=`, and `assignRange` allocate exactly.
 /// - Growing operations construct the new elements before releasing the
 ///   old storage, so their arguments may reference existing elements
 ///   (e.g. `v.pushBack(v[0])`, `v.resize(n, v[0])`,
@@ -159,7 +159,7 @@ public:
         m_endSize = m_data = priv::VectorUtils::allocate<TItem>(initialSize);
         m_endCapacity      = m_data + initialSize;
 
-        priv::VectorUtils::defaultConstructRange(m_data, m_endCapacity);
+        priv::VectorUtils::constructRange(m_data, m_endCapacity);
         m_endSize = m_endCapacity;
     }
 
@@ -176,7 +176,7 @@ public:
         m_endSize = m_data = priv::VectorUtils::allocate<TItem>(initialSize);
         m_endCapacity      = m_data + initialSize;
 
-        priv::VectorUtils::copyConstructRange(m_data, m_endCapacity, value);
+        priv::VectorUtils::constructRange(m_data, m_endCapacity, value);
         m_endSize = m_endCapacity;
     }
 
@@ -222,7 +222,8 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Copy assignment
     ///
-    /// `rhs` may be (part of) an element of `*this`.
+    /// `rhs` may be (part of) an element of `*this`, but not live in an
+    /// element's own heap storage (e.g. `v = v[0].children[0].children`).
     ///
     ////////////////////////////////////////////////////////////
     Vector& operator=(const Vector& rhs)
@@ -301,19 +302,14 @@ public:
             return;
         }
 
-        const auto oldSize = size();
+        TItem* const newEndSize = m_data + newSize;
 
-        if (newSize > oldSize)
-        {
-            for (auto* p = m_data + oldSize; p != m_data + newSize; ++p)
-                ZA_PLACEMENT_NEW(p) TItem(args...); // intentionally not forwarding
-        }
+        if (newEndSize > m_endSize)
+            priv::VectorUtils::constructRange(m_endSize, newEndSize, args...);
         else
-        {
-            priv::VectorUtils::destroyRange(m_data + newSize, m_endSize);
-        }
+            priv::VectorUtils::destroyRange(newEndSize, m_endSize);
 
-        m_endSize = m_data + newSize;
+        m_endSize = newEndSize;
     }
 
 

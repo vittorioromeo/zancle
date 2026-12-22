@@ -34,7 +34,7 @@ struct [[nodiscard]] ZA_GRAPHICS_API RoundedRectangleShapeData : LocalAnchorPoin
     ZA_PRIV_DEFINE_SETTINGS_DATA_MEMBERS_SHAPE;
 
     Vec2f size{};                       //!< Size of the rounded rectangle
-    float cornerRadius{0.f};            //!< Radius of the corners of the rounded rectangle
+    float cornerRadius{0.f};            //!< Radius of the corners, clamped to half of the smaller side
     unsigned int cornerPointCount{16u}; //!< Number of points used to draw each corner of the rounded rectangle (must be >= 2)
 
 

@@ -20,8 +20,30 @@
 
 #include <limits>
 #include <string>
+#include <vector>
 
 #include <cstddef>
+
+
+namespace
+{
+struct PointerTarget
+{
+};
+
+struct DerivedPointerTarget : PointerTarget
+{
+};
+
+[[maybe_unused]] za::Packet& operator<<(za::Packet& packet, const PointerTarget*)
+{
+    return packet << za::U32{42};
+}
+
+template <typename T>
+concept CanInsert = requires(za::Packet& packet, T data) { packet << data; };
+
+} // namespace
 
 
 #define CHECK_PACKET_STREAM_OPERATORS(expected)              \
@@ -103,6 +125,29 @@ TEST_CASE("[Network] za::Packet")
         STATIC_CHECK(ZA_IS_COPY_ASSIGNABLE(za::Packet));
         STATIC_CHECK(ZA_IS_NOTHROW_MOVE_CONSTRUCTIBLE(za::Packet));
         STATIC_CHECK(ZA_IS_NOTHROW_MOVE_ASSIGNABLE(za::Packet));
+    }
+
+    SECTION("Pointers are not sent as `bool`")
+    {
+        STATIC_CHECK(!CanInsert<const char*>);
+        STATIC_CHECK(!CanInsert<char*>);
+        STATIC_CHECK(!CanInsert<const char (&)[6]>);
+        STATIC_CHECK(!CanInsert<char (&)[6]>);
+        STATIC_CHECK(!CanInsert<const wchar_t*>);
+        STATIC_CHECK(!CanInsert<const volatile int*>);
+        STATIC_CHECK(!CanInsert<void*>);
+        STATIC_CHECK(!CanInsert<decltype(nullptr)>);
+
+        STATIC_CHECK(CanInsert<bool>);
+        STATIC_CHECK(CanInsert<za::String>);
+        STATIC_CHECK(CanInsert<za::Utf8String>);
+        STATIC_CHECK(CanInsert<std::vector<bool>::reference>);
+
+        // An overload of the user is still preferred
+        DerivedPointerTarget target;
+        za::Packet           packet;
+        packet << &target;
+        CHECK(packet.getDataSize() == 4);
     }
 
     SECTION("Default constructor")

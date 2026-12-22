@@ -1,10 +1,16 @@
 #include "GraphicsUtil.hpp"
 #include "SystemUtil.hpp"
 #include "Tst/Tst.hpp"
+#include "WindowUtil.hpp"
 
 #include "Zancle/Graphics/RenderTarget.hpp"
 
+#include "Zancle/GLUtils/GLCheck.hpp"
+#include "Zancle/GLUtils/Glad.hpp"
+
 #include "Zancle/Graphics/GraphicsContext.hpp"
+#include "Zancle/Graphics/RectangleShape.hpp"
+#include "Zancle/Graphics/RenderStates.hpp"
 #include "Zancle/Graphics/View.hpp"
 
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
@@ -27,14 +33,16 @@ class TestRenderTarget : public za::RenderTarget
 public:
     TestRenderTarget() = default;
 
+    za::Vec2u size{640, 480};
+
 private:
     [[nodiscard]] za::Vec2u getSize() const override
     {
-        return {640, 480};
+        return size;
     }
 };
 
-TEST_CASE("[Graphics] za::RenderTarget")
+TEST_CASE("[Graphics] za::RenderTarget" * tst::skip(skipDisplayTests))
 {
     [[maybe_unused]] auto& graphicsContext = TST_CASE_SHARED(za::GraphicsContext::create().value());
 
@@ -66,6 +74,27 @@ TEST_CASE("[Graphics] za::RenderTarget")
         TestRenderTarget renderTarget1;
 
         renderTarget1 = ZA_MOVE(renderTarget0);
+    }
+
+    SECTION("The viewport of an unchanged view follows the size of the target")
+    {
+        TestRenderTarget renderTarget;
+
+        const auto getViewportSizeAfterDraw = [&]
+        {
+            renderTarget.draw(za::RectangleShape{{.size = {10.f, 10.f}}},
+                              za::RenderStates{.view = za::View::fromScreenSize({640.f, 480.f})});
+            renderTarget.flush();
+
+            GLint viewport[4]{};
+            glCheck(glGetIntegerv(GL_VIEWPORT, viewport));
+            return za::Vec2i{viewport[2], viewport[3]};
+        };
+
+        CHECK(getViewportSizeAfterDraw() == za::Vec2i{640, 480});
+
+        renderTarget.size = {320, 200};
+        CHECK(getViewportSizeAfterDraw() == za::Vec2i{320, 200});
     }
 
     SECTION("setActive()")

@@ -96,8 +96,7 @@ SDLGlContext::SDLGlContext(SDLLayer&              sdlLayer,
                            const unsigned int     id,
                            SDLGlContext* const    shared,
                            const ContextSettings& settings,
-                           const SDLWindowImpl&   owner,
-                           const unsigned int /* bitsPerPixel */) :
+                           const SDLWindowImpl&   owner) :
     GlContext(id, settings),
     m_window(owner.getSDLHandle()),
     m_context(nullptr),

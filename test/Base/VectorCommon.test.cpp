@@ -1,10 +1,12 @@
 #include "AbortUtil.hpp"
 #include "Tst/Tst.hpp"
 
+#include "Zancle/Container/ChunkedVector.hpp"
 #include "Zancle/Container/InPlaceVector.hpp"
 #include "Zancle/Container/SmallVector.hpp"
 #include "Zancle/Container/Vector.hpp"
 
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/UIntPtrT.hpp"
@@ -315,6 +317,53 @@ TEMPLATE_TEST_CASE("[Base] Vector family: const positions and misc",
 
 
 ////////////////////////////////////////////////////////////
+TEST_CASE("[Base] Vector family: constructing integer elements from one value")
+{
+    using namespace VectorCommonTest;
+
+    const auto checkBytes = [](auto v)
+    {
+        v.resize(2u, static_cast<za::U8>(200));
+        v.resize(3u);
+        v.resize(4u, v[1]); // from an element of the vector itself
+        CHECK(valuesAre(v, {200, 200, 0, 200}));
+
+        v.resize(8u, v[3]); // as above, growing when possible
+        v.resize(8u);
+        CHECK(valuesAre(v, {200, 200, 0, 200, 200, 200, 200, 200}));
+    };
+
+    checkBytes(za::Vector<za::U8>{});
+    checkBytes(SmallVec4<za::U8>{});
+    checkBytes(InPlaceVec16<za::U8>{});
+    checkBytes(za::ChunkedVector<za::U8, 1>{});
+
+    const auto checkZeroed = [](auto v) // `v` has non-zero elements, whose storage is reused
+    {
+        const za::SizeT size = v.size();
+
+        v.clear();
+        v.resize(size);
+
+        for (za::SizeT i = 0u; i < size; ++i)
+            CHECK(v[i] == 0);
+    };
+
+    checkZeroed(za::Vector<int>{1, 2, 3});
+    checkZeroed(SmallVec4<short>{1, 2, 3});
+    checkZeroed(InPlaceVec16<long long>{1, 2, 3});
+    checkZeroed(za::ChunkedVector<int, 1>{1, 2, 3});
+
+    za::Vector<bool> flags;
+    flags.resize(3u, 2); // converted to `true`
+    CHECK((flags == za::Vector<bool>{true, true, true}));
+
+    CHECK(valuesAre(za::Vector<int>(3u, -1), {-1, -1, -1}));
+    CHECK(valuesAre(za::Vector<signed char>(3u, static_cast<signed char>(-1)), {-1, -1, -1}));
+}
+
+
+////////////////////////////////////////////////////////////
 TEST_CASE("[Base] Vector family: element-wise equality")
 {
     // Under `-ffinite-math-only` (e.g. `-ffast-math`), the compiler assumes no NaNs exist
@@ -330,6 +379,9 @@ TEST_CASE("[Base] Vector family: element-wise equality")
 
     const za::InPlaceVector<float, 4> ipv{1.f, nan};
     CHECK(!(ipv == ipv));
+
+    const za::ChunkedVector<float> cv{1.f, nan};
+    CHECK(!(cv == cv));
 #endif
 
     const za::Vector<float> a{1.f, 2.f};
@@ -337,6 +389,12 @@ TEST_CASE("[Base] Vector family: element-wise equality")
     CHECK(a == za::Vector<float>{1.f, 2.f});
     CHECK(!(a == za::Vector<float>{1.f, 3.f}));
     CHECK(!(a == za::Vector<float>{1.f}));
+
+    const za::Vector<int> i{1, -2, 3};
+    CHECK((i == za::Vector<int>{1, -2, 3}));
+    CHECK(!(i == za::Vector<int>{1, -2, 4}));
+    CHECK(!(i == za::Vector<int>{1, -2}));
+    CHECK((za::Vector<int>{} == za::Vector<int>{})); // null storage
 }
 
 

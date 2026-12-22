@@ -275,6 +275,17 @@ TEST_CASE("[System] za::Path")
         CHECK(p.getParent() == za::Path("foo"));
     }
 
+    SECTION("operator/= and operator+= accept the path itself")
+    {
+        za::Path p("foo");
+        p /= p;
+        CHECK(p == za::Path("foo") / za::Path("foo"));
+
+        za::Path q("foo");
+        q += q;
+        CHECK(q == za::Path("foofoo"));
+    }
+
     SECTION("operator/ composes a new path")
     {
         const za::Path joined = za::Path("foo") / za::Path("bar.txt");
@@ -622,6 +633,31 @@ TEST_CASE("[System] za::Path narrow strings are UTF-8")
         CHECK(joined.getExtension() == za::Path{".txt"});
         CHECK(joined.getStem() == za::Path{U"é-ń-🐌"});
     }
+}
+
+
+TEST_CASE("[System] za::Path that is not valid Unicode")
+{
+    // The invalid parts become U+FFFD, except in strings that have the native encoding
+#ifdef ZA_SYSTEM_WINDOWS
+    const za::Path     path{L"a\xD800-\xE9.p\xDC00g"}; // unpaired surrogates
+    const za::String   narrow{"a\xEF\xBF\xBD-\xC3\xA9.p\xEF\xBF\xBDg"};
+    const std::wstring wide{L"a\xD800-\xE9.p\xDC00g"};
+
+    CHECK(path.extensionIs(".p\xEF\xBF\xBDG"));
+#else
+    const za::Path     path{"a\xFF-\xC3\xA9.p\xFFg"}; // not UTF-8
+    const za::String   narrow{"a\xFF-\xC3\xA9.p\xFFg"};
+    const std::wstring wide{L"a\xFFFD-\xE9.p\xFFFDg"};
+
+    CHECK(path.extensionIs(".p\xFFG"));
+#endif
+
+    CHECK(path.to<za::String>() == narrow);
+    CHECK(path.to<std::string>() == std::string{narrow.data(), narrow.size()});
+    CHECK(path.to<std::u32string>() == std::u32string{U"a\uFFFD-é.p\uFFFDg"});
+    CHECK((path.to<std::wstring>() == wide));
+    CHECK(za::fmtToString("{}", path) == narrow);
 }
 
 

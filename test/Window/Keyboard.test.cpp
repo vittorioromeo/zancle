@@ -61,5 +61,10 @@ TEST_CASE("[Window] za::Keyboard" * tst::skip(skipDisplayTests))
         CHECK(za::Keyboard::getDescription(za::Keyboard::Scan::F10) == "F10");
         CHECK(za::Keyboard::getDescription(za::Keyboard::Scan::F11) == "F11");
         CHECK(za::Keyboard::getDescription(za::Keyboard::Scan::F12) == "F12");
+
+        // Depending on the layout, these keys have no `za::Keyboard::Key`
+        CHECK(za::Keyboard::getDescription(za::Keyboard::Scan::LBracket) != "");
+        CHECK(za::Keyboard::getDescription(za::Keyboard::Scan::Semicolon) != "");
+        CHECK(za::Keyboard::getDescription(za::Keyboard::Scan::Apostrophe) != "");
     }
 }

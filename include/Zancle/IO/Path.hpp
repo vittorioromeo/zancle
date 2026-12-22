@@ -69,8 +69,8 @@ namespace za
 /// uses the ANSI code page on Windows with MSVC and libc++.)
 ///
 /// All filesystem operations are non-throwing: `bool` results signal success or
-/// failure, and operations that produce a new `Path` (`absolute`, `tempDirectoryPath`)
-/// return `za::Optional<Path>` so OS errors can be propagated without exceptions.
+/// failure, and operations that ask the OS for a `Path` (`getAbsolute`, `getTempDirectory`,
+/// ...) return `za::Optional<Path>` so its errors can be propagated without exceptions.
 ///
 /// For stream insertion (`std::ostream << Path`), include `Zancle/IO/PathStreamOp.hpp`.
 ///
@@ -255,7 +255,12 @@ public:
     [[nodiscard]] const value_type* c_str() const; // NOLINT(readability-identifier-naming)
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert to `T` (`std::string`, `std::wstring`, `std::u8string`, `std::u32string`, `std::filesystem::path`)
+    /// \brief Convert to `T` (`za::String`, `std::string`, `std::wstring`, `std::u8string`, `std::u32string`,
+    ///        `std::filesystem::path`)
+    ///
+    /// Narrow strings are UTF-8. The OS allows file names that are not valid
+    /// Unicode: their invalid parts are converted to U+FFFD, except in a `T`
+    /// that has the OS-native encoding, which gets them as they are.
     ///
     ////////////////////////////////////////////////////////////
     template <typename T>
@@ -323,7 +328,7 @@ public:
     [[nodiscard]] bool hasParent() const;
 
     ////////////////////////////////////////////////////////////
-    /// \brief Remove the file or empty (directory) at this path
+    /// \brief Remove the file or (empty) directory at this path
     ///
     /// Non-throwing: returns `false` on any failure (file does not exist,
     /// permission denied, directory not empty, ...).
@@ -436,12 +441,11 @@ public:
 
 private:
     ////////////////////////////////////////////////////////////
-    /// \brief Private constructor for internal use
-    ///
-    /// \param fsPath The filesystem path to wrap.
+    /// \brief Private constructors from the `std::filesystem::path` at `fsPath`: copied if `const`, moved otherwise
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] explicit Path(int, const void* fsPath);
+    [[nodiscard]] explicit Path(int, void* fsPath);
 
     ////////////////////////////////////////////////////////////
     /// \brief Private constructors from `size` code units at `data` (`char` is UTF-8)

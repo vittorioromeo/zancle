@@ -181,10 +181,13 @@ bool SoundFileWriterFlac::open(const Path& filename, unsigned int sampleRate, un
 ////////////////////////////////////////////////////////////
 void SoundFileWriterFlac::write(const za::I16* samples, za::U64 count)
 {
-    while (count > 0)
+    if (count % m_impl->channelCount != 0)
+        priv::errMsg("Writing samples to FLAC sound file requires writing full frames at a time");
+
+    while (count >= m_impl->channelCount)
     {
         // Make sure that we don't process too many samples at once
-        const unsigned int frames = za::min(static_cast<unsigned int>(count / m_impl->channelCount), 10'000u);
+        const auto frames = static_cast<unsigned int>(za::min(count / m_impl->channelCount, za::U64{10'000u}));
 
         // Convert the samples to 32-bits and remap the channels
         m_impl->samples32.clear();
@@ -196,8 +199,12 @@ void SoundFileWriterFlac::write(const za::I16* samples, za::U64 count)
                 m_impl->samples32.unsafeEmplaceBack(samples[frame * m_impl->channelCount + m_impl->remapTable[channel]]);
         }
 
-        // Write them to the FLAC stream
-        FLAC__stream_encoder_process_interleaved(m_impl->encoder.get(), m_impl->samples32.data(), frames);
+        // Write them to the FLAC stream (`write` returns `void`, so a failure can only be logged)
+        if (!FLAC__stream_encoder_process_interleaved(m_impl->encoder.get(), m_impl->samples32.data(), frames))
+        {
+            priv::errMsg("FLAC writer: sample encode failed; output truncated");
+            return;
+        }
 
         // Next chunk
         count -= m_impl->samples32.size();

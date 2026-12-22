@@ -37,6 +37,20 @@ SoundRecorder::~SoundRecorder()
 ////////////////////////////////////////////////////////////
 bool SoundRecorder::start(CaptureDevice& captureDevice, unsigned int sampleRate)
 {
+    // Only `stop()` can end a capture, and it only knows about the most recent capture device
+    if (m_lastCaptureDevice != nullptr)
+    {
+        priv::errMsg("Trying to start a sound recorder that was not stopped, call `stop()` first");
+        return false;
+    }
+
+    // Check that another capture is not already running, as changing the sample rate would end it
+    if (captureDevice.isDeviceInitialized() && captureDevice.isDeviceStarted())
+    {
+        priv::errMsg("Trying to start sound recorder, but another capture is already running");
+        return false;
+    }
+
     // Store the sample rate and re-initialize if necessary
     if (!captureDevice.setSampleRate(sampleRate))
         return false;
@@ -45,13 +59,6 @@ bool SoundRecorder::start(CaptureDevice& captureDevice, unsigned int sampleRate)
     if (!captureDevice.isDeviceInitialized())
     {
         priv::errMsg("Trying to start sound recorder, but no device available");
-        return false;
-    }
-
-    // Check that another capture is not already running
-    if (captureDevice.isDeviceStarted())
-    {
-        priv::errMsg("Trying to start sound recorder, but another capture is already running");
         return false;
     }
 
@@ -89,16 +96,11 @@ bool SoundRecorder::stop()
     auto* const savedCaptureDevice = m_lastCaptureDevice;
     m_lastCaptureDevice            = nullptr;
 
-    if (!savedCaptureDevice->isDeviceInitialized() || !savedCaptureDevice->isDeviceStarted())
-    {
-        savedCaptureDevice->setProcessSamplesFunc(nullptr, nullptr);
-        return false;
-    }
-
     // Stop the device before clearing the callback to prevent a race where
     // the audio thread invokes a null callback. ma_device_stop is synchronous,
-    // so no more callbacks will fire after it returns.
-    if (!savedCaptureDevice->stopDevice())
+    // so no more callbacks will fire after it returns. It has nothing to do if
+    // the device has stopped by itself, for example because it was unplugged.
+    if (savedCaptureDevice->isDeviceInitialized() && !savedCaptureDevice->stopDevice())
     {
         savedCaptureDevice->setProcessSamplesFunc(nullptr, nullptr);
         priv::errMsg("Failed to stop sound recorder");

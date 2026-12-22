@@ -78,53 +78,46 @@ namespace
 namespace SDLWindowImplImpl
 {
 ////////////////////////////////////////////////////////////
-struct TouchInfo
+constexpr int maxFingerCount = 32;
+
+
+////////////////////////////////////////////////////////////
+struct ActiveFinger
 {
-    unsigned int     normalizedIndex;
-    za::Vec2i        position;
-    za::WindowHandle handle;
+    SDL_FingerID id;       //!< `0` (never a valid ID) if this finger index is unused
+    SDL_WindowID windowID; //!< Window in which the touch began
 };
 
 
 ////////////////////////////////////////////////////////////
-bool touchIndexPool[32]{}; // Keeps track of which finger indices are in use
+ActiveFinger activeFingers[maxFingerCount]{}; // By finger index
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] int findFirstNormalizedTouchIndex()
+[[nodiscard]] int findFingerIndex(const SDL_FingerID fingerID)
 {
-    for (za::SizeT i = 0u; i < 32u; ++i)
-        if (!touchIndexPool[i])
-            return static_cast<int>(i);
+    for (int i = 0; i < maxFingerCount; ++i)
+        if (activeFingers[i].id == fingerID)
+            return i;
 
-    za::priv::errMsg("No available touch index\n");
     return -1;
 }
 
 
 ////////////////////////////////////////////////////////////
-bool setWindowNonExclusiveFullscreenIfNeeded([[maybe_unused]] const bool      hasTitlebar,
+void setWindowNonExclusiveFullscreenIfNeeded([[maybe_unused]] const bool      hasTitlebar,
                                              [[maybe_unused]] const za::Vec2u size,
                                              [[maybe_unused]] SDL_Window*     sdlWindowPtr)
 {
 #ifdef ZA_SYSTEM_WINDOWS
+    // See https://github.com/libsdl-org/SDL/issues/12791
+    if (!hasTitlebar && size == za::VideoModeUtils::getDesktopMode().size)
     {
-        // See https://github.com/libsdl-org/SDL/issues/12791
+        void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWindowPtr), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
 
-        const auto desktopModeSize = za::VideoModeUtils::getDesktopMode().size;
-        if (!hasTitlebar && size == desktopModeSize)
-        {
-            void* hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(sdlWindowPtr),
-                                                SDL_PROP_WINDOW_WIN32_HWND_POINTER,
-                                                nullptr);
-
-            za::priv::setWindowBorderless(hwnd, size.x, size.y);
-            return true;
-        }
+        za::priv::setWindowBorderless(hwnd, size.x, size.y);
     }
 #endif
-
-    return false;
 }
 
 
@@ -150,10 +143,6 @@ bool setWindowNonExclusiveFullscreenIfNeeded([[maybe_unused]] const bool      ha
 
 
 ////////////////////////////////////////////////////////////
-ankerl::unordered_dense::map<SDL_FingerID, TouchInfo> touchMap;
-
-
-////////////////////////////////////////////////////////////
 const za::priv::SDLWindowImpl* fullscreenWindow = nullptr; // TODO P1: not sure why we're tracking this
 
 
@@ -169,7 +158,8 @@ namespace za::priv
 ////////////////////////////////////////////////////////////
 struct SDLWindowImpl::Impl
 {
-    za::Vector<Event> events; //!< Queue of available events (FIFO; popped from the front)
+    za::Vector<Event> events; //!< Queue of available events (FIFO; popped from the front), empty if there is none
+    za::SizeT         nextEventIndex{0u}; //!< Index in `events` of the next event to pop
 
     JoystickState joystickStates[Joystick::MaxCount]{};    //!< Previous state of the joysticks
     bool          joystickConnected[Joystick::MaxCount]{}; //!< Previous connection state of the joysticks
@@ -186,13 +176,9 @@ struct SDLWindowImpl::Impl
 
     SDL_Window* sdlWindow; //!< SDL window handle
 
-    bool keyRepeatEnabled = false; //!< Is the key repeat feature enabled?
+    bool keyRepeatEnabled = true; //!< Is the key repeat feature enabled?
 
-    bool isExternal = false; //!< Is the window created externally?
-
-    explicit Impl(const char* context, SDL_Window* theSDLWindow, const bool theIsExternal) :
-        sdlWindow{theSDLWindow},
-        isExternal{theIsExternal}
+    explicit Impl(const char* context, SDL_Window* theSDLWindow) : sdlWindow{theSDLWindow}
     {
         if (!sdlWindow)
         {
@@ -221,8 +207,8 @@ struct SDLWindowImpl::Impl
         if (SDL_TextInputActive(sdlWindow) && !SDL_StopTextInput(sdlWindow))
             errMsg("Failed to stop text input for window: {}", SDL_GetError());
 
-        if (!isExternal)
-            SDL_DestroyWindow(sdlWindow);
+        // For a window created from a handle, SDL detaches from the native window without destroying it
+        SDL_DestroyWindow(sdlWindow);
     }
 
     ////////////////////////////////////////////////////////////
@@ -339,6 +325,9 @@ void SDLWindowImpl::processSDLEvent(const SDL_Event& e)
 
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         {
+            if (e.button.button > SDL_BUTTON_X2)
+                break; // No matching `Mouse::Button`
+
             pushEvent(Event::MouseButtonPressed{
                 .button   = getZancleButtonFromSDLButton(e.button.button),
                 .position = {static_cast<int>(e.button.x), static_cast<int>(e.button.y)},
@@ -348,6 +337,9 @@ void SDLWindowImpl::processSDLEvent(const SDL_Event& e)
 
         case SDL_EVENT_MOUSE_BUTTON_UP:
         {
+            if (e.button.button > SDL_BUTTON_X2)
+                break; // No matching `Mouse::Button`
+
             pushEvent(Event::MouseButtonReleased{
                 .button   = getZancleButtonFromSDLButton(e.button.button),
                 .position = {static_cast<int>(e.button.x), static_cast<int>(e.button.y)},
@@ -357,63 +349,53 @@ void SDLWindowImpl::processSDLEvent(const SDL_Event& e)
 
         case SDL_EVENT_MOUSE_WHEEL:
         {
-            pushEvent(Event::MouseWheelScrolled{
-                .wheel    = Mouse::Wheel::Vertical, // TODO P0: horizontal wheel support?
-                .delta    = static_cast<float>(e.wheel.y),
-                .position = {static_cast<int>(e.wheel.x), static_cast<int>(e.wheel.y)}, // TODO P0: this is wrong
-            });
+            const Vec2i position{static_cast<int>(e.wheel.mouse_x), static_cast<int>(e.wheel.mouse_y)};
+
+            if (e.wheel.y != 0.f)
+                pushEvent(
+                    Event::MouseWheelScrolled{.wheel = Mouse::Wheel::Vertical, .delta = e.wheel.y, .position = position});
+
+            // Positive is right for SDL, left for `Event::MouseWheelScrolled`
+            if (e.wheel.x != 0.f)
+                pushEvent(
+                    Event::MouseWheelScrolled{.wheel = Mouse::Wheel::Horizontal, .delta = -e.wheel.x, .position = position});
+
             break;
         }
 
         case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED: // Sent instead of `SDL_EVENT_FINGER_UP`
         {
             const SDL_TouchFingerEvent& fingerEvent = e.tfinger; // TODO P0: add touch device?
             const auto touchPos = Vec2f{fingerEvent.x, fingerEvent.y}.componentWiseMul(getSize().toVec2f()).toVec2i();
 
-            ZA_ASSERT(!SDLWindowImplImpl::touchMap.contains(fingerEvent.fingerID));
+            int index = SDLWindowImplImpl::findFingerIndex(fingerEvent.fingerID);
 
-            const int normalizedIndex = SDLWindowImplImpl::findFirstNormalizedTouchIndex();
-            if (normalizedIndex == -1)
-                break;
+            if (index == -1 && et == SDL_EVENT_FINGER_DOWN)
+                index = SDLWindowImplImpl::findFingerIndex(0); // First unused index
 
-            const auto fingerIdx                         = static_cast<unsigned int>(normalizedIndex);
-            SDLWindowImplImpl::touchIndexPool[fingerIdx] = true;
-            SDLWindowImplImpl::touchMap.emplace(fingerEvent.fingerID,
-                                                SDLWindowImplImpl::TouchInfo{fingerIdx, touchPos, getNativeHandle()});
+            if (index == -1)
+                break; // Too many fingers, or one whose `SDL_EVENT_FINGER_DOWN` did not reach any window
 
-            pushEvent(za::Event::TouchBegan{fingerIdx, touchPos, fingerEvent.pressure});
-            break;
-        }
+            const auto fingerIdx = static_cast<unsigned int>(index);
 
-        case SDL_EVENT_FINGER_UP:
-        {
-            const SDL_TouchFingerEvent& fingerEvent = e.tfinger;
-            const auto touchPos = Vec2f{fingerEvent.x, fingerEvent.y}.componentWiseMul(getSize().toVec2f()).toVec2i();
+            if (et == SDL_EVENT_FINGER_DOWN)
+            {
+                SDLWindowImplImpl::activeFingers[index] = {fingerEvent.fingerID, fingerEvent.windowID};
+                pushEvent(Event::TouchBegan{fingerIdx, touchPos, fingerEvent.pressure});
+            }
+            else if (et == SDL_EVENT_FINGER_MOTION)
+            {
+                pushEvent(Event::TouchMoved{fingerIdx, touchPos, fingerEvent.pressure});
+            }
+            else
+            {
+                SDLWindowImplImpl::activeFingers[index] = {};
+                pushEvent(Event::TouchEnded{fingerIdx, touchPos, fingerEvent.pressure});
+            }
 
-            ZA_ASSERT(SDLWindowImplImpl::touchMap.contains(fingerEvent.fingerID));
-            const auto [fingerIdx, pos, handle] = SDLWindowImplImpl::touchMap[fingerEvent.fingerID];
-
-            SDLWindowImplImpl::touchIndexPool[fingerIdx] = false;
-            SDLWindowImplImpl::touchMap.erase(fingerEvent.fingerID);
-
-            pushEvent(za::Event::TouchEnded{fingerIdx, touchPos, fingerEvent.pressure});
-            break;
-        }
-
-        case SDL_EVENT_FINGER_MOTION:
-        {
-            const SDL_TouchFingerEvent& fingerEvent = e.tfinger;
-            const auto touchPos = Vec2f{fingerEvent.x, fingerEvent.y}.componentWiseMul(getSize().toVec2f()).toVec2i();
-
-            ZA_ASSERT(SDLWindowImplImpl::touchMap.contains(fingerEvent.fingerID));
-            const auto [fingerIdx, pos, handle] = SDLWindowImplImpl::touchMap[fingerEvent.fingerID];
-
-            pushEvent(za::Event::TouchMoved{fingerIdx, touchPos, fingerEvent.pressure});
-            break;
-        }
-
-        case SDL_EVENT_FINGER_CANCELED: // TODO
-        {
             break;
         }
 
@@ -599,7 +581,14 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(WindowSettings windowSettings
         windowSettings.hasTitlebar = true;
 #endif
 
-    SDL_Window* sdlWindowPtr = SDL_CreateWindowWithProperties(makeSDLWindowPropertiesFromWindowSettings(windowSettings));
+    // Respect the size limits from the start: resizing an existing window is asynchronous on some platforms (e.g. X11)
+    constexpr auto noLimit = static_cast<unsigned int>(-1);
+    windowSettings.size = windowSettings.size.componentWiseClamp(windowSettings.minimumSize.valueOr(Vec2u{}),
+                                                                 windowSettings.maximumSize.valueOr(Vec2u{noLimit, noLimit}));
+
+    const SDL_PropertiesID props        = makeSDLWindowPropertiesFromWindowSettings(windowSettings);
+    SDL_Window* const      sdlWindowPtr = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
 
     if (sdlWindowPtr == nullptr)
     {
@@ -610,9 +599,7 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(WindowSettings windowSettings
         return nullptr;
     }
 
-    auto* windowImplPtr = new SDLWindowImpl{"window settings",
-                                            static_cast<void*>(sdlWindowPtr),
-                                            /* isExternal */ false};
+    auto* windowImplPtr = new SDLWindowImpl{"window settings", static_cast<void*>(sdlWindowPtr)};
 
 #ifdef ZA_SYSTEM_EMSCRIPTEN
     // This seems necessary on Emscripten to set the initial canvas size
@@ -628,13 +615,17 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(WindowSettings windowSettings
         SDL_ShowWindow(sdlWindowPtr);
 #endif
 
+    if (windowSettings.minimumSize.hasValue())
+        windowImplPtr->setMinimumSize(windowSettings.minimumSize);
+
+    if (windowSettings.maximumSize.hasValue())
+        windowImplPtr->setMaximumSize(windowSettings.maximumSize);
+
     if (windowSettings.fullscreen)
         SDLWindowImplImpl::fullscreenWindow = windowImplPtr;
     else
         SDLWindowImplImpl::setWindowNonExclusiveFullscreenIfNeeded(windowSettings.hasTitlebar, windowSettings.size, sdlWindowPtr);
 
-    windowImplPtr->setMinimumSize(windowSettings.minimumSize);
-    windowImplPtr->setMaximumSize(windowSettings.maximumSize);
     windowImplPtr->setMouseCursorVisible(windowSettings.mouseCursorVisible);
     windowImplPtr->setKeyRepeatEnabled(windowSettings.keyRepeatEnabled);
     windowImplPtr->setJoystickThreshold(windowSettings.joystickThreshold);
@@ -662,7 +653,8 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(const WindowHandle handle)
     }
 #endif
 
-    SDL_Window* sdlWindowPtr = SDL_CreateWindowWithProperties(props);
+    SDL_Window* const sdlWindowPtr = SDL_CreateWindowWithProperties(props);
+    SDL_DestroyProperties(props);
 
     if (sdlWindowPtr == nullptr)
     {
@@ -670,9 +662,7 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(const WindowHandle handle)
         return nullptr;
     }
 
-    return za::UniquePtr<SDLWindowImpl>{new SDLWindowImpl{"handle",
-                                                          static_cast<void*>(sdlWindowPtr),
-                                                          /* isExternal */ true}};
+    return za::UniquePtr<SDLWindowImpl>{new SDLWindowImpl{"handle", static_cast<void*>(sdlWindowPtr)}};
 }
 
 
@@ -686,6 +676,11 @@ SDLWindowImpl::~SDLWindowImpl()
     const auto windowId = m_impl->getWindowID();
     ZA_ASSERT(SDLWindowImplImpl::windowImplMap.contains(windowId));
     SDLWindowImplImpl::windowImplMap.erase(windowId);
+
+    // The end of a touch does not reach a destroyed window
+    for (SDLWindowImplImpl::ActiveFinger& finger : SDLWindowImplImpl::activeFingers)
+        if (finger.windowID == windowId)
+            finger = {};
 }
 
 
@@ -714,6 +709,10 @@ void SDLWindowImpl::setJoystickThreshold(const float threshold)
 void SDLWindowImpl::setMinimumSize(const za::Optional<Vec2u>& minimumSize)
 {
     m_impl->minimumSize = minimumSize;
+
+    const Vec2i size = minimumSize.valueOr(Vec2u{}).toVec2i(); // `0` means no limit
+    if (!SDL_SetWindowMinimumSize(m_impl->sdlWindow, size.x, size.y))
+        errMsg("Failed to set window minimum size: {}", SDL_GetError());
 }
 
 
@@ -721,6 +720,14 @@ void SDLWindowImpl::setMinimumSize(const za::Optional<Vec2u>& minimumSize)
 void SDLWindowImpl::setMaximumSize(const za::Optional<Vec2u>& maximumSize)
 {
     m_impl->maximumSize = maximumSize;
+
+    // A program that limits a single axis passes a huge value such as `UINT_MAX` for the other one. Reduce it: SDL
+    // takes signed sizes and adds the window border to them, and its `0` (no limit) only works for both axes at once.
+    constexpr Vec2u largestLimit{65'535u, 65'535u};
+
+    const Vec2i size = maximumSize.valueOr(Vec2u{}).componentWiseClamp(Vec2u{}, largestLimit).toVec2i();
+    if (!SDL_SetWindowMaximumSize(m_impl->sdlWindow, size.x, size.y))
+        errMsg("Failed to set window maximum size: {}", SDL_GetError());
 }
 
 
@@ -769,8 +776,15 @@ za::Optional<Event> SDLWindowImpl::popEvent()
 
     if (!m_impl->events.empty())
     {
-        event.emplace(m_impl->events.front());
-        m_impl->events.erase(m_impl->events.begin());
+        event.emplace(m_impl->events[m_impl->nextEventIndex]);
+        ++m_impl->nextEventIndex;
+
+        // Removing every single event as it is popped would make draining a long queue quadratic
+        if (m_impl->nextEventIndex * 2u >= m_impl->events.size())
+        {
+            m_impl->events.erase(m_impl->events.begin(), m_impl->events.begin() + m_impl->nextEventIndex);
+            m_impl->nextEventIndex = 0u;
+        }
     }
 
     return event;
@@ -778,8 +792,8 @@ za::Optional<Event> SDLWindowImpl::popEvent()
 
 
 ////////////////////////////////////////////////////////////
-SDLWindowImpl::SDLWindowImpl(const char* const context, void* const sdlWindow, const bool isExternal) :
-    m_impl{context, static_cast<SDL_Window*>(sdlWindow), isExternal}
+SDLWindowImpl::SDLWindowImpl(const char* const context, void* const sdlWindow) :
+    m_impl{context, static_cast<SDL_Window*>(sdlWindow)}
 {
     auto& joystickManager = WindowContext::getJoystickManager();
 

@@ -39,6 +39,9 @@ include(GNUInstallDirs)
 # define the path of our additional CMake modules
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake/Modules/")
 
+# Zancle has no C++20 modules: do not preprocess every source an extra time to look for them.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 # Find Threads once; consumers link `Threads::Threads` as needed.
 find_package(Threads REQUIRED)
 
@@ -53,7 +56,7 @@ endif()
 add_library(zancle-build-options INTERFACE)
 target_compile_features(zancle-build-options INTERFACE cxx_std_23)
 
-# Math wrappers (`za::sqrt`, ...) are inline and `gnu::const`: without this flag, e.g. `za::sqrt`
+# Math wrappers (`za::sqrt`, ...) are inline and `gnu::const`: without this flag, e.g. `za::sqrt` on GCC
 # compiles to a compare, a branch, and a libm call (only to set `errno`) instead of a lone `sqrtss`.
 if(ZA_COMPILER_GCC OR ZA_COMPILER_CLANG)
     target_compile_options(zancle-build-options INTERFACE -fno-math-errno)
@@ -92,15 +95,8 @@ zancle_set_option(ZA_BUILD_NETWORK ON BOOL "ON to build Zancle's Network module.
 # add an option for making OpenGL errors fatal
 zancle_set_option(ZA_FATAL_OPENGL_ERRORS OFF BOOL "ON to make Zancle OpenGL errors fatal, OFF to simply warn about them")
 
-if(ZA_BUILD_WINDOW)
-    # add an option for choosing the OpenGL implementation
-    zancle_set_option(ZA_OPENGL_ES ${ZA_OPENGL_ES_DEFAULT} BOOL "ON to use an OpenGL ES implementation, OFF to use a desktop OpenGL implementation")
-
-    # add an option for choosing whether to use the DRM windowing backend
-    if(ZA_OS_LINUX)
-        zancle_set_option(ZA_USE_DRM OFF BOOL "ON to use DRM windowing backend")
-    endif()
-endif()
+# add an option for choosing the OpenGL implementation
+zancle_set_option(ZA_OPENGL_ES ${ZA_OPENGL_ES_DEFAULT} BOOL "ON to use an OpenGL ES implementation, OFF to use a desktop OpenGL implementation")
 
 # macOS specific options
 if(ZA_OS_MACOS OR ZA_OS_IOS)
@@ -296,17 +292,9 @@ target_compile_definitions(zancle-build-options INTERFACE
     $<$<BOOL:${ZA_ENABLE_STACK_TRACES}>:ZA_ENABLE_STACK_TRACES>
     $<$<BOOL:${ZA_ENABLE_LIFETIME_TRACKING}>:ZA_ENABLE_LIFETIME_TRACKING>
     $<$<BOOL:${ZA_ENABLE_PCH}>:ZA_ENABLE_PCH>
-    $<$<BOOL:${ZA_BUILD_GLUTILS}>:ZA_BUILD_GLUTILS>
     $<$<BOOL:${ZA_BUILD_WINDOW}>:ZA_BUILD_WINDOW>
-    $<$<BOOL:${ZA_BUILD_GRAPHICS}>:ZA_BUILD_GRAPHICS>
-    $<$<BOOL:${ZA_BUILD_IMGUI}>:ZA_BUILD_IMGUI>
-    $<$<BOOL:${ZA_BUILD_AUDIO}>:ZA_BUILD_AUDIO>
-    $<$<BOOL:${ZA_BUILD_NETWORK}>:ZA_BUILD_NETWORK>
     $<$<BOOL:${ZA_OPENGL_ES}>:ZA_OPENGL_ES>
-    $<$<BOOL:${ZA_USE_DRM}>:ZA_USE_DRM>
     $<$<BOOL:${ZA_ANDROID_USE_SUSPEND_AWARE_CLOCK}>:ZA_ANDROID_USE_SUSPEND_AWARE_CLOCK>
-    $<$<BOOL:${ZA_BUILD_EXAMPLES}>:ZA_BUILD_EXAMPLES>
-    $<$<BOOL:${ZA_BUILD_TEST_SUITE}>:ZA_BUILD_TEST_SUITE>
 )
 
 # Utility modules aggregated into `zancle-system`. Ordered bottom-up by level
@@ -492,7 +480,7 @@ if(ZA_BUILD_TEST_SUITE)
     endif()
 endif()
 
-zancle_set_option(CLANG_FORMAT_EXECUTABLE clang-format STRING "Override clang-format executable, requires version 17")
+zancle_set_option(CLANG_FORMAT_EXECUTABLE clang-format STRING "Override clang-format executable, requires minimum version 17")
 add_custom_target(format
     COMMAND ${CMAKE_COMMAND} -DCLANG_FORMAT_EXECUTABLE=${CLANG_FORMAT_EXECUTABLE} -P ./cmake/Format.cmake
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} VERBATIM)

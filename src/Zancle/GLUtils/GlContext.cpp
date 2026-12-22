@@ -17,7 +17,10 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Concurrency/Atomic.hpp"
+
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Strstr.hpp"
 
 
@@ -28,7 +31,12 @@ thread_local constinit struct
 {
     unsigned int         id{0u};
     za::priv::GlContext* ptr{nullptr};
+    za::U64              stateId{0u};
 } activeGlContext;
+
+
+////////////////////////////////////////////////////////////
+constinit za::Atomic<za::U64> nextStateId{1u}; // `0` means that no context is current
 
 
 ////////////////////////////////////////////////////////////
@@ -75,6 +83,13 @@ GlContext* GlContext::getActiveThreadLocalGlContextPtr() noexcept
 unsigned int GlContext::getActiveThreadLocalGlContextId() noexcept
 {
     return activeGlContext.id;
+}
+
+
+////////////////////////////////////////////////////////////
+za::U64 GlContext::getActiveThreadLocalGlContextStateId() noexcept
+{
+    return activeGlContext.stateId;
 }
 
 
@@ -131,6 +146,15 @@ bool GlContext::setActiveThreadLocalGlContext(GlContext& glContext, const bool a
         activeGlContext.id  = active ? glContext.m_id : sharedGlContextPtr->m_id;
         activeGlContext.ptr = active ? &glContext : sharedGlContextPtr;
     }
+
+    // The address of a thread-local variable differs between the threads that exist at the same time
+    if (active && glContext.m_lastThread != &activeGlContext)
+    {
+        glContext.m_lastThread = &activeGlContext;
+        glContext.m_stateId    = nextStateId.fetchAddRelaxed(1u);
+    }
+
+    activeGlContext.stateId = active ? glContext.m_stateId : 0u;
 
     return true;
 }

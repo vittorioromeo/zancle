@@ -57,6 +57,7 @@ SFML*Dependencies.cmake
 bin
 
 # Test/coverage files
+Testing/
 *include.cmake
 patch_coverage.cmake
 
