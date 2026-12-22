@@ -110,9 +110,8 @@ function(_zancle_collect_module_headers module outvar)
 endfunction()
 
 
-# zancle_add_library helpers. The macro below composes them. Helpers are
-# functions but read caller-scope THIS_STATIC / THIS_SOURCES / THIS_DEPENDENCIES
-# from cmake_parse_arguments.
+# zancle_add_library helpers: they read THIS_STATIC / THIS_SOURCES / THIS_DEPENDENCIES
+# from the scope of their caller.
 
 
 function(_zancle_create_module_target target module)
@@ -165,97 +164,6 @@ function(_zancle_create_module_target target module)
         DEFINE_SYMBOL ZA_${MODULE_UPPER}_EXPORTS
         EXPORT_NAME   Zancle::${module}
     )
-endfunction()
-
-# PCH reuse from zancle-system (the umbrella target carrying the PCH source).
-function(_zancle_apply_pch target)
-    if(NOT ZA_ENABLE_PCH OR ${target} STREQUAL "zancle-system")
-        return()
-    endif()
-    message(VERBOSE "enabling PCH for Zancle library '${target}'")
-    target_precompile_headers(${target} REUSE_FROM zancle-system)
-    target_link_libraries(${target} PRIVATE Threads::Threads)
-endfunction()
-
-# DEBUG_POSTFIX/RELEASE_POSTFIX, SOVERSION/VERSION, IDE folder, stdlib selection.
-function(_zancle_apply_postfix_and_version target)
-    if(BUILD_SHARED_LIBS AND NOT THIS_STATIC)
-        set_target_properties(${target} PROPERTIES DEBUG_POSTFIX -d)
-    else()
-        set_target_properties(${target} PROPERTIES
-            DEBUG_POSTFIX          -s-d
-            RELEASE_POSTFIX        -s
-            MINSIZEREL_POSTFIX     -s
-            RELWITHDEBINFO_POSTFIX -s
-        )
-    endif()
-
-    set_target_properties(${target} PROPERTIES
-        SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
-        VERSION   ${PROJECT_VERSION}
-        FOLDER    "Zancle"
-    )
-    zancle_set_stdlib(${target})
-endfunction()
-
-# Apple framework/bundle props.
-function(_zancle_apply_apple_packaging target)
-    if(ZA_OS_MACOS AND BUILD_SHARED_LIBS AND NOT THIS_STATIC)
-        if(ZA_BUILD_FRAMEWORKS)
-            set_target_properties(${target} PROPERTIES
-                FRAMEWORK                             ON
-                FRAMEWORK_VERSION                     ${PROJECT_VERSION}
-                MACOSX_FRAMEWORK_IDENTIFIER           org.zancle.${target}
-                MACOSX_FRAMEWORK_SHORT_VERSION_STRING ${PROJECT_VERSION}
-                MACOSX_FRAMEWORK_BUNDLE_VERSION       ${PROJECT_VERSION}
-            )
-        endif()
-
-        # Let dylibs/frameworks ship inside user app bundles (only if no rpath options set).
-        if(NOT CMAKE_SKIP_RPATH
-           AND NOT CMAKE_SKIP_INSTALL_RPATH
-           AND NOT CMAKE_INSTALL_RPATH
-           AND NOT CMAKE_INSTALL_RPATH_USE_LINK_PATH
-           AND NOT CMAKE_INSTALL_NAME_DIR)
-            set_target_properties(${target} PROPERTIES INSTALL_NAME_DIR "@rpath")
-            if(NOT CMAKE_SKIP_BUILD_RPATH)
-                set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_NAME_DIR ON)
-            endif()
-        endif()
-    endif()
-endfunction()
-
-# Visual-Studio PDB output naming/placement.
-function(_zancle_apply_pdb target)
-    if(NOT ZA_GENERATE_PDB)
-        return()
-    endif()
-
-    # PDB files are only generated in Debug and RelWithDebInfo configurations.
-    if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
-        set(pdb_postfix "-d")
-    else()
-        set(pdb_postfix "")
-    endif()
-
-    if(NOT ${target} STREQUAL "zancle-main")
-        string(PREPEND pdb_postfix "-s")
-    endif()
-
-    # Static libs have no linker PDB; use the compiler PDB.
-    if(ZA_ENABLE_PCH)
-        # PCH reuse forces the PDB name to match the reused target.
-        message(VERBOSE "overriding PDB name for '${target}' with \"zancle-system\" due to PCH being enabled")
-        set_target_properties(${target} PROPERTIES
-            COMPILE_PDB_NAME             "zancle-system"
-            COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
-        )
-    else()
-        set_target_properties(${target} PROPERTIES
-            COMPILE_PDB_NAME             "${target}${pdb_postfix}"
-            COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
-        )
-    endif()
 endfunction()
 
 # install(TARGETS), Dependencies.cmake.in, ZA_STATIC, include dirs,
@@ -342,7 +250,7 @@ endfunction()
 # example: zancle_add_library(Graphics
 #                           SOURCES sprite.cpp image.cpp ...
 #                           [STATIC]) # Always create a static library and ignore BUILD_SHARED_LIBS
-macro(zancle_add_library module)
+function(zancle_add_library module)
     cmake_parse_arguments(THIS "STATIC" "DEPENDENCIES" "SOURCES" ${ARGN})
     if(NOT "${THIS_UNPARSED_ARGUMENTS}" STREQUAL "")
         message(FATAL_ERROR "Extra unparsed arguments when calling zancle_add_library: ${THIS_UNPARSED_ARGUMENTS}")
@@ -351,12 +259,79 @@ macro(zancle_add_library module)
     string(TOLOWER zancle-${module} target)
 
     _zancle_create_module_target(${target} ${module})
-    _zancle_apply_pch(${target})
-    _zancle_apply_postfix_and_version(${target})
-    _zancle_apply_apple_packaging(${target})
-    _zancle_apply_pdb(${target})
+
+    # zancle-system compiles the PCH, the other libraries reuse it
+    if(ZA_ENABLE_PCH AND NOT ${target} STREQUAL "zancle-system")
+        message(VERBOSE "enabling PCH for Zancle library '${target}'")
+        target_precompile_headers(${target} REUSE_FROM zancle-system)
+        target_link_libraries(${target} PRIVATE Threads::Threads)
+    endif()
+
+    set_target_properties(${target} PROPERTIES
+        SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+        VERSION   ${PROJECT_VERSION}
+        FOLDER    "Zancle"
+    )
+    zancle_set_stdlib(${target})
+
+    # file names of the library
+    if(BUILD_SHARED_LIBS AND NOT THIS_STATIC)
+        set_target_properties(${target} PROPERTIES DEBUG_POSTFIX -d)
+    else()
+        set_target_properties(${target} PROPERTIES
+            DEBUG_POSTFIX          -s-d
+            RELEASE_POSTFIX        -s
+            MINSIZEREL_POSTFIX     -s
+            RELWITHDEBINFO_POSTFIX -s
+        )
+    endif()
+
+    if(ZA_OS_MACOS AND BUILD_SHARED_LIBS AND NOT THIS_STATIC)
+        if(ZA_BUILD_FRAMEWORKS)
+            set_target_properties(${target} PROPERTIES
+                FRAMEWORK                             ON
+                FRAMEWORK_VERSION                     ${PROJECT_VERSION}
+                MACOSX_FRAMEWORK_IDENTIFIER           org.zancle.${target}
+                MACOSX_FRAMEWORK_SHORT_VERSION_STRING ${PROJECT_VERSION}
+                MACOSX_FRAMEWORK_BUNDLE_VERSION       ${PROJECT_VERSION}
+            )
+        endif()
+
+        # Let dylibs/frameworks ship inside user app bundles (only if no rpath options set).
+        if(NOT CMAKE_SKIP_RPATH
+           AND NOT CMAKE_SKIP_INSTALL_RPATH
+           AND NOT CMAKE_INSTALL_RPATH
+           AND NOT CMAKE_INSTALL_RPATH_USE_LINK_PATH
+           AND NOT CMAKE_INSTALL_NAME_DIR)
+            set_target_properties(${target} PROPERTIES INSTALL_NAME_DIR "@rpath")
+            if(NOT CMAKE_SKIP_BUILD_RPATH)
+                set_target_properties(${target} PROPERTIES BUILD_WITH_INSTALL_NAME_DIR ON)
+            endif()
+        endif()
+    endif()
+
+    # Static libraries have no linker PDB: name the compiler's (only generated in Debug and RelWithDebInfo).
+    if(ZA_GENERATE_PDB)
+        if(ZA_ENABLE_PCH) # libraries that reuse a PCH must use the PDB of the library that compiles it
+            set(pdb_name "zancle-system")
+        else()
+            set(pdb_name "${target}")
+            if(NOT ${target} STREQUAL "zancle-main")
+                string(APPEND pdb_name "-s")
+            endif()
+            if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
+                string(APPEND pdb_name "-d")
+            endif()
+        endif()
+
+        set_target_properties(${target} PROPERTIES
+            COMPILE_PDB_NAME             "${pdb_name}"
+            COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
+        )
+    endif()
+
     _zancle_install_and_export(${target} ${module})
-endmacro()
+endfunction()
 
 # Common finishing pass for example + test executables. `kind` is just a label
 # for PCH log messages.
