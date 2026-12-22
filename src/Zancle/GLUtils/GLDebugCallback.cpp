@@ -99,6 +99,14 @@ namespace za::priv
 void setupGLDebugCallback()
 {
 #ifndef ZA_SYSTEM_EMSCRIPTEN // TODO P1: revisit this ifdef
+    #ifdef ZA_OPENGL_ES      // optional before OpenGL ES 3.2
+    if (glDebugMessageCallbackKHR == nullptr)
+    {
+        errMsg("No OpenGL debug output: the driver does not support `GL_KHR_debug`");
+        return;
+    }
+    #endif
+
     glCheck(glEnable(GL_DEBUG_OUTPUT));
     if (glGetError() != 0u)
         errMsg("Failed to enable OpenGL debug output");
@@ -107,7 +115,11 @@ void setupGLDebugCallback()
     if (glGetError() != 0u)
         errMsg("Failed to enable OpenGL synchronous debug output");
 
+    #ifdef ZA_OPENGL_ES // the name without suffix does not work before OpenGL ES 3.2
+    glCheck(glDebugMessageCallbackKHR(debugGLMessageCallback, nullptr));
+    #else
     glCheck(glDebugMessageCallback(debugGLMessageCallback, nullptr));
+    #endif
     if (glGetError() != 0u)
         errMsg("Failed to setup OpenGL debug output callback");
 #endif

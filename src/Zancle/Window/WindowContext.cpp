@@ -578,7 +578,15 @@ za::Optional<WindowContext> WindowContext::create()
     if (!setActiveThreadLocalGlContextToSharedContext())
     {
         uninstall();
+
+#if defined(ZA_OPENGL_ES) && !defined(ZA_SYSTEM_EMSCRIPTEN)
+        return fail(
+            "could not enable shared context (`ZA_OPENGL_ES` requires a graphics driver that supports OpenGL ES 3.1, "
+            "or "
+            "the ANGLE libraries `libEGL` and `libGLESv2`)");
+#else
         return fail("could not enable shared context");
+#endif
     }
 
     ZA_ASSERT(isActiveGlContextSharedContext());

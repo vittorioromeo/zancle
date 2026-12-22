@@ -14,8 +14,6 @@
 
 #include "Zancle/Err/Err.hpp"
 
-#include "Zancle/Base/Assert.hpp"
-
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_video.h>
 
@@ -109,15 +107,17 @@ SDLGlContext::SDLGlContext(SDLLayer&              sdlLayer,
 ////////////////////////////////////////////////////////////
 SDLGlContext::~SDLGlContext()
 {
-    WindowContext::cleanupUnsharedFrameBuffers(*this);
+    if (m_context != nullptr) // `nullptr` if the creation failed
+    {
+        WindowContext::cleanupUnsharedFrameBuffers(*this);
 
-    // Deactivate the context if it's current
-    if (m_context && SDL_GL_GetCurrentContext() == m_context)
-        (void)makeCurrent(false);
+        // Deactivate the context if it's current
+        if (SDL_GL_GetCurrentContext() == m_context)
+            (void)makeCurrent(false);
 
-    // Delete the context
-    if (m_context)
+        // Delete the context
         SDL_GL_DestroyContext(m_context);
+    }
 
     // Destroy the window if owned
     destroyWindowIfNeeded();
@@ -141,8 +141,11 @@ SDL_Window* SDLGlContext::getSDLWindow() const noexcept
 ////////////////////////////////////////////////////////////
 bool SDLGlContext::makeCurrent(const bool activate)
 {
-    ZA_ASSERT((!activate || m_context != nullptr) &&
-              "Cannot activate SDL GL context: context was not successfully created");
+    if (activate && m_context == nullptr)
+    {
+        errMsg("Failed to activate SDL GL context: it was not successfully created");
+        return false;
+    }
 
     auto*       targetWindow  = activate ? m_window : nullptr;
     auto*       targetContext = activate ? m_context : nullptr;

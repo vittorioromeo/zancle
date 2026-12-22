@@ -32,7 +32,8 @@ struct ContextSettings
     /// deprecated functionality), `Debug` enables OpenGL's
     /// debug output extension, and `Default` is the
     /// non-debug compatibility context. `Core` and the
-    /// non-`Core` defaults are mutually exclusive.
+    /// non-`Core` defaults are mutually exclusive. OpenGL ES
+    /// has no profiles, `Core` has no effect there.
     ///
     ////////////////////////////////////////////////////////////
     enum class [[nodiscard]] Attribute : unsigned int
@@ -148,7 +149,9 @@ inline bool ContextSettings::isDebug() const
 /// buffer of that kind is requested.
 ///
 /// `majorVersion` and `minorVersion` define the version of
-/// the OpenGL (or OpenGL ES / WebGL) context to create.
+/// the OpenGL (or OpenGL ES / WebGL) context to create. The
+/// `ZA_OPENGL_ES` build option selects OpenGL ES, which needs
+/// a graphics driver that supports it, or ANGLE.
 ///
 /// `attributeFlags` selects between core / compatibility
 /// profile and toggles the debug context flag.

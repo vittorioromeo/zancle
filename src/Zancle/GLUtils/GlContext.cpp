@@ -273,10 +273,9 @@ bool GlContext::initialize(const GlContext& sharedGlContext, const ContextSettin
     if (flags & GL_CONTEXT_FLAG_DEBUG_BIT)
         m_settings.attributeFlags |= ContextSettings::Attribute::Debug;
 
+    #ifndef ZA_OPENGL_ES // OpenGL ES has no profiles
     if ((m_settings.majorVersion == 3) && (m_settings.minorVersion == 1))
     {
-        // OpenGL ES likely hits this path
-
         m_settings.attributeFlags |= ContextSettings::Attribute::Core;
 
         if (auto glGetStringiFunc = reinterpret_cast<glGetStringiFuncType>(sharedGlContext.getFunction("glGetStr"
@@ -306,6 +305,7 @@ bool GlContext::initialize(const GlContext& sharedGlContext, const ContextSettin
         if (profile & GL_CONTEXT_CORE_PROFILE_BIT)
             m_settings.attributeFlags |= ContextSettings::Attribute::Core;
     }
+    #endif
 
 #endif
 

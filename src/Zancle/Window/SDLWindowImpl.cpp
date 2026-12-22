@@ -636,8 +636,10 @@ za::UniquePtr<SDLWindowImpl> SDLWindowImpl::create(const WindowHandle handle)
 #if defined(ZA_SYSTEM_WINDOWS)
     // Copy the pixel format from the shared GL context's hidden window instead of calling
     // WIN_GL_SetupWindow, which fails for externally-created HWNDs (SetPixelFormat restrictions).
+    // Windows for EGL (i.e. ANGLE) have no pixel format and do not need one.
     const auto& sharedCtx = static_cast<const priv::SDLGlContext&>(WindowContext::getSharedGlContext());
-    if (SDL_Window* const sharedSDLWindow = sharedCtx.getSDLWindow())
+    if (SDL_Window* const sharedSDLWindow = sharedCtx.getSDLWindow();
+        sharedSDLWindow != nullptr && SDL_EGL_GetCurrentDisplay() == nullptr)
     {
         if (auto* const sharedHWND = SDL_GetPointerProperty(SDL_GetWindowProperties(sharedSDLWindow),
                                                             SDL_PROP_WINDOW_WIN32_HWND_POINTER,
