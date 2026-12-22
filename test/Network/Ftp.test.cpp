@@ -285,6 +285,36 @@ TEST_CASE("[Network] za::Ftp Loopback")
         }
     }
 
+    SECTION("Commands with a line break are not sent")
+    {
+        auto listener = za::TcpListener::create(za::Socket::AnyPort, /* isBlocking */ true, za::IpAddress::LocalHost).value();
+
+        const za::Thread thread{[&]
+        {
+            auto connection = listener.accept().socket;
+            if (!connection.hasValue())
+                return;
+
+            sendAll(*connection, "220 Welcome\r\n");
+            sendAll(*connection, receiveLine(*connection) == "PWD\r\n" ? "257 \"/home\"\r\n" : "500 Unknown command\r\n");
+        }};
+
+        using Status = za::Ftp::Response::Status;
+
+        za::Ftp ftp;
+        CHECK(ftp.connect(za::IpAddress::LocalHost, listener.getLocalPort()).isOk());
+
+        CHECK(ftp.changeDirectory("directory\r\nDELE file").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.changeDirectory("directory\nDELE file").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.changeDirectory("directory\r").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.deleteFile("file\r\nNOOP").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.login("name\r\nNOOP", "password").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.sendCommand("NOOP\r\nNOOP").getStatus() == Status::ParametersUnknown);
+
+        // The connection can still be used
+        CHECK(ftp.getWorkingDirectory().getDirectory() == "/home");
+    }
+
     SECTION("Transfers")
     {
         auto listener = za::TcpListener::create(za::Socket::AnyPort, /* isBlocking */ true, za::IpAddress::LocalHost).value();

@@ -549,6 +549,13 @@ Ftp::Response Ftp::upload(const Path& localFile, const Path& remotePath, Transfe
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::sendCommand(za::StringView command, za::StringView parameter)
 {
+    // What follows a line break would be another command
+    if (command.findFirstOf("\r\n") != za::StringView::nPos || parameter.findFirstOf("\r\n") != za::StringView::nPos)
+    {
+        priv::errMsg("Failed to send FTP command: it contains a line break");
+        return Response(Response::Status::ParametersUnknown);
+    }
+
     // Build the command string
     auto commandStr = command.to<za::String>();
 

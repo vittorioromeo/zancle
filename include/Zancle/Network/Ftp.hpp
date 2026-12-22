@@ -539,6 +539,11 @@ public:
     /// in `parameter`. If the server returns information, you
     /// can extract it from the response using `Response::getMessage()`.
     ///
+    /// Nothing is sent if the command or the parameter contains a line
+    /// break, as the server would take the rest for another command. The
+    /// status is then `Response::Status::ParametersUnknown`. This also
+    /// applies to the names and paths passed to the other functions.
+    ///
     /// \param command   Command to send
     /// \param parameter Command parameter
     ///
