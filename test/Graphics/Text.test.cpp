@@ -12,8 +12,12 @@
 #include "Zancle/Graphics/Color.hpp"
 #include "Zancle/Graphics/Font.hpp"
 #include "Zancle/Graphics/Glyph.hpp"
+#include "Zancle/Graphics/Image.hpp"
+#include "Zancle/Graphics/RenderTexture.hpp"
 #include "Zancle/Graphics/TextData.hpp"
 #include "Zancle/Graphics/TextUtils.hpp"
+#include "Zancle/Graphics/Texture.hpp"
+#include "Zancle/Graphics/TextureAtlas.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
 
 #include "Zancle/Lifetime/LifetimeDependee.hpp"
@@ -523,6 +527,54 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
             text.rotation = za::degrees(180);
             CHECK(text.getLocalBounds() == za::Rect2f({1, 5}, {33, 13}));
             CHECK(text.getGlobalBounds() == Approx(za::Rect2f({66, 182}, {33, 13})));
+        }
+    }
+
+    SECTION("Underlines and strike-through lines are visible")
+    {
+        auto rt = za::RenderTexture::create({80u, 40u}).value();
+
+        // The text has only spaces in the middle, so that whatever is drawn there is a line
+        const auto countRedPixelsInTheMiddle = [&](const za::Font& theFont, const bool underlined, const bool strikeThrough)
+        {
+            rt.clear(za::Color::Black);
+            rt.draw(theFont,
+                    za::TextData{.string        = "I          I",
+                                 .characterSize = 24u,
+                                 .fillColor     = za::Color::Red,
+                                 .underlined    = underlined,
+                                 .strikeThrough = strikeThrough});
+            rt.display();
+
+            const auto image = rt.getTexture().copyToImage();
+
+            unsigned int count = 0u;
+            for (unsigned int y = 0u; y < image.getSize().y; ++y)
+                if (image.getPixel({30u, y}) == za::Color::Red)
+                    ++count;
+
+            return count;
+        };
+
+        const auto checkLines = [&](const za::Font& theFont)
+        {
+            CHECK(countRedPixelsInTheMiddle(theFont, false, false) == 0u);
+            CHECK(countRedPixelsInTheMiddle(theFont, true, false) == 1u);
+            CHECK(countRedPixelsInTheMiddle(theFont, false, true) == 1u);
+            CHECK(countRedPixelsInTheMiddle(theFont, true, true) == 2u);
+        };
+
+        SECTION("Atlas of the font")
+        {
+            checkLines(za::Font::openFromFile("tuffy.ttf").value());
+        }
+
+        SECTION("Shared atlas with images")
+        {
+            auto atlas = za::TextureAtlas(za::Texture::create({256u, 256u}, {.smooth = true}).value());
+            CHECK(atlas.add(za::Image::create({16u, 16u}, za::Color::Blue).value()).hasValue());
+
+            checkLines(za::Font::openFromFile("tuffy.ttf", &atlas).value());
         }
     }
 

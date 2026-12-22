@@ -48,6 +48,11 @@ namespace za
 /// sub-images via `add` and tracking their positions through
 /// the packer.
 ///
+/// The first 4x4 pixels are reserved, and the 2x2 pixels in the
+/// top-left corner are opaque white: the underlines and strike-through
+/// lines of text and shapes without a texture rectangle take their
+/// color from there. An atlas smaller than 4x4 has no such corner.
+///
 ////////////////////////////////////////////////////////////
 class [[nodiscard]] ZA_GRAPHICS_API TextureAtlas
 {
@@ -109,6 +114,9 @@ public:
 
     ////////////////////////////////////////////////////////////
     /// \brief Access the underlying atlas texture (mutable)
+    ///
+    /// Do not overwrite the white pixels in the top-left corner:
+    /// lines of text and shapes without a texture rectangle use them.
     ///
     /// \return Reference to the texture managed by this atlas
     ///

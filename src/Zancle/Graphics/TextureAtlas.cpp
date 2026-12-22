@@ -20,6 +20,7 @@
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
+#include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 
@@ -36,6 +37,22 @@ TextureAtlas::TextureAtlas(Texture&& atlasTexture) :
     // (which linear filtering would blend into the entries' edges)
     if (!m_atlasTexture.clear())
         priv::errMsg("Failed to clear texture atlas texture on construction");
+
+    // Reserve the white corner. It is packed first, hence at `(0, 0)`. Only 2x2 pixels of it are white: the
+    // others keep the corner out of the edges of the entries next to it when the texture is smooth
+    constexpr Vec2u reservedSize{4u, 4u};
+    constexpr Vec2u whiteSize{2u, 2u};
+
+    if (const Vec2u size = m_atlasTexture.getSize(); size.x < reservedSize.x || size.y < reservedSize.y)
+        return;
+
+    [[maybe_unused]] const auto position = m_rectPacker.pack(reservedSize);
+    ZA_ASSERT(position.hasValue() && *position == Vec2u{});
+
+    constexpr za::U8 whitePixels[]{255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+    static_assert(sizeof(whitePixels) == whiteSize.x * whiteSize.y * 4u);
+
+    m_atlasTexture.update(whitePixels, whiteSize, /* dest */ {});
 }
 
 

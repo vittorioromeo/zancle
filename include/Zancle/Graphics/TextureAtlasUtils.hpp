@@ -41,6 +41,10 @@ namespace za
 /// packer separately, or when you do not want the ownership
 /// semantics of `za::TextureAtlas`.
 ///
+/// Unlike `za::TextureAtlas`, these functions neither clear the
+/// texture nor reserve white pixels in its top-left corner, which
+/// text needs to draw underlines and strike-through lines.
+///
 ////////////////////////////////////////////////////////////
 struct ZA_GRAPHICS_API TextureAtlasUtils
 {

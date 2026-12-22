@@ -182,12 +182,15 @@ template <typename F>
     const float top    = ZA_MATH_FLOORF(lineTop + offset - (thickness / 2.f) + 0.5f);
     const float bottom = top + ZA_MATH_FLOORF(thickness + 0.5f);
 
+    // The center of the 2x2 white pixels that `TextureAtlas` puts in its top-left corner
+    constexpr Vec2f whiteTexCoords{1.f, 1.f};
+
     auto* ptr = vertices + index;
 
-    *ptr++ = {fTransform({-outlineThickness, top - outlineThickness}), color, {1.f, 1.f}};
-    *ptr++ = {fTransform({lineLength + outlineThickness, top - outlineThickness}), color, {1.f, 1.f}};
-    *ptr++ = {fTransform({-outlineThickness, bottom + outlineThickness}), color, {1.f, 1.f}};
-    *ptr++ = {fTransform({lineLength + outlineThickness, bottom + outlineThickness}), color, {1.f, 1.f}};
+    *ptr++ = {fTransform({-outlineThickness, top - outlineThickness}), color, whiteTexCoords};
+    *ptr++ = {fTransform({lineLength + outlineThickness, top - outlineThickness}), color, whiteTexCoords};
+    *ptr++ = {fTransform({-outlineThickness, bottom + outlineThickness}), color, whiteTexCoords};
+    *ptr++ = {fTransform({lineLength + outlineThickness, bottom + outlineThickness}), color, whiteTexCoords};
 
     index += 4u;
 }
