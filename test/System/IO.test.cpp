@@ -630,30 +630,39 @@ TEST_CASE("[System] za::writeToFile and za::readFromFile")
         CHECK(za::StringView(contents.data(), contents.size()) == payload);
     }
 
-    SECTION("StringView overloads")
+    SECTION("Every kind of string is a file name")
     {
-        // Exercise the `za::StringView` filename overloads: the rest of the
-        // suite uses the `Path` overloads; these tests cover the alternate API.
-        const TemporaryFile  temporaryFile;
-        const auto           pathOwning = temporaryFile.getPath().to<std::string>();
-        const za::StringView pathView{pathOwning.data(), pathOwning.size()};
+        const TemporaryFile temporaryFile;
+        const auto          string = temporaryFile.getPath().to<std::string>();
 
-        CHECK(za::writeToFile(pathView, "Hello via StringView"_sv));
+        CHECK(za::writeToFile(string.c_str(), "contents")); // used to be ambiguous
 
-        SECTION("Read into za::String via StringView")
+        const auto check = [](const auto& filename)
         {
             za::String contents;
-            CHECK(za::readFromFile(pathView, contents));
-            CHECK(contents == za::String{"Hello via StringView"});
-        }
+            CHECK(za::readFromFile(filename, contents));
+            CHECK(contents == "contents");
 
-        SECTION("Read into za::Vector<char> via StringView")
-        {
-            za::Vector<char> contents;
-            CHECK(za::readFromFile(pathView, contents));
-            REQUIRE(contents.size() == 20u);
-            CHECK(za::StringView(contents.data(), contents.size()) == "Hello via StringView"_sv);
-        }
+            za::Vector<char> bytes;
+            CHECK(za::readFromFile(filename, bytes));
+            CHECK(za::appendFromFile(filename, bytes));
+            CHECK(za::StringView{bytes} == "contentscontents"_sv);
+        };
+
+        check(string.c_str());
+        check(string);
+        check(temporaryFile.getPath().to<std::wstring>());
+        check(za::StringView{string});
+        check(za::String{string});
+    }
+
+    SECTION("The file name can be stored in the target")
+    {
+        const TemporaryFile temporaryFile("contents");
+
+        auto contents = temporaryFile.getPath().to<za::String>();
+        CHECK(za::readFromFile(contents, contents));
+        CHECK(contents == "contents");
     }
 }
 
@@ -738,23 +747,6 @@ TEST_CASE("[System] za::appendFromFile")
         CHECK(!za::appendFromFile(path, contents));
         REQUIRE(contents.size() == 6u);
         CHECK(za::StringView(contents.data(), contents.size()) == "intact"_sv);
-    }
-
-    SECTION("Append via StringView filename overload")
-    {
-        const TemporaryFile  temporaryFile;
-        const auto           pathOwning = temporaryFile.getPath().to<std::string>();
-        const za::StringView pathView{pathOwning.data(), pathOwning.size()};
-
-        CHECK(za::writeToFile(pathView, " world"_sv));
-
-        za::Vector<char> contents;
-        for (char c : {'h', 'e', 'l', 'l', 'o'})
-            contents.pushBack(c);
-
-        CHECK(za::appendFromFile(pathView, contents));
-        REQUIRE(contents.size() == 11u);
-        CHECK(za::StringView(contents.data(), contents.size()) == "hello world"_sv);
     }
 }
 

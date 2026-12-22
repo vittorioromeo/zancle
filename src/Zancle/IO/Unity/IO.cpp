@@ -32,8 +32,6 @@
 
 #include "Zancle/Trait/IsSame.hpp"
 
-#include <string>
-
 #include <cerrno>
 #include <cstdio>
 
@@ -104,8 +102,7 @@ template <typename T>
 #ifdef ZA_SYSTEM_WINDOWS
 
 ////////////////////////////////////////////////////////////
-// Common Windows post-open size/limit check used by the StringView and Path
-// openers below. `handle` is closed on failure.
+// Post-open size/limit check used by the opener below. `handle` is closed on failure.
 [[nodiscard]] bool nativeStatHandle(::HANDLE handle, za::SizeT& outSize)
 {
     // The size of a pipe is only what it holds at the moment: 0 means "read until EOF"
@@ -136,66 +133,20 @@ template <typename T>
 
 
 ////////////////////////////////////////////////////////////
-// Share everything, like `_wfopen` (and thus `InFile` / `FileInputStream`) does: otherwise, opening
-// fails with a sharing violation while another process has the file open for writing (e.g. an
-// editor saving a shader that is being hot-reloaded)
-[[nodiscard]] inline ::HANDLE nativeCreateFileW(const wchar_t* nullTerminatedPath)
-{
-    return ::CreateFileW(nullTerminatedPath,
-                         GENERIC_READ,
-                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                         nullptr,
-                         OPEN_EXISTING,
-                         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
-                         nullptr);
-}
-
-
-////////////////////////////////////////////////////////////
 // Windows native: `CreateFileW` + `GetFileSizeEx` + `ReadFile`.
-// Goes through the wide-char API, as the narrow one would interpret `filename`
-// in the ANSI code page rather than as UTF-8.
-[[nodiscard]] bool nativeOpenAndStat(za::StringView filename, ::HANDLE& outHandle, za::SizeT& outSize)
-{
-    const int utf8Len = static_cast<int>(filename.size());
-
-    // `MultiByteToWideChar` rejects zero-length input; treat empty filename as failure here.
-    if (utf8Len <= 0)
-        return false;
-
-    const int wideLen = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename.data(), utf8Len, nullptr, 0);
-    if (wideLen <= 0)
-        return false;
-
-    // `resize_and_overwrite` (C++23) skips the zero-init pass that `wstring(n, L'\0')` would do.
-    // `c_str()` is auto-null-terminated past `size()` regardless.
-    std::wstring widePath;
-    widePath.resize_and_overwrite(static_cast<za::SizeT>(wideLen),
-                                  [&](wchar_t* buf, za::SizeT n) -> za::SizeT
-    {
-        return static_cast<za::SizeT>(
-            ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, filename.data(), utf8Len, buf, static_cast<int>(n)));
-    });
-
-    const ::HANDLE handle = nativeCreateFileW(widePath.c_str());
-    if (handle == INVALID_HANDLE_VALUE)
-        return false;
-
-    if (!nativeStatHandle(handle, outSize))
-        return false;
-
-    outHandle = handle;
-    return true;
-}
-
-
-////////////////////////////////////////////////////////////
-// Path-native overload: `Path::c_str()` already returns `const wchar_t*` on
-// Windows, so we can hand it straight to `CreateFileW` and skip the UTF-8
-// → UTF-16 round-trip the StringView opener performs.
 [[nodiscard]] bool nativeOpenAndStat(const za::Path& filename, ::HANDLE& outHandle, za::SizeT& outSize)
 {
-    const ::HANDLE handle = nativeCreateFileW(filename.c_str());
+    // Share everything, like `_wfopen` (and thus `InFile` / `FileInputStream`) does: otherwise, opening
+    // fails with a sharing violation while another process has the file open for writing (e.g. an
+    // editor saving a shader that is being hot-reloaded)
+    const ::HANDLE handle = ::CreateFileW(filename.c_str(),
+                                          GENERIC_READ,
+                                          FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                          nullptr,
+                                          OPEN_EXISTING,
+                                          FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
+                                          nullptr);
+
     if (handle == INVALID_HANDLE_VALUE)
         return false;
 
@@ -232,8 +183,7 @@ inline void nativeClose(::HANDLE handle)
 #else
 
 ////////////////////////////////////////////////////////////
-// Common POSIX post-open size/limit check used by the StringView and Path
-// openers below. `fd` is closed on failure.
+// Post-open size/limit check used by the opener below. `fd` is closed on failure.
 [[nodiscard]] bool nativeStatFd(int fd, za::SizeT& outSize)
 {
     struct ::stat st{};
@@ -257,45 +207,15 @@ inline void nativeClose(::HANDLE handle)
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] inline int nativeOpenCStr(const char* nullTerminatedPath)
+// POSIX native: `open` + `fstat` + `read`.
+[[nodiscard]] bool nativeOpenAndStat(const za::Path& filename, int& outFd, za::SizeT& outSize)
 {
     int fd = -1;
 
     do
     {
-        fd = ::open(nullTerminatedPath, O_RDONLY | O_CLOEXEC);
+        fd = ::open(filename.c_str(), O_RDONLY | O_CLOEXEC);
     } while (fd < 0 && errno == EINTR);
-
-    return fd;
-}
-
-
-////////////////////////////////////////////////////////////
-// POSIX native: `open` + `fstat` + `read`.
-[[nodiscard]] bool nativeOpenAndStat(za::StringView filename, int& outFd, za::SizeT& outSize)
-{
-    // `open` requires a NUL-terminated path; `StringView` is not guaranteed to be one.
-    const auto path = filename.to<std::string>();
-
-    const int fd = nativeOpenCStr(path.c_str());
-    if (fd < 0)
-        return false;
-
-    if (!nativeStatFd(fd, outSize))
-        return false;
-
-    outFd = fd;
-    return true;
-}
-
-
-////////////////////////////////////////////////////////////
-// Path-native overload: on POSIX, `Path::c_str()` is already a narrow
-// `const char*`, so it can be handed straight to `::open` with no per-call
-// allocation.
-[[nodiscard]] bool nativeOpenAndStat(const za::Path& filename, int& outFd, za::SizeT& outSize)
-{
-    const int fd = nativeOpenCStr(filename.c_str());
 
     if (fd < 0)
         return false;
@@ -336,17 +256,13 @@ inline void nativeClose(int fd)
 
 
 ////////////////////////////////////////////////////////////
-// `Filename` is either `za::StringView` or `const za::Path&`; both
-// resolve to a matching `nativeOpenAndStat` overload above. The Path-taking
-// version skips the UTF-8 → UTF-16 conversion on Windows and skips the
-// `to<std::string>()` allocation on POSIX.
 // `isAppend` is meaningful only when `T == za::Vector<char>`: when true, the
 // file's bytes are appended to `target` (preserving existing content); when
 // false, `target` is replaced. For `za::String` it must be `false` and the
 // behavior is replace. On failure, `target` is left empty (or unchanged if
 // `isAppend`).
-template <typename Filename, typename T>
-bool readFromFileImpl(const Filename& filename, T& target, const bool isAppend)
+template <typename T>
+bool readFromFileImpl(const za::Path& filename, T& target, const bool isAppend)
 {
     ZA_ASSERT(!isAppend || ZA_IS_SAME(T, za::Vector<char>));
 
@@ -423,13 +339,6 @@ bool readFromFileImpl(const Filename& filename, T& target, const bool isAppend)
 namespace za
 {
 ////////////////////////////////////////////////////////////
-bool writeToFile(za::StringView filename, za::StringView contents)
-{
-    return writeToFile(Path{filename}, contents);
-}
-
-
-////////////////////////////////////////////////////////////
 bool writeToFile(const Path& filename, za::StringView contents)
 {
     // Write everything to a new temporary file in the same directory (a rename is only atomic within
@@ -480,20 +389,6 @@ bool writeToFile(const Path& filename, za::StringView contents)
 
 
 ////////////////////////////////////////////////////////////
-bool readFromFile(za::StringView filename, za::String& target)
-{
-    return readFromFileImpl(filename, target, /* isAppend */ false);
-}
-
-
-////////////////////////////////////////////////////////////
-bool readFromFile(za::StringView filename, za::Vector<char>& target)
-{
-    return readFromFileImpl(filename, target, /* isAppend */ false);
-}
-
-
-////////////////////////////////////////////////////////////
 bool readFromFile(const Path& filename, za::String& target)
 {
     return readFromFileImpl(filename, target, /* isAppend */ false);
@@ -504,13 +399,6 @@ bool readFromFile(const Path& filename, za::String& target)
 bool readFromFile(const Path& filename, za::Vector<char>& target)
 {
     return readFromFileImpl(filename, target, /* isAppend */ false);
-}
-
-
-////////////////////////////////////////////////////////////
-bool appendFromFile(za::StringView filename, za::Vector<char>& target)
-{
-    return readFromFileImpl(filename, target, /* isAppend */ true);
 }
 
 

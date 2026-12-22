@@ -8,6 +8,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Config.hpp" // IWYU pragma: keep
 
+#include "Zancle/IO/Path.hpp" // IWYU pragma: export -- lets every kind of string be a file name
+
 #include "Zancle/Vocabulary/EnumClassBitwiseOps.hpp"
 #include "Zancle/Vocabulary/InPlacePImpl.hpp"
 #include "Zancle/Vocabulary/Optional.hpp"
@@ -28,11 +30,6 @@ class StringView;
 template <typename TItem>
 class Vector;
 } // namespace za
-
-namespace za
-{
-class Path;
-}
 
 
 namespace za
@@ -56,12 +53,9 @@ namespace za
 /// regular file, and the new file has default permissions. Concurrent
 /// writers to the same `filename` do not interfere: the last one wins.
 ///
-/// `za::StringView` file names are interpreted as UTF-8.
-///
 /// \return `true` on success; on failure, `filename` is left untouched
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API bool writeToFile(za::StringView filename, za::StringView contents);
 [[nodiscard]] ZA_SYSTEM_API bool writeToFile(const Path& filename, za::StringView contents);
 
 
@@ -72,14 +66,9 @@ namespace za
 /// pipes) are read until EOF. On Windows, a named pipe must be closed by its
 /// server for that: it is an error if the server disconnects it.
 ///
-/// `za::StringView` file names are interpreted as UTF-8, and must not point
-/// into `target`, which is cleared before the file is opened.
-///
 /// \return `true` on success; on failure, `target` is left empty
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API bool readFromFile(za::StringView filename, za::String& target);
-[[nodiscard]] ZA_SYSTEM_API bool readFromFile(za::StringView filename, za::Vector<char>& target);
 [[nodiscard]] ZA_SYSTEM_API bool readFromFile(const Path& filename, za::String& target);
 [[nodiscard]] ZA_SYSTEM_API bool readFromFile(const Path& filename, za::Vector<char>& target);
 
@@ -93,11 +82,7 @@ namespace za
 /// Skips zero-init via `unsafeSetSize`. On failure, `target` keeps its
 /// original contents and size (its capacity may have grown).
 ///
-/// A `za::StringView` file name must not point into `target`, whose storage
-/// may be reallocated.
-///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API bool appendFromFile(za::StringView filename, za::Vector<char>& target);
 [[nodiscard]] ZA_SYSTEM_API bool appendFromFile(const Path& filename, za::Vector<char>& target);
 
 
@@ -107,7 +92,7 @@ namespace za
 /// The buffer is recycled across calls on the same thread so its capacity
 /// grows monotonically toward the largest file ever loaded; subsequent loads
 /// of the same or smaller size do not allocate. Intended primarily as the
-/// destination passed to `readFromFile(StringView, za::Vector<char>&)` in
+/// destination passed to `readFromFile(const Path&, za::Vector<char>&)` in
 /// resource-loading code paths.
 ///
 /// \warning This API is **NOT re-entrant**. The returned reference must be

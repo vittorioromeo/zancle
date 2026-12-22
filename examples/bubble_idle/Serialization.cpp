@@ -1254,7 +1254,7 @@ bool saveProfileToFile(const Profile& profile, const char* filename)
 
     doRotatingBackup(filename);
 
-    if (!za::writeToFile(za::StringView{filename}, serializeToJsonString(profile, /* pretty */ false)))
+    if (!za::writeToFile(filename, serializeToJsonString(profile, /* pretty */ false)))
     {
         za::printLn("Failed to save profile to file '{}' (writeToFile failed)", filename);
         return false;
@@ -1275,7 +1275,7 @@ bool loadProfileFromFile(Profile& profile, const char* filename)
 
     za::String contents;
 
-    if (!za::readFromFile(za::StringView{filename}, contents))
+    if (!za::readFromFile(filename, contents))
         return fail("readFromFile failed");
 
     cJSON* const parsed = cJSON_Parse(contents.cStr());
@@ -1311,7 +1311,7 @@ bool saveGameConstantsToFile(const GameConstants& gameConstants, const char* fil
 
     doRotatingBackup(filename);
 
-    if (!za::writeToFile(za::StringView{filename}, serializeToJsonString(gameConstants, /* pretty */ true)))
+    if (!za::writeToFile(filename, serializeToJsonString(gameConstants, /* pretty */ true)))
     {
         za::printLn("Failed to save game constants to file '{}' (writeToFile failed)", filename);
         return false;
@@ -1332,7 +1332,7 @@ bool loadGameConstantsFromFile(GameConstants& gameConstants, const char* filenam
 
     za::String contents;
 
-    if (!za::readFromFile(za::StringView{filename}, contents))
+    if (!za::readFromFile(filename, contents))
         return fail("readFromFile failed");
 
     cJSON* const parsed = cJSON_Parse(contents.cStr());
@@ -1358,7 +1358,7 @@ bool savePlaythroughToFile(const Playthrough& playthrough, const char* filename)
 
     doRotatingBackup(filename);
 
-    if (!za::writeToFile(za::StringView{filename}, serializeToJsonString(playthrough, /* pretty */ false)))
+    if (!za::writeToFile(filename, serializeToJsonString(playthrough, /* pretty */ false)))
     {
         za::printLn("Failed to save playthrough to file '{}' (writeToFile failed)", filename);
         return false;
@@ -1426,7 +1426,7 @@ za::StringView loadPlaythroughFromFile(Playthrough& playthrough, const char* fil
 
     za::String contents;
 
-    if (!za::readFromFile(za::StringView{filename}, contents))
+    if (!za::readFromFile(filename, contents))
         return fail("readFromFile failed");
 
     cJSON* const parsed = cJSON_Parse(contents.cStr());
