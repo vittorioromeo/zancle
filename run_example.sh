@@ -33,6 +33,8 @@ export ASAN_SYMBOLIZER_PATH="/opt/emscripten-llvm/bin/llvm-symbolizer"
 
 if [[ "$basepwd" == *emcc* ]]; then
     # --- Emscripten path ---
+    source "$script_dir/emscripten/emrun.sh"
+
     ninja "$target" || exit 1
 
     # Stage coi-serviceworker.js next to the html so the page can register
@@ -56,15 +58,7 @@ if [[ "$basepwd" == *emcc* ]]; then
 
     [ -n "${DEBUGGER:-}" ] && echo "Note: DEBUGGER ignored for Emscripten builds." >&2
 
-    # Kill any previous emrun server
-    if command -v taskkill &>/dev/null; then
-        taskkill //F //IM python3.exe 2>/dev/null
-        taskkill //F //IM python.exe 2>/dev/null
-    else
-        killall python3 2>/dev/null
-    fi
-
-    emrun "$found" "${@:2}" &
+    run_emrun "$found" "${@:2}" &
 else
     # --- Native path ---
     [ -f compile_commands.json ] && cp compile_commands.json ..
