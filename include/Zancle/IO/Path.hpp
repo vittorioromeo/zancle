@@ -68,6 +68,11 @@ namespace za
 /// `to<std::string>()` / `to<za::String>()`. (Unlike `std::filesystem::path`, which
 /// uses the ANSI code page on Windows with MSVC and libc++.)
 ///
+/// Text that is not valid Unicode is not an error: its invalid parts become U+FFFD
+/// when it is converted to the encoding of the OS (UTF-16 on Windows, UTF-8
+/// elsewhere), so the path names another file than intended. Text that already has
+/// that encoding is kept as it is, as the OS allows such file names.
+///
 /// All filesystem operations are non-throwing: `bool` results signal success or
 /// failure, and operations that ask the OS for a `Path` (`getAbsolute`, `getTempDirectory`,
 /// ...) return `za::Optional<Path>` so its errors can be propagated without exceptions.

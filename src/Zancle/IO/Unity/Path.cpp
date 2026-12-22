@@ -55,78 +55,82 @@ namespace
 
 
 ////////////////////////////////////////////////////////////
-/// \brief `std::filesystem::path` from `size` bytes of UTF-8 at `data`
+/// \brief `size` units of text at `data` as a string of type `T`
 ///
-/// `std::filesystem::path`'s own `char` constructors use the "native narrow
-/// encoding", which is the ANSI code page on Windows with MSVC and libc++
-/// (but UTF-8 with libstdc++). Going through `char8_t` means UTF-8 everywhere.
-/// Elsewhere the native narrow encoding is used verbatim (bytes, UTF-8 in
-/// practice), so that non-UTF-8 file names still round-trip.
+/// Both are UTF-8, UTF-16, or UTF-32, depending on their character sizes.
+///
+/// `std::filesystem::path`'s own conversions throw if the text is not valid
+/// Unicode, and read `char` as the ANSI code page on Windows with MSVC and
+/// libc++. The invalid parts are converted to U+FFFD here (and kept if both
+/// encodings are the same, as no conversion is needed).
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] std::filesystem::path fsPathFromUtf8(const char* const data, const za::SizeT size)
+template <typename T, typename SourceChar>
+[[nodiscard]] T convertText(const SourceChar* const data, const za::SizeT size)
 {
-#ifdef ZA_SYSTEM_WINDOWS
-    const auto* const begin = reinterpret_cast<const char8_t*>(data);
-    return std::filesystem::path(begin, begin + size);
-#else
-    return std::filesystem::path(data, data + size);
-#endif
-}
+    using Char = typename T::value_type;
 
-
-////////////////////////////////////////////////////////////
-/// \brief Contents of `path` as a string of type `T`: UTF-8, UTF-16, or UTF-32 depending on its character size
-///
-/// `std::filesystem::path`'s own conversions throw if the path is not valid
-/// Unicode, but file names can contain unpaired surrogates on Windows, and any
-/// bytes elsewhere. The invalid parts are converted to U+FFFD here (and kept
-/// if `T` has the native encoding, as no conversion is needed).
-///
-////////////////////////////////////////////////////////////
-template <typename T>
-[[nodiscard]] T fsPathToString(const std::filesystem::path& path)
-{
-    using Char       = typename T::value_type;
-    using NativeChar = std::filesystem::path::value_type;
-
-    const NativeChar* const begin = path.native().data();
-    const za::SizeT         size  = path.native().size();
-
-    // Only UTF-16 to UTF-8 needs more units than the source: at most 3 per unit, but 1 for ASCII. Counting
-    // these exactly keeps short names in the small-string buffer, and long ones free of unused capacity.
+    // Only a conversion to smaller units needs more of them than the source: at most 4 bytes per character, but
+    // 1 unit for ASCII. Counting these exactly keeps short names in the small-string buffer.
     za::SizeT maxResultSize = size;
 
-    if constexpr (sizeof(Char) < sizeof(NativeChar))
+    if constexpr (sizeof(Char) < sizeof(SourceChar))
         for (za::SizeT i = 0u; i < size; ++i)
-            maxResultSize += static_cast<char32_t>(begin[i]) < 0x80u ? 0u : 2u;
+            maxResultSize += static_cast<char32_t>(data[i]) < 0x80u ? 0u : 4u / sizeof(Char) - 1u;
 
     T result;
     result.resize(maxResultSize);
 
-    if constexpr (sizeof(Char) == sizeof(NativeChar))
+    if constexpr (sizeof(Char) == sizeof(SourceChar))
     {
-        ZA_MEMCPY(result.data(), begin, size * sizeof(Char));
+        ZA_MEMCPY(result.data(), data, size * sizeof(Char));
     }
     else
     {
-        const NativeChar* const end = begin + size;
+        const SourceChar*       it        = data;
+        const SourceChar* const end       = data + size;
+        Char*                   resultEnd = result.data();
 
-#ifdef ZA_SYSTEM_WINDOWS
-        const Char* const resultEnd = za::Utf<sizeof(Char) * 8u>::fromWide(begin, end, result.data());
-#else
-        const Char* resultEnd = nullptr;
+        while (it != end)
+        {
+            char32_t codepoint = 0u;
+            it = za::Utf<sizeof(SourceChar) * 8u>::decode(it, end, codepoint, za::priv::replacementCharacter);
 
-        if constexpr (ZA_IS_SAME(Char, wchar_t))
-            resultEnd = za::Utf8::toWide(begin, end, result.data(), static_cast<wchar_t>(za::priv::replacementCharacter));
-        else
-            resultEnd = za::Utf8::toUtf32(begin, end, result.data());
-#endif
+            if constexpr (ZA_IS_SAME(Char, wchar_t))
+                resultEnd = za::priv::encodeWideImpl(codepoint, resultEnd, L'\0');
+            else
+                resultEnd = za::Utf<sizeof(Char) * 8u>::encode(codepoint, resultEnd, 0u);
+        }
 
         result.resize(static_cast<za::SizeT>(resultEnd - result.data()));
     }
 
     return result;
+}
+
+
+////////////////////////////////////////////////////////////
+/// \brief `std::filesystem::path` from `size` units of text at `data`
+///
+/// Text in the native encoding is used verbatim, so that every file name the
+/// OS allows (unpaired surrogates on Windows, any bytes elsewhere) can be opened.
+///
+////////////////////////////////////////////////////////////
+template <typename Char>
+[[nodiscard]] std::filesystem::path fsPathFromText(const Char* const data, const za::SizeT size)
+{
+    if constexpr (ZA_IS_SAME(Char, std::filesystem::path::value_type))
+        return std::filesystem::path(data, data + size);
+    else
+        return std::filesystem::path(convertText<std::filesystem::path::string_type>(data, size));
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
+[[nodiscard]] T fsPathToString(const std::filesystem::path& path)
+{
+    return convertText<T>(path.native().data(), path.native().size());
 }
 
 
@@ -280,19 +284,19 @@ Path::Path(int, void* fsPath) : m_impl{ZA_MOVE(*static_cast<std::filesystem::pat
 
 
 ////////////////////////////////////////////////////////////
-Path::Path(int, const char* data, const za::SizeT size) : m_impl{fsPathFromUtf8(data, size)}
+Path::Path(int, const char* data, const za::SizeT size) : m_impl{fsPathFromText(data, size)}
 {
 }
 
 
 ////////////////////////////////////////////////////////////
-Path::Path(int, const wchar_t* data, const za::SizeT size) : m_impl{std::filesystem::path(data, data + size)}
+Path::Path(int, const wchar_t* data, const za::SizeT size) : m_impl{fsPathFromText(data, size)}
 {
 }
 
 
 ////////////////////////////////////////////////////////////
-Path::Path(int, const char32_t* data, const za::SizeT size) : m_impl{std::filesystem::path(data, data + size)}
+Path::Path(int, const char32_t* data, const za::SizeT size) : m_impl{fsPathFromText(data, size)}
 {
 }
 
