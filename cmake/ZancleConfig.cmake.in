@@ -16,8 +16,8 @@
 #   find_package(Zancle 3 COMPONENTS ...)   # any 3.x version
 #   find_package(Zancle 3.0.1 COMPONENTS ...) # version 3.0.1 or greater with the same major version
 #
-# By default, the dynamic libraries of Zancle will be found. To find the static ones instead,
-# you must set the ZA_STATIC_LIBRARIES variable to ON before calling find_package(Zancle ...).
+# If both the shared and the static libraries of Zancle are installed, the shared ones will be found. To find the
+# static ones instead, you must set the ZA_STATIC_LIBRARIES variable to ON before calling find_package(Zancle ...).
 # You don't need to deal with Zancle's dependencies when linking your targets against Zancle libraries,
 # they will all be configured automatically, even if you use Zancle static libraries.
 # example:
@@ -131,7 +131,7 @@ endif()
 list(REMOVE_DUPLICATES FIND_ZANCLE_COMPONENTS_SORTED)
 
 # Choose which target definitions must be imported
-if(ZA_STATIC_LIBRARIES)
+if(ZA_STATIC_LIBRARIES OR (NOT DEFINED ZA_STATIC_LIBRARIES AND NOT EXISTS "${CMAKE_CURRENT_LIST_DIR}/ZancleSystemSharedTargets.cmake"))
     set(ZA_IS_FRAMEWORK_INSTALL "@ZA_BUILD_FRAMEWORKS@")
     if(ZA_IS_FRAMEWORK_INSTALL)
         message(WARNING "Static frameworks are not supported by Zancle. Clear cache entries, \
@@ -146,7 +146,10 @@ endif()
 set(Zancle_FOUND ON)
 
 # Only configure dependencies if we are static linking
-if(ZA_STATIC_LIBRARIES)
+if(config_name STREQUAL "Static")
+    # The libraries that were built with Zancle have their packages next to this one, or in `<prefix>/cmake` (SDL with MSVC)
+    set(ZA_BUNDLED_PACKAGE_PATHS "${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_CURRENT_LIST_DIR}/../../..")
+
     # Look for dependencies in "reverse order"
     # This is due to the fact that among other things, resolving the
     # X11 dependency will break our own find_package(Freetype CONFIG)

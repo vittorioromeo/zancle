@@ -12,6 +12,11 @@ set(SDL_EXAMPLES OFF)
 
 set(SDL_CCACHE ON)
 
+# Users of the static libraries link SDL too, the shared zancle-window contains it
+if(NOT BUILD_SHARED_LIBS)
+    set(SDL_INSTALL ON)
+endif()
+
 set(SDL_AUDIO OFF)
 set(SDL_CAMERA OFF)
 set(SDL_DIALOG OFF)
@@ -81,7 +86,7 @@ zancle_add_library(Window
                  DEPENDENCIES "Dependencies.cmake.in")
 
 # SDL3
-target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE $<BUILD_INTERFACE:SDL3::SDL3> Zancle::GLUtils)
+target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE SDL3::SDL3 Zancle::GLUtils)
 
 
 target_link_libraries(zancle-window PRIVATE $<BUILD_INTERFACE:zancle-glad-headers>)

@@ -2,11 +2,4 @@ list(APPEND CMAKE_MODULE_PATH ${CMAKE_CURRENT_LIST_DIR})
 
 include(CMakeFindDependencyMacro)
 
-# When installing, save whether Zancle was built using system dependencies.
-set(ZA_BUILT_USING_SYSTEM_DEPS @ZA_USE_SYSTEM_DEPS@)
-
-if(ZA_BUILT_USING_SYSTEM_DEPS)
-    find_dependency(MbedTLS)
-else()
-    find_dependency(MbedTLS CONFIG PATHS "${CMAKE_CURRENT_LIST_DIR}/../../../" NO_DEFAULT_PATH)
-endif()
+find_dependency(MbedTLS CONFIG PATHS ${ZA_BUNDLED_PACKAGE_PATHS} NO_DEFAULT_PATH)
