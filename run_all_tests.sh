@@ -24,6 +24,7 @@ if [[ "$basepwd" == *emcc* ]]; then
         Base
         GLUtils
         Graphics
+        ImGui
         Network
         System
         Window

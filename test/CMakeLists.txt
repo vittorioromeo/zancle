@@ -44,6 +44,7 @@ add_subdirectory(Audio)
 add_subdirectory(Base)
 add_subdirectory(GLUtils)
 add_subdirectory(Graphics)
+add_subdirectory(ImGui)
 add_subdirectory(Network)
 add_subdirectory(System)
 add_subdirectory(Window)
@@ -60,6 +61,7 @@ if(ZA_OS_ANDROID AND DEFINED ENV{LIBCXX_SHARED_SO})
         adb push $<TARGET_FILE:test-zancle-audio>       ${TARGET_DIR}\n\
         adb push $<TARGET_FILE:test-zancle-base>        ${TARGET_DIR}\n\
         adb push $<TARGET_FILE:test-zancle-graphics>    ${TARGET_DIR}\n\
+        adb push $<TARGET_FILE:test-zancle-imgui>       ${TARGET_DIR}\n\
         adb push $<TARGET_FILE:test-zancle-network>     ${TARGET_DIR}\n\
         adb push $<TARGET_FILE:test-zancle-system>      ${TARGET_DIR}\n\
         adb push $<TARGET_FILE:test-zancle-glutils>     ${TARGET_DIR}\n\
@@ -140,7 +142,7 @@ if(ZA_RUNTESTS_PARALLEL EQUAL 0)
     set(ZA_RUNTESTS_PARALLEL 1)
 endif()
 
-add_custom_target(runtests DEPENDS test-zancle-base test-zancle-system test-zancle-glutils test-zancle-window test-zancle-graphics test-zancle-network test-zancle-audio)
+add_custom_target(runtests DEPENDS test-zancle-base test-zancle-system test-zancle-glutils test-zancle-window test-zancle-graphics test-zancle-imgui test-zancle-network test-zancle-audio)
 
 add_custom_command(TARGET runtests
                    COMMENT "Run tests"

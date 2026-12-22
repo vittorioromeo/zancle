@@ -8,7 +8,7 @@
 //
 // This header is injected into Dear ImGui via the
 // `IMGUI_USER_CONFIG` compile definition (set by the
-// `zancle-imgui` CMake target). It does three things:
+// `zancle-imgui` CMake target). It does four things:
 //
 //   1. Wires `IM_ASSERT` into Zancle's assertion macro.
 //   2. Defines `IM_VEC2_CLASS_EXTRA` and `IM_VEC4_CLASS_EXTRA`
@@ -16,6 +16,7 @@
 //      `za::Vec2<T>` and `za::Color`.
 //   3. Enables Dear ImGui's `ImVec2`/`ImVec4` math operators by
 //      defining `IMGUI_DEFINE_MATH_OPERATORS`.
+//   4. Makes the vertex indices 32-bit by defining `ImDrawIdx`.
 //
 // User code does not need to include this file directly: it is
 // pulled in transitively by `IncludeImGui.hpp` and
@@ -89,6 +90,13 @@
 // Enable math operators (`+`, `-`, `*`, `/`) on `ImVec2` / `ImVec4`
 ////////////////////////////////////////////////////////////
 #define IMGUI_DEFINE_MATH_OPERATORS
+
+
+////////////////////////////////////////////////////////////
+// With the default 16-bit indices, a window can only have 65535 vertices, as the
+// renderer backend sticks to OpenGL ES 3.0, which cannot draw with vertex offsets
+////////////////////////////////////////////////////////////
+#define ImDrawIdx unsigned int
 
 
 ////////////////////////////////////////////////////////////

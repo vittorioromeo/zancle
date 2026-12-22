@@ -584,10 +584,10 @@ function(zancle_add_test target)
     add_executable(${target} ${THIS_SOURCES})
     target_link_libraries(${target} PRIVATE ${THIS_DEPENDS} zancle-test-main)
 
-    # Emscripten: graphics/audio tests need the .html shell for GL/audio
+    # Emscripten: graphics/imgui/audio tests need the .html shell for GL/audio
     # context; everything else can run headless as a .js bundle.
     if(ZA_OS_EMSCRIPTEN)
-        if (${target} STREQUAL "test-zancle-graphics" OR ${target} STREQUAL "test-zancle-audio")
+        if (${target} MATCHES "^test-zancle-(graphics|imgui|audio)$")
             set_target_properties(${target} PROPERTIES SUFFIX ".html")
         else()
             set_target_properties(${target} PROPERTIES SUFFIX ".js")
@@ -649,7 +649,7 @@ function(zancle_add_test target)
         # such tests a shared CTest resource lock so `ctest --parallel` never
         # runs two of them at the same time, while non-display tests keep
         # running concurrently.
-        if(${target} STREQUAL "test-zancle-graphics" OR ${target} STREQUAL "test-zancle-window")
+        if(${target} MATCHES "^test-zancle-(graphics|imgui|window)$")
             set_tests_properties(${target} PROPERTIES RESOURCE_LOCK "display")
         endif()
     endif()
