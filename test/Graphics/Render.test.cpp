@@ -1672,9 +1672,7 @@ void main()
             CHECK(image.getPixel({30, 20}) == za::Color::Blue);
         }
 
-        SECTION("A texture uniform and the current texture replace each other at the same location")
-        {
-            constexpr auto sampleFragSource = R"glsl(
+        constexpr auto sampleFragSource = R"glsl(
 layout(location = 2) uniform sampler2D za_u_texture;
 
 layout(location = 0) out vec4 za_fragColor;
@@ -1685,9 +1683,50 @@ void main()
 }
 )glsl";
 
-            const auto makeTexture = [](const za::Color color)
-            { return za::Texture::loadFromImage(za::Image::create({4u, 4u}, color).value()).value(); };
+        const auto makeTexture = [](const za::Color color)
+        { return za::Texture::loadFromImage(za::Image::create({4u, 4u}, color).value()).value(); };
 
+        SECTION("Shaders sample the new contents of a texture uniform that was assigned to")
+        {
+            auto rtA = za::RenderTexture::create({40, 40}).value();
+            auto rtB = za::RenderTexture::create({40, 40}).value();
+
+            auto texture = makeTexture(za::Color::Red);
+            auto shader  = za::Shader::loadFromMemory({.fragmentCode = sampleFragSource}).value();
+            REQUIRE(shader.setUniform(shader.getUniformLocation("za_u_texture").value(), texture));
+
+            const auto drawnColor = [&](za::RenderTexture& rt)
+            {
+                rt.clear(za::Color::Black);
+                rt.draw(za::RectangleShape{{.size = {40.f, 40.f}}}, za::RenderStates{.shader = &shader});
+                rt.display();
+
+                return rt.getTexture().copyToImage().getPixel({20, 20});
+            };
+
+            // Without another target in between, nothing else makes the target bind the shader again
+            CHECK(drawnColor(rtA) == za::Color::Red);
+
+            texture = makeTexture(za::Color::Blue);
+            CHECK(drawnColor(rtA) == za::Color::Blue);
+            CHECK(drawnColor(rtB) == za::Color::Blue);
+
+            // Every target notices, not only the first one that draws
+            texture = makeTexture(za::Color::Green);
+            CHECK(drawnColor(rtB) == za::Color::Green);
+            CHECK(drawnColor(rtA) == za::Color::Green);
+
+            {
+                auto other = makeTexture(za::Color::Yellow);
+                texture.swap(other);
+            }
+
+            CHECK(drawnColor(rtA) == za::Color::Yellow);
+            CHECK(drawnColor(rtB) == za::Color::Yellow);
+        }
+
+        SECTION("A texture uniform and the current texture replace each other at the same location")
+        {
             auto       rt     = za::RenderTexture::create({40, 40}).value();
             const auto red    = makeTexture(za::Color::Red);
             auto       shader = za::Shader::loadFromMemory({.fragmentCode = sampleFragSource}).value();

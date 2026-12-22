@@ -375,6 +375,12 @@ namespace za
 ////////////////////////////////////////////////////////////
 struct Shader::Impl
 {
+    struct TextureUniform
+    {
+        const Texture* texture;
+        unsigned int   cacheId; //!< `Texture::m_cacheId` when the `m_bindId` of the shader was renewed last
+    };
+
     unsigned int shaderProgram; //!< OpenGL identifier for the program
 
     // NOLINTNEXTLINE(cppcoreguidelines-use-default-member-init, modernize-use-default-member-init)
@@ -383,7 +389,7 @@ struct Shader::Impl
     // Plain unsynchronized map: `za::Shader` is single-thread-affine. The program object is a
     // shared GL resource, but the map is CPU-side bookkeeping mutated by `setUniform(loc, Texture&)`
     // and read by `bindTextures()`. Sharing a Shader across threads would race on this container.
-    mutable ankerl::unordered_dense::map<int, const Texture*> textures; //!< Texture variables in the shader, mapped to their location
+    mutable ankerl::unordered_dense::map<int, TextureUniform> textures; //!< Texture variables in the shader, mapped to their location
 
     explicit Impl(unsigned int theShaderProgram) : shaderProgram{theShaderProgram}, currentTexture{-1}
     {
@@ -781,7 +787,7 @@ bool Shader::setUniform(UniformLocation location, const Texture& texture) const
     if (auto* const it = m_impl->textures.find(location.m_value); it != m_impl->textures.end())
     {
         // Location already used, just replace the texture
-        it->second = &texture;
+        it->second = {&texture, texture.m_cacheId};
         return true;
     }
 
@@ -794,7 +800,7 @@ bool Shader::setUniform(UniformLocation location, const Texture& texture) const
         return false;
     }
 
-    m_impl->textures[location.m_value] = &texture;
+    m_impl->textures[location.m_value] = {&texture, texture.m_cacheId};
 
     if (m_impl->currentTexture == location.m_value)
         m_impl->currentTexture = -1;
@@ -1069,7 +1075,7 @@ void Shader::bindTextures() const
         glCheck(glUniform1i(it->first, index));
         glCheck(glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(index)));
 
-        it->second->bind();
+        it->second.texture->bind();
         ++it;
     }
 
@@ -1079,6 +1085,23 @@ void Shader::bindTextures() const
     // Bind the special `CurrentTexture` sampler to texture unit 0, if set
     if (m_impl->currentTexture != -1)
         glCheck(glUniform1i(m_impl->currentTexture, 0));
+}
+
+
+////////////////////////////////////////////////////////////
+void Shader::renewBindIdIfTexturesChanged() const
+{
+    bool changed = false;
+
+    for (auto& [location, uniform] : m_impl->textures)
+        if (uniform.cacheId != uniform.texture->m_cacheId)
+        {
+            uniform.cacheId = uniform.texture->m_cacheId;
+            changed         = true;
+        }
+
+    if (changed)
+        m_bindId = nextBindId.fetchAddRelaxed(1u);
 }
 
 } // namespace za

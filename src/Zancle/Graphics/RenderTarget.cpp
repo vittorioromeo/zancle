@@ -1423,6 +1423,8 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
 
     // Update shader. `setUniform(loc, texture)` / `setUniform(loc, CurrentTexture)`
     // only record CPU-side state and change `m_bindId`: the GL work happens in `bind`.
+    usedShader.renewBindIdIfTexturesChanged();
+
     if (m_impl->cache.lastShaderBindId != usedShader.m_bindId)
     {
         usedShader.bind();

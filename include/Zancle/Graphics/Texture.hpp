@@ -489,6 +489,7 @@ private:
     friend class Text;
     friend class RenderTexture;
     friend class RenderTarget;
+    friend class Shader;
 
 public:
     ////////////////////////////////////////////////////////////
