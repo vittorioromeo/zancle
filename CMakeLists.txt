@@ -31,6 +31,11 @@ set(VERSION_IS_RELEASE OFF)
 # Platform + compiler detection
 include(cmake/Config.cmake)
 
+# The program and `zancle-imgui` would each get their own copy of Dear ImGui, and clang-cl rejects some exported classes.
+if(ZA_OS_WINDOWS AND BUILD_SHARED_LIBS)
+    message(FATAL_ERROR "Zancle cannot be built as DLLs: on Windows it is only available as static libraries. Set BUILD_SHARED_LIBS to OFF.")
+endif()
+
 # we use the paths from the cmake GNUInstallDirs module as defaults
 # you can override these if you like
 # https://cmake.org/cmake/help/latest/module/GNUInstallDirs.html
@@ -145,11 +150,6 @@ endif()
 if(ZA_OS_WINDOWS)
     zancle_set_option(ZA_USE_STATIC_STD_LIBS OFF BOOL "ON to statically link to the standard libraries, OFF to use them as DLLs")
 
-    # the following combination of flags is not valid
-    if(BUILD_SHARED_LIBS AND ZA_USE_STATIC_STD_LIBS)
-        message(FATAL_ERROR "BUILD_SHARED_LIBS and ZA_USE_STATIC_STD_LIBS cannot be used together")
-    endif()
-
     zancle_set_option(ZA_USE_MESA3D OFF BOOL "ON to use the Mesa 3D graphics library for rendering, OFF to use the system provided library for rendering")
 
     include(cmake/Mesa3D.cmake)
@@ -214,7 +214,7 @@ if(ZA_ENABLE_HARDENING_FLAGS AND NOT MSVC)
 endif()
 
 # Output directory + IDE folders
-# set the output directory for Zancle DLLs and executables
+# set the output directory for executables
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 
 # enable project folders

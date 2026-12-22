@@ -1815,10 +1815,7 @@ TEST_CASE("[Base] za::String assignment that fails to allocate leaves the string
 
     CHECK(threw == stopFailingAllocations());
     CHECK(s == (threw ? za::StringView{original} : longer.toStringView()));
-
-    #if defined(ZA_STATIC) || !defined(_WIN32)
-    CHECK(threw); // a Windows DLL keeps its own `operator new`
-    #endif
+    CHECK(threw);
 }
 
 #endif

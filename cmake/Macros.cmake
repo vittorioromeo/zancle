@@ -177,52 +177,10 @@ function(_zancle_apply_pch target)
     target_link_libraries(${target} PRIVATE Threads::Threads)
 endfunction()
 
-# Windows shared-library .rc resource generation, prefix/suffix tweaks.
-function(_zancle_apply_windows_rc target module)
-    if(NOT (BUILD_SHARED_LIBS AND NOT THIS_STATIC AND ZA_OS_WINDOWS))
-        return()
-    endif()
-
-    set_target_properties(${target} PROPERTIES
-        DEBUG_POSTFIX -d
-        SUFFIX        "-${PROJECT_VERSION_MAJOR}${CMAKE_SHARED_LIBRARY_SUFFIX}"
-    )
-
-    # fill in template variables for resource.rc.in
-    string(TIMESTAMP RC_CURRENT_YEAR "%Y")
-    set(RC_MODULE_NAME "${module}")
-    set(RC_VERSION_SUFFIX "")           # Add something like the git revision short SHA-1 in the future
-    set(RC_PRERELEASE "0")              # Set to 1 to mark the DLL as a pre-release DLL
-    set(RC_TARGET_NAME "${target}")
-    set(RC_TARGET_FILE_NAME_SUFFIX "-${PROJECT_VERSION_MAJOR}${CMAKE_SHARED_LIBRARY_SUFFIX}")
-
-    configure_file(
-        "${PROJECT_SOURCE_DIR}/tools/windows/resource.rc.in"
-        "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc"
-        @ONLY
-    )
-
-    target_sources(${target} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc")
-
-    # resource.rc.in checks DEBUG for the debug flag and the "-d" in the file name
-    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/${target}.rc" PROPERTIES COMPILE_DEFINITIONS $<$<CONFIG:Debug>:DEBUG>)
-
-    # gcc/clang on Windows: strip "lib" prefix and use .a for import libs
-    if(ZA_COMPILER_GCC OR ZA_COMPILER_CLANG)
-        set_target_properties(${target} PROPERTIES
-            PREFIX        ""
-            IMPORT_SUFFIX ".a"
-        )
-    endif()
-endfunction()
-
 # DEBUG_POSTFIX/RELEASE_POSTFIX, SOVERSION/VERSION, IDE folder, stdlib selection.
 function(_zancle_apply_postfix_and_version target)
-    # Windows shared builds already set DEBUG_POSTFIX in _zancle_apply_windows_rc.
     if(BUILD_SHARED_LIBS AND NOT THIS_STATIC)
-        if(NOT ZA_OS_WINDOWS)
-            set_target_properties(${target} PROPERTIES DEBUG_POSTFIX -d)
-        endif()
+        set_target_properties(${target} PROPERTIES DEBUG_POSTFIX -d)
     else()
         set_target_properties(${target} PROPERTIES
             DEBUG_POSTFIX          -s-d
@@ -280,31 +238,23 @@ function(_zancle_apply_pdb target)
         set(pdb_postfix "")
     endif()
 
-    if(BUILD_SHARED_LIBS AND NOT THIS_STATIC)
-        # DLLs use the linker PDB.
+    if(NOT ${target} STREQUAL "zancle-main")
+        string(PREPEND pdb_postfix "-s")
+    endif()
+
+    # Static libs have no linker PDB; use the compiler PDB.
+    if(ZA_ENABLE_PCH)
+        # PCH reuse forces the PDB name to match the reused target.
+        message(VERBOSE "overriding PDB name for '${target}' with \"zancle-system\" due to PCH being enabled")
         set_target_properties(${target} PROPERTIES
-            PDB_NAME             "${target}${pdb_postfix}"
-            PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
+            COMPILE_PDB_NAME             "zancle-system"
+            COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
         )
     else()
-        if(NOT ${target} STREQUAL "zancle-main")
-            string(PREPEND pdb_postfix "-s")
-        endif()
-
-        if(ZA_ENABLE_PCH)
-            # PCH reuse forces the PDB name to match the reused target.
-            message(VERBOSE "overriding PDB name for '${target}' with \"zancle-system\" due to PCH being enabled")
-            set_target_properties(${target} PROPERTIES
-                COMPILE_PDB_NAME             "zancle-system"
-                COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
-            )
-        else()
-            # Static libs have no linker PDB; use the compiler PDB.
-            set_target_properties(${target} PROPERTIES
-                COMPILE_PDB_NAME             "${target}${pdb_postfix}"
-                COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
-            )
-        endif()
+        set_target_properties(${target} PROPERTIES
+            COMPILE_PDB_NAME             "${target}${pdb_postfix}"
+            COMPILE_PDB_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/lib"
+        )
     endif()
 endfunction()
 
@@ -339,13 +289,11 @@ function(_zancle_install_and_export target module)
 
     if(ZA_BUILD_FRAMEWORKS)
         install(TARGETS ${target} EXPORT Zancle${module}${config_name}Targets
-                RUNTIME   DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT bin
                 LIBRARY   DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT bin
                 ARCHIVE   DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT devel
                 FRAMEWORK DESTINATION "."                     COMPONENT bin)
     else()
         install(TARGETS ${target} EXPORT Zancle${module}${config_name}Targets
-                RUNTIME   DESTINATION ${CMAKE_INSTALL_BINDIR}      COMPONENT bin
                 LIBRARY   DESTINATION ${CMAKE_INSTALL_LIBDIR}      COMPONENT bin
                 ARCHIVE   DESTINATION ${CMAKE_INSTALL_LIBDIR}      COMPONENT devel
                 FRAMEWORK DESTINATION "."                          COMPONENT bin
@@ -404,7 +352,6 @@ macro(zancle_add_library module)
 
     _zancle_create_module_target(${target} ${module})
     _zancle_apply_pch(${target})
-    _zancle_apply_windows_rc(${target} ${module})
     _zancle_apply_postfix_and_version(${target})
     _zancle_apply_apple_packaging(${target})
     _zancle_apply_pdb(${target})
