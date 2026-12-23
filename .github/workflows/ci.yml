@@ -116,7 +116,9 @@ jobs:
           export SDL_VIDEODRIVER=x11
           # Otherwise UBSan only prints what it finds, and the test passes.
           export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+          # Without `-noreset`, the X server restarts whenever its last client
+          # disconnects, and refuses the connection of the next test meanwhile.
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -noreset" \
             ctest --test-dir build_${{ matrix.preset }} \
                   --output-on-failure \
                   --no-tests=error \
