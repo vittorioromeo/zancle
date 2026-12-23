@@ -988,6 +988,18 @@ private:
     void setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& states);
 
     ////////////////////////////////////////////////////////////
+    /// \brief Make the next uploads of the built-in uniforms of `usedShader` take effect in the current GL context
+    ///
+    /// After another context changed the uniforms, some drivers (e.g. Mesa)
+    /// keep the old values in a context that already drew with the program,
+    /// even if the program is bound again. An upload makes them use the new
+    /// ones, but Mesa may ignore it if the program has that value already:
+    /// upload values that are never used first.
+    ///
+    ////////////////////////////////////////////////////////////
+    void invalidateBuiltInUniforms(const Shader& usedShader);
+
+    ////////////////////////////////////////////////////////////
     /// \brief Setup environment for drawing: MVP matrix
     ///
     /// Uploads are deduplicated against `usedShader`'s shadow of the last
@@ -997,23 +1009,18 @@ private:
     /// \param renderStatesTransform Transform to use for the MVP matrix
     /// \param viewTransform         View transform to use for the MVP matrix
     /// \param usedShader            Shader whose built-in MVP uniforms are updated
-    /// \param forceUpload           Upload the values even if they are the last uploaded ones
     ///
     ////////////////////////////////////////////////////////////
-    void setupDrawMVP(const Transform& renderStatesTransform,
-                      const Transform& viewTransform,
-                      const Shader&    usedShader,
-                      bool             forceUpload);
+    void setupDrawMVP(const Transform& renderStatesTransform, const Transform& viewTransform, const Shader& usedShader);
 
     ////////////////////////////////////////////////////////////
     /// \brief Setup environment for drawing: texture
     ///
-    /// \param states      Render states to use for drawing
-    /// \param usedShader  Shader whose built-in `za_u_invTextureSize` uniform is updated
-    /// \param forceUpload Upload the value even if it is the last uploaded one
+    /// \param states     Render states to use for drawing
+    /// \param usedShader Shader whose built-in `za_u_invTextureSize` uniform is updated
     ///
     ////////////////////////////////////////////////////////////
-    void setupDrawTexture(const RenderStates& states, const Shader& usedShader, bool forceUpload);
+    void setupDrawTexture(const RenderStates& states, const Shader& usedShader);
 
     ////////////////////////////////////////////////////////////
     /// \brief Clean up environment after drawing

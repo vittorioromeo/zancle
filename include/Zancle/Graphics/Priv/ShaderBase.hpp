@@ -765,11 +765,11 @@ private:
 /// given \p sampler2D uniform to the current texture of the
 /// object being drawn (which cannot be known in advance).
 ///
-/// If several windows draw with the same shader, activate the window that
-/// draws next with `setActive()` and set the uniforms again, even if their
-/// values did not change since the last window drew. Every window has its own
-/// OpenGL context, and some drivers (e.g. Mesa) do not show a value that was
-/// set in one context to another context that already used the shader.
+/// Load a shader with uniforms once for each window that draws with it. Every
+/// window has its own OpenGL context, and some drivers (e.g. Mesa) do not show
+/// a uniform that was set in one context to another context that already used
+/// the shader. Mesa may even ignore it if the second context sets the uniform
+/// to that same value. The view and the texture are not affected.
 ///
 /// To apply a shader to a drawable, you must pass it as an
 /// additional parameter to the `RenderWindow::draw` function:

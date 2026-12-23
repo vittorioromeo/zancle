@@ -1438,14 +1438,10 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
     // shortcut goes stale whenever another render target draws with the same
     // program (e.g. two windows using the built-in shader). `setupDrawMVP`
     // dedups the actual uploads against a per-`Shader` shadow.
-    //
-    // After another context changed the uniforms, some drivers (e.g. Mesa) keep
-    // the old values in a context that already drew with the program, even if the
-    // program is bound again. An upload in this context makes them use the new ones.
-    const bool forceUpload           = usedShader.m_lastUploadContextId != m_impl->cache.contextId;
-    usedShader.m_lastUploadContextId = m_impl->cache.contextId;
+    if (usedShader.m_lastUploadContextId != m_impl->cache.contextId)
+        invalidateBuiltInUniforms(usedShader);
 
-    setupDrawMVP(states.transform, m_impl->cache.lastView.getTransform(), usedShader, forceUpload);
+    setupDrawMVP(states.transform, m_impl->cache.lastView.getTransform(), usedShader);
 
     // Apply the blend mode
     if (states.blendMode != m_impl->cache.lastBlendMode)
@@ -1460,7 +1456,7 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
         glCheck(glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE));
 
     // Deal with texture
-    setupDrawTexture(states, usedShader, forceUpload);
+    setupDrawTexture(states, usedShader);
 
     // Update last used render states
     m_lastRenderStates = states;
@@ -1468,10 +1464,29 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
 
 
 ////////////////////////////////////////////////////////////
-void RenderTarget::setupDrawMVP(const Transform& renderStatesTransform,
-                                const Transform& viewTransform,
-                                const Shader&    usedShader,
-                                const bool       forceUpload)
+void RenderTarget::invalidateBuiltInUniforms(const Shader& usedShader)
+{
+    // No view, transform, or texture size results in this value
+    constexpr float unusedValue = -1e30f;
+
+    usedShader.m_lastUploadedMVPRow0        = {unusedValue, unusedValue, unusedValue};
+    usedShader.m_lastUploadedMVPRow1        = {unusedValue, unusedValue, unusedValue};
+    usedShader.m_lastUploadedInvTextureSize = {unusedValue, unusedValue};
+    usedShader.m_lastUploadContextId        = m_impl->cache.contextId;
+
+    if (usedShader.m_hasBuiltInUniformMVPRow0)
+        glCheck(glUniform3fv(/* location */ 0u, /* count */ 1, usedShader.m_lastUploadedMVPRow0.data()));
+
+    if (usedShader.m_hasBuiltInUniformMVPRow1)
+        glCheck(glUniform3fv(/* location */ 1u, /* count */ 1, usedShader.m_lastUploadedMVPRow1.data()));
+
+    if (usedShader.m_hasBuiltInUniformInvTextureSize)
+        glCheck(glUniform2fv(/* location */ 3u, /* count */ 1, usedShader.m_lastUploadedInvTextureSize.data()));
+}
+
+
+////////////////////////////////////////////////////////////
+void RenderTarget::setupDrawMVP(const Transform& renderStatesTransform, const Transform& viewTransform, const Shader& usedShader)
 {
     // Compute the final draw transform
     const Transform trsfm = viewTransform * /* model-view matrix */ renderStatesTransform;
@@ -1486,8 +1501,7 @@ void RenderTarget::setupDrawMVP(const Transform& renderStatesTransform,
 
     if (usedShader.m_hasBuiltInUniformMVPRow0)
     {
-        if (const za::Array<float, 3> mvpRow0{trsfm.a00, trsfm.a01, trsfm.a02};
-            forceUpload || usedShader.m_lastUploadedMVPRow0 != mvpRow0)
+        if (const za::Array<float, 3> mvpRow0{trsfm.a00, trsfm.a01, trsfm.a02}; usedShader.m_lastUploadedMVPRow0 != mvpRow0)
         {
             glCheck(glUniform3fv(/* location */ 0u, /* count */ 1, mvpRow0.data())); // `za_u_mvpRow0`
             usedShader.m_lastUploadedMVPRow0 = mvpRow0;
@@ -1496,8 +1510,7 @@ void RenderTarget::setupDrawMVP(const Transform& renderStatesTransform,
 
     if (usedShader.m_hasBuiltInUniformMVPRow1)
     {
-        if (const za::Array<float, 3> mvpRow1{trsfm.a10, trsfm.a11, trsfm.a12};
-            forceUpload || usedShader.m_lastUploadedMVPRow1 != mvpRow1)
+        if (const za::Array<float, 3> mvpRow1{trsfm.a10, trsfm.a11, trsfm.a12}; usedShader.m_lastUploadedMVPRow1 != mvpRow1)
         {
             glCheck(glUniform3fv(/* location */ 1u, /* count */ 1, mvpRow1.data())); // `za_u_mvpRow1`
             usedShader.m_lastUploadedMVPRow1 = mvpRow1;
@@ -1507,7 +1520,7 @@ void RenderTarget::setupDrawMVP(const Transform& renderStatesTransform,
 
 
 ////////////////////////////////////////////////////////////
-void RenderTarget::setupDrawTexture(const RenderStates& states, const Shader& usedShader, const bool forceUpload)
+void RenderTarget::setupDrawTexture(const RenderStates& states, const Shader& usedShader)
 {
     // Select texture to be used
     const Texture& usedTexture = states.texture != nullptr ? *states.texture
@@ -1537,8 +1550,7 @@ void RenderTarget::setupDrawTexture(const RenderStates& states, const Shader& us
     {
         const auto v = 1.f / usedTexture.getSize().toVec2f();
 
-        if (const za::Array<float, 2> invTexSize{v.x, v.y};
-            forceUpload || usedShader.m_lastUploadedInvTextureSize != invTexSize)
+        if (const za::Array<float, 2> invTexSize{v.x, v.y}; usedShader.m_lastUploadedInvTextureSize != invTexSize)
         {
             glCheck(glUniform2fv(/* location */ 3u, /* count */ 1, invTexSize.data()));
             usedShader.m_lastUploadedInvTextureSize = invTexSize;
