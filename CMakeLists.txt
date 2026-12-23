@@ -104,17 +104,7 @@ if(ZA_OS_MACOS)
     zancle_set_option(ZA_BUILD_FRAMEWORKS OFF BOOL "ON to build Zancle as frameworks libraries (release only), OFF to build according to BUILD_SHARED_LIBS")
 endif()
 
-# Derived configuration (install dirs, force-build chains, system-deps default)
-# Install directories
-# For miscellaneous files
-if(ZA_OS_WINDOWS)
-    set(DEFAULT_INSTALL_MISC_DIR .)
-elseif(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    set(DEFAULT_INSTALL_MISC_DIR share/Zancle)
-elseif(ZA_OS_MACOS)
-    set(DEFAULT_INSTALL_MISC_DIR /usr/local/share/Zancle)
-endif()
-
+# Derived configuration (force-build chains, system-deps default)
 # force building zancle-window, if zancle-graphics module is built
 if(ZA_BUILD_GRAPHICS AND NOT ZA_BUILD_WINDOW)
     message(WARNING "You're trying to build Zancle's Graphics module without the Window module. Forcing building of the Window module as a dependency.")
