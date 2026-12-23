@@ -12,10 +12,10 @@
 #include "Zancle/Audio/SoundChannel.hpp"
 #include "Zancle/Audio/SoundFileReader.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/InputStream.hpp"
 #include "Zancle/IO/InputStreamUtils.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

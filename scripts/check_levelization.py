@@ -6,10 +6,13 @@ The rule: a module at level N may only `#include` from modules at levels
 strictly less than N. Same-level cross-module includes are violations
 (modules at the same level are siblings, not a dependency chain).
 
-Multimedia modules (Audio, GLUtils, Graphics, ImGui, Network, Window) live
+Multimedia modules (Audio, GLUtils, Graphics, ImGui, Main, Network, PCH, Window) live
 above the utility hierarchy. They can freely include any utility module;
 strict ordering between them is not enforced here (the .clang-format
 priorities for that range are alphabetical, not topological).
+
+The order of the includes follows the levels, so the script also checks that
+`.clang-format` lists the utility modules by descending level.
 
 Usage:
     scripts/check_levelization.py
@@ -21,30 +24,31 @@ import re
 import sys
 from pathlib import Path
 
-# Utility module levels. Keep this in sync with `.clang-format`.
+# Utility module levels: one more than the highest level that the module includes.
 UTILITY_LEVELS = {
+    # Level 8
+    "Mixin":       8,
     # Level 7
-    "Err":         7,
+    "Geometry":    7,
+    "IO":          7,
     "Lifetime":    7,
-    "Scn":         7,
     # Level 6
-    "Fmt":         6,
-    "IO":          6,
-    "Reflection":  6,
+    "Err":         6,
     # Level 5
-    "Concurrency": 5,
-    "Mixin":       5,
-    "String":      5,
+    "Fmt":         5,
+    "Reflection":  5,
+    "Scn":         5,
     # Level 4
-    "Algorithm":   4,
-    "Chrono":      4,
-    "Container":   4,
-    "Geometry":    4,
+    "Concurrency": 4,
+    "String":      4,
     # Level 3
+    "Container":   3,
     "Random":      3,
-    "Vocabulary":  3,
     # Level 2
+    "Algorithm":   2,
+    "Chrono":      2,
     "Math":        2,
+    "Vocabulary":  2,
     # Level 1
     "Base":        1,
     # Level 0
@@ -55,7 +59,8 @@ UTILITY_LEVELS = {
 # any utility module is fair game. Cross-multimedia checks are not enforced
 # (would require its own levelization decision).
 MULTIMEDIA_MODULES = {
-    "Audio", "GLUtils", "Graphics", "ImGui", "Network", "Window",
+    "Audio", "GLUtils", "Graphics", "ImGui", "Main", "Network", "PCH",
+    "Window",
 }
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*"Zancle/([^/"]+)/')
@@ -69,7 +74,7 @@ def module_of_file(path: Path, repo_root: Path) -> str | None:
         return None
     parts = rel.parts
     # include/Zancle/<Module>/... or src/Zancle/<Module>/...
-    if len(parts) < 3:
+    if len(parts) < 4:
         return None
     if parts[0] not in ("include", "src") or parts[1] != "Zancle":
         return None
@@ -86,6 +91,21 @@ def find_files(repo_root: Path):
         for f in root.rglob("*"):
             if f.is_file() and f.suffix in exts:
                 yield f
+
+
+def check_clang_format(repo_root: Path) -> bool:
+    """Check that `.clang-format` lists the utility modules by descending level, and alphabetically within a level."""
+    text = (repo_root / ".clang-format").read_text(encoding="utf-8")
+    actual = [m for m in re.findall(r"Zancle\\/(\w+)\\/'", text) if m not in MULTIMEDIA_MODULES]
+    expected = sorted(UTILITY_LEVELS, key=lambda m: (-UTILITY_LEVELS[m], m))
+
+    if actual == expected:
+        return True
+
+    print(".clang-format: the order of the utility modules does not follow their levels")
+    print(f"    is:        {', '.join(actual)}")
+    print(f"    should be: {', '.join(expected)}")
+    return False
 
 
 def check_file(path: Path, owner_module: str) -> list[tuple[int, str, str]]:
@@ -127,7 +147,7 @@ def check_file(path: Path, owner_module: str) -> list[tuple[int, str, str]]:
 
                 inc_level = UTILITY_LEVELS.get(inc_module)
                 if inc_level is None:
-                    # Unknown utility module (typo, or newly added but not registered).
+                    violations.append((line_no, inc_module, f"module '{inc_module}' has no level in this script"))
                     continue
 
                 if inc_level >= owner_level:
@@ -166,11 +186,11 @@ def main() -> int:
         owner = module_of_file(path, repo_root)
         if owner is None:
             continue
-        # Skip files in unknown modules entirely.
         if owner not in UTILITY_LEVELS and owner not in MULTIMEDIA_MODULES:
-            continue
+            violations = [(1, owner, f"module '{owner}' has no level in this script")]
+        else:
+            violations = check_file(path, owner)
 
-        violations = check_file(path, owner)
         if not violations:
             continue
 
@@ -180,8 +200,10 @@ def main() -> int:
         for line_no, _, reason in violations:
             print(f"{rel}:{line_no}: {reason}")
 
+    is_format_ok = check_clang_format(repo_root)
+
     print()
-    if total_violations == 0:
+    if total_violations == 0 and is_format_ok:
         print("OK: no levelization violations found.")
         return 0
 

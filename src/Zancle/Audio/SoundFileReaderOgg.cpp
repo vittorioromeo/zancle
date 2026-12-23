@@ -10,13 +10,13 @@
 #include "Zancle/Audio/SoundChannel.hpp"
 #include "Zancle/Audio/SoundFileReader.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/InputStream.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

@@ -3,9 +3,9 @@
 #include "Zancle/Concurrency/ParallelFor.hpp"
 #include "Zancle/Concurrency/ThreadPool.hpp"
 
-#include "Zancle/Algorithm/Sort.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Sort.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
 

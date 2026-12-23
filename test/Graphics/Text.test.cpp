@@ -20,15 +20,15 @@
 #include "Zancle/Graphics/TextureAtlas.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
 
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
-
-#include "Zancle/IO/Path.hpp"
-
-#include "Zancle/String/Utf8String.hpp"
-
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
+
+#include "Zancle/String/Utf8String.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

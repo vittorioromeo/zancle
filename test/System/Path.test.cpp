@@ -5,12 +5,12 @@
 
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/IO/IO.hpp"
+#include "Zancle/IO/PathStreamOp.hpp"
+
 #include "Zancle/Err/FmtPath.hpp" // IWYU pragma: keep -- enables `fmtArg(Path, ...)` for the format test
 
 #include "Zancle/Fmt/FmtToString.hpp"
-
-#include "Zancle/IO/IO.hpp"
-#include "Zancle/IO/PathStreamOp.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"

@@ -37,12 +37,12 @@
 
 #include "Zancle/Window/WindowContext.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
 #include "Zancle/Concurrency/Thread.hpp"
 
 #include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Math/Fabs.hpp"
 

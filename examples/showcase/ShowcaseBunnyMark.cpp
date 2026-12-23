@@ -19,18 +19,18 @@
 
 #include "Zancle/Window/Keyboard.hpp"
 
-#include "Zancle/String/String.hpp"
-#include "Zancle/String/ToString.hpp"
-
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
 
-#include "Zancle/Vocabulary/Span.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/ToString.hpp"
 
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Sin.hpp"
+
+#include "Zancle/Vocabulary/Span.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 

@@ -7,9 +7,9 @@
 #include "Zancle/Concurrency/Atomic.hpp"
 #include "Zancle/Concurrency/Thread.hpp"
 
-#include "Zancle/Chrono/Clock.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Chrono/Clock.hpp"
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"

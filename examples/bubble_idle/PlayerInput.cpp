@@ -18,16 +18,16 @@
 #include "Zancle/Window/Keyboard.hpp"
 #include "Zancle/Window/Mouse.hpp"
 
-#include "Zancle/Algorithm/Erase.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Algorithm/Erase.hpp"
 
 #include "Zancle/Math/Lround.hpp"
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 

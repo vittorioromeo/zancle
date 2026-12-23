@@ -75,12 +75,23 @@
 #include "Zancle/Window/VideoMode.hpp"
 #include "Zancle/Window/VideoModeUtils.hpp"
 
-#include "Zancle/Fmt/FmtToString.hpp"
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
 
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Fmt/FmtToString.hpp"
+
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/ToString.hpp"
+
+#include "Zancle/Container/AnkerlUnorderedDense.hpp"
+#include "Zancle/Container/Array.hpp"
+#include "Zancle/Container/InPlaceVector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Random/FastNonCryptoRng.hpp"
 
 #include "Zancle/Algorithm/Erase.hpp"
 #include "Zancle/Algorithm/Find.hpp"
@@ -89,28 +100,17 @@
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
 
-#include "Zancle/Container/AnkerlUnorderedDense.hpp"
-#include "Zancle/Container/Array.hpp"
-#include "Zancle/Container/InPlaceVector.hpp"
-#include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-
-#include "Zancle/Random/FastNonCryptoRng.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
-#include "Zancle/Vocabulary/OverloadSet.hpp"
-#include "Zancle/Vocabulary/UniquePtr.hpp"
-#include "Zancle/Vocabulary/Variant.hpp"
-
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Floor.hpp"
 #include "Zancle/Math/MinMax.hpp"
 #include "Zancle/Math/Remainder.hpp"
 #include "Zancle/Math/Sin.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/OverloadSet.hpp"
+#include "Zancle/Vocabulary/UniquePtr.hpp"
+#include "Zancle/Vocabulary/Variant.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

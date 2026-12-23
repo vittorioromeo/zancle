@@ -10,10 +10,10 @@
 
 #include "Zancle/Graphics/TextureWrapMode.hpp"
 
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"

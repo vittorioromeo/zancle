@@ -12,16 +12,16 @@
 #include "Zancle/Audio/InputSoundFile.hpp"
 #include "Zancle/Audio/MusicReader.hpp"
 
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
-
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
+
 #include "Zancle/Concurrency/Thread.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

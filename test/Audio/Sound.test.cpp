@@ -13,17 +13,17 @@
 #include "Zancle/Audio/SoundBuffer.hpp"
 #include "Zancle/Audio/SoundChannel.hpp"
 
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
-
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
 
 #include "Zancle/Concurrency/Atomic.hpp"
 #include "Zancle/Concurrency/Thread.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

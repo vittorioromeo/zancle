@@ -5,9 +5,9 @@
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
-#include "Zancle/Algorithm/Copy.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Copy.hpp"
 
 #include "Zancle/Vocabulary/UniquePtr.hpp"
 

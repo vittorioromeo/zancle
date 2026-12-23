@@ -23,21 +23,21 @@
 #include "Zancle/Window/Window.hpp"
 #include "Zancle/Window/WindowContext.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Concurrency/Atomic.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
-
-#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"

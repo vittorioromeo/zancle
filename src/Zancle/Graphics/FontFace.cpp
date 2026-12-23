@@ -13,7 +13,7 @@
 #include "Zancle/Graphics/Priv/QuantizeOutlineThickness.hpp"
 #include "Zancle/Graphics/TextureAtlas.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/InputStream.hpp"
@@ -22,16 +22,16 @@
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
 
+#include "Zancle/Err/Err.hpp"
+
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Math/Floor.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
 #include "Zancle/Vocabulary/UniquePtr.hpp"
-
-#include "Zancle/Math/Floor.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

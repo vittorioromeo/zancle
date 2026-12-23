@@ -13,10 +13,10 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Algorithm/Find.hpp"
 #include "Zancle/Algorithm/Sort.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Vocabulary/Span.hpp"
 

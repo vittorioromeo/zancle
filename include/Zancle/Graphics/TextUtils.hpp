@@ -13,12 +13,12 @@
 #include "Zancle/Graphics/Transform.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
 
-#include "Zancle/String/Utf8String.hpp"
-#include "Zancle/String/Utf8StringCodepoints.hpp"
-
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/String/Utf8String.hpp"
+#include "Zancle/String/Utf8StringCodepoints.hpp"
 
 #include "Zancle/Math/Ceil.hpp"
 #include "Zancle/Math/Fabs.hpp"

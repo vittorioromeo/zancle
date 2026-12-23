@@ -10,9 +10,9 @@
 #include "Zancle/Audio/Sound.hpp"
 #include "Zancle/Audio/SoundBuffer.hpp"
 
-#include "Zancle/Algorithm/Find.hpp"
-
 #include "Zancle/Container/InPlaceVector.hpp"
+
+#include "Zancle/Algorithm/Find.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/SizeT.hpp"

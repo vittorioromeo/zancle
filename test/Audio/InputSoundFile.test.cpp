@@ -14,14 +14,14 @@
 #include "Zancle/IO/InputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Array.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"

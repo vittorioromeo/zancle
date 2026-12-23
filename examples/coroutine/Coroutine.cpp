@@ -20,28 +20,28 @@
 #include "Zancle/Window/EventUtils.hpp"
 #include "Zancle/Window/Keyboard.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/ToString.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Algorithm/SwapAndPop.hpp"
 
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
-#include "Zancle/Vocabulary/Variant.hpp"
-
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Fabs.hpp"
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/Variant.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"

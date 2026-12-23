@@ -2,6 +2,10 @@
 
 #include "Zancle/String/String.hpp"
 
+#include "Zancle/Container/AnkerlUnorderedDense.hpp"
+#include "Zancle/Container/InPlaceVector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Algorithm/AdjacentFind.hpp"
 #include "Zancle/Algorithm/AllOf.hpp"
 #include "Zancle/Algorithm/AnyOf.hpp"
@@ -25,10 +29,6 @@
 #include "Zancle/Algorithm/SwapAndPop.hpp"
 #include "Zancle/Algorithm/Unique.hpp"
 #include "Zancle/Algorithm/UpperBound.hpp"
-
-#include "Zancle/Container/AnkerlUnorderedDense.hpp"
-#include "Zancle/Container/InPlaceVector.hpp"
-#include "Zancle/Container/Vector.hpp"
 
 
 namespace

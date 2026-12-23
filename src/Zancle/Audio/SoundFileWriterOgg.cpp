@@ -9,19 +9,19 @@
 
 #include "Zancle/Audio/ChannelMap.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Concurrency/Atomic.hpp"
 
 #include "Zancle/Algorithm/Find.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

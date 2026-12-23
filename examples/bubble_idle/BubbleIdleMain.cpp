@@ -57,32 +57,32 @@
 #include "Zancle/Window/VideoMode.hpp"
 #include "Zancle/Window/VideoModeUtils.hpp"
 
-#include "Zancle/Fmt/Fmt.hpp"
-#include "Zancle/Fmt/FmtNumeric.hpp"
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp"
+
 #include "Zancle/Concurrency/ThreadPool.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Random/FastNonCryptoRng.hpp"
 
 #include "Zancle/Algorithm/Erase.hpp"
 
 #include "Zancle/Chrono/Clock.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
-
-#include "Zancle/Random/FastNonCryptoRng.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/Ceil.hpp"
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

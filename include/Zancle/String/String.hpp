@@ -8,8 +8,7 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Config.hpp" // IWYU pragma: keep
 
-#include "Zancle/Fmt/FmtAppendMixinFwd.hpp"
-
+#include "Zancle/String/FmtAppendMixinFwd.hpp"
 #include "Zancle/String/StringView.hpp"
 
 #include "Zancle/Container/Priv/VectorUtils.hpp"

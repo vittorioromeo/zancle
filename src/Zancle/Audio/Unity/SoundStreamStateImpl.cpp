@@ -16,13 +16,13 @@
 
 #include "Zancle/Concurrency/Atomic.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

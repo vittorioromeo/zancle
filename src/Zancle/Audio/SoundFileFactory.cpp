@@ -15,16 +15,16 @@
 #include "Zancle/Audio/SoundFileWriterOgg.hpp"
 #include "Zancle/Audio/SoundFileWriterWav.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/MemoryInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
 
-#include "Zancle/Algorithm/Find.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Find.hpp"
 
 #include "Zancle/Vocabulary/UniquePtr.hpp"
 

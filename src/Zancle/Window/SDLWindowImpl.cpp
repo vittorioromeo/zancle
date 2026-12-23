@@ -26,6 +26,9 @@
 #include "Zancle/Window/WindowHandle.hpp"
 #include "Zancle/Window/WindowSettings.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Vec3.hpp"
+
 #include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Concurrency/Thread.hpp"
@@ -34,20 +37,17 @@
 #include "Zancle/String/ToString.hpp"
 #include "Zancle/String/Utf.hpp"
 
-#include "Zancle/Chrono/Clock.hpp"
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 #include "Zancle/Container/EnumArray.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Vec3.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Math/Fabs.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/UniquePtr.hpp"
-
-#include "Zancle/Math/Fabs.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

@@ -1,13 +1,11 @@
 #include "Tst/Tst.hpp"
 
-#include "Zancle/Algorithm/NthElement.hpp"
-#include "Zancle/Algorithm/StableSort.hpp"
-
 #include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Random/FastNonCryptoRng.hpp"
 
-#include "Zancle/Vocabulary/Pair.hpp"
+#include "Zancle/Algorithm/NthElement.hpp"
+#include "Zancle/Algorithm/StableSort.hpp"
 
 #include "Zancle/Math/Abs.hpp"
 #include "Zancle/Math/Atan2.hpp"
@@ -30,6 +28,8 @@
 #include "Zancle/Math/Round.hpp"
 #include "Zancle/Math/Sqrt.hpp"
 #include "Zancle/Math/Trunc.hpp"
+
+#include "Zancle/Vocabulary/Pair.hpp"
 
 #include "Zancle/Base/BitCast.hpp"
 #include "Zancle/Base/IntTypes.hpp"

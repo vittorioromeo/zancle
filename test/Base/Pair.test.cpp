@@ -4,10 +4,10 @@
 
 #include "Zancle/String/String.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Algorithm/LowerBound.hpp"
 #include "Zancle/Algorithm/Sort.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Trait/IsAggregate.hpp"
 #include "Zancle/Trait/IsSame.hpp"

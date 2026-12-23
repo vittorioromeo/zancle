@@ -14,14 +14,14 @@
 #include "Zancle/Window/EventUtils.hpp"
 #include "Zancle/Window/Keyboard.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Math/Fabs.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Swap.hpp"

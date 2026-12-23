@@ -22,11 +22,11 @@
 
 #include "Zancle/Window/WindowContext.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
 #include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"

@@ -30,23 +30,23 @@
 #include "Zancle/Window/Keyboard.hpp"
 #include "Zancle/Window/Mouse.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+
 #include "Zancle/Concurrency/ParallelFor.hpp"
 #include "Zancle/Concurrency/ThreadPool.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 
-#include "Zancle/Chrono/Clock.hpp"
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Array.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-
 #include "Zancle/Random/FastNonCryptoRng.hpp"
+
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/FixedFunction.hpp"
 #include "Zancle/Vocabulary/Optional.hpp"

@@ -13,9 +13,9 @@
 #include "Zancle/Audio/Priv/SoundBase.hpp"
 #include "Zancle/Audio/SoundBuffer.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Lifetime/LifetimeDependant.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Chrono/Time.hpp"
 

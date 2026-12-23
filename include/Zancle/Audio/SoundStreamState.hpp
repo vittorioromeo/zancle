@@ -8,9 +8,9 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Audio/Priv/SoundStreamStateImpl.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

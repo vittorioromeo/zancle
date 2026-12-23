@@ -14,16 +14,16 @@
 #include "Zancle/Graphics/Sprite.hpp"
 #include "Zancle/Graphics/TextureWrapMode.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Err/Err.hpp"
+
 #include "Zancle/String/String.hpp"
 
 #include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"

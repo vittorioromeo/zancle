@@ -9,14 +9,14 @@
 #include "Zancle/Audio/PlaybackDevice.hpp"
 #include "Zancle/Audio/SoundChannel.hpp"
 
-#include "Zancle/Concurrency/Thread.hpp"
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Vec3.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
+#include "Zancle/Concurrency/Thread.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Vec3.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

@@ -4,9 +4,9 @@
 #include "Zancle/IO/InputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 

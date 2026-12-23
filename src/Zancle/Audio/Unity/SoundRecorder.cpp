@@ -9,9 +9,9 @@
 
 #include "Zancle/Audio/CaptureDevice.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Lifetime/LifetimeDependant.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"

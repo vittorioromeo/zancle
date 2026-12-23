@@ -16,10 +16,10 @@
 #include "Zancle/Network/Packet.hpp"
 #include "Zancle/Network/TcpSocket.hpp"
 
+#include "Zancle/IO/Path.hpp"
+
 #include "Zancle/Fmt/FmtNumeric.hpp"
 #include "Zancle/Fmt/FmtToString.hpp"
-
-#include "Zancle/IO/Path.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/Utf8String.hpp"

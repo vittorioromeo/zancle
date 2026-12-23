@@ -12,10 +12,10 @@
 #include "Zancle/Network/Socket.hpp"
 #include "Zancle/Network/TcpSocket.hpp"
 
+#include "Zancle/Fmt/Fmt.hpp"
+
 #include "Zancle/Scn/ScnStdin.hpp"
 #include "Zancle/Scn/ScnString.hpp" // IWYU pragma: keep (provides the `scnArg` overload for `za::String`)
-
-#include "Zancle/Fmt/Fmt.hpp"
 
 #include "Zancle/String/String.hpp"
 

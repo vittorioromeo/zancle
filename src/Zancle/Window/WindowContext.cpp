@@ -24,6 +24,8 @@
 #include "Zancle/Window/SDLLayer.hpp"
 #include "Zancle/Window/SensorManager.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
 #include "Zancle/Err/Err.hpp"
 #include "Zancle/Err/SignalErrHandler.hpp"
 
@@ -34,12 +36,10 @@
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
-#include "Zancle/Algorithm/Find.hpp"
-
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Algorithm/Find.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"

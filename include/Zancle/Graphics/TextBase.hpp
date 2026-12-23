@@ -17,12 +17,12 @@
 #include "Zancle/Mixin/GlobalAnchorPointMixin.hpp"
 #include "Zancle/Mixin/LocalAnchorPointMixin.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/String/Utf8String.hpp"
 
 #include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/LifetimeAttributes.hpp"

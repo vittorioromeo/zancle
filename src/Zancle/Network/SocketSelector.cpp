@@ -13,13 +13,13 @@
 
 #include "Zancle/Err/Err.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Vocabulary/Span.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Span.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 

@@ -48,19 +48,19 @@
 #include "Zancle/Window/VideoMode.hpp"
 #include "Zancle/Window/VideoModeUtils.hpp"
 
-#include "Zancle/Fmt/Fmt.hpp"
-#include "Zancle/Fmt/FmtNumeric.hpp"
-
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 
-#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Vocabulary/UniquePtr.hpp"
+#include "Zancle/Chrono/Clock.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Macros.hpp"

@@ -37,10 +37,10 @@
 
 #include "Zancle/Window/Mouse.hpp"
 
-#include "Zancle/String/StringView.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/String/StringView.hpp"
 
 #include "Zancle/Math/Remainder.hpp"
 

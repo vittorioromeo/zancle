@@ -7,13 +7,13 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Geometry/RectPacker.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
-#include "Zancle/Algorithm/Sort.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Algorithm/Sort.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/Span.hpp"

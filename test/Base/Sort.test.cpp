@@ -6,13 +6,13 @@
 
 #include "Zancle/String/String.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Algorithm/IsSorted.hpp"
 #include "Zancle/Algorithm/LowerBound.hpp"
 #include "Zancle/Algorithm/NthElement.hpp"
 #include "Zancle/Algorithm/StableSort.hpp"
 #include "Zancle/Algorithm/UpperBound.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 
 namespace

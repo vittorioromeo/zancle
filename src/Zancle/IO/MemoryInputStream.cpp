@@ -7,9 +7,9 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/IO/MemoryInputStream.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Memcpy.hpp"

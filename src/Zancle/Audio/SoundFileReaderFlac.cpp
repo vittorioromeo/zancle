@@ -10,13 +10,13 @@
 #include "Zancle/Audio/SoundChannel.hpp"
 #include "Zancle/Audio/SoundFileReader.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/InputStream.hpp"
 
-#include "Zancle/Algorithm/Copy.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Copy.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/UniquePtr.hpp"

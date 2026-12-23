@@ -33,17 +33,15 @@
 #include "Zancle/ImGui/IncludeImGui.hpp"
 #include "Zancle/ImGui/IncludeImGuiInternal.hpp"
 
-#include "Zancle/String/String.hpp"
-#include "Zancle/String/ToString.hpp"
-
-#include "Zancle/Algorithm/AnyOf.hpp"
-
-#include "Zancle/Container/Vector.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
 
-#include "Zancle/Vocabulary/UniquePtr.hpp"
+#include "Zancle/String/String.hpp"
+#include "Zancle/String/ToString.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/AnyOf.hpp"
 
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
@@ -51,6 +49,8 @@
 #include "Zancle/Math/MinMax.hpp"
 #include "Zancle/Math/Pow.hpp"
 #include "Zancle/Math/Sin.hpp"
+
+#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/GetArraySize.hpp"

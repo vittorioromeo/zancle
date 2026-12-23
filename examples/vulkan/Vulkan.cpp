@@ -18,31 +18,31 @@
 #include "Zancle/Window/WindowContext.hpp"
 #include "Zancle/Window/WindowSettings.hpp" // IWYU pragma: keep
 
-#include "Zancle/Fmt/Fmt.hpp"
-#include "Zancle/Fmt/FmtNumeric.hpp"
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+#include "Zancle/Geometry/Vec3.hpp"
 
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 
-#include "Zancle/String/StringView.hpp"
+#include "Zancle/Fmt/Fmt.hpp"
+#include "Zancle/Fmt/FmtNumeric.hpp"
 
-#include "Zancle/Chrono/Clock.hpp"
-#include "Zancle/Chrono/Time.hpp"
+#include "Zancle/String/StringView.hpp"
 
 #include "Zancle/Container/Array.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-#include "Zancle/Geometry/Vec3.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Cos.hpp"
 #include "Zancle/Math/Sin.hpp"
 #include "Zancle/Math/Tan.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Memcpy.hpp"

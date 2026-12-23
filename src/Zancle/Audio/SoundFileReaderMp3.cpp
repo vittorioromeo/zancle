@@ -32,10 +32,10 @@
 
 #include "Zancle/Audio/SoundFileReaderMp3.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/InputStream.hpp"
 #include "Zancle/IO/InputStreamUtils.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
 

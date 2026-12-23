@@ -15,9 +15,9 @@
 #include "Zancle/Graphics/Transformable.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Vocabulary/InPlacePImpl.hpp"
 

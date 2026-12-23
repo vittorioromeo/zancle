@@ -7,13 +7,13 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/IO/PathUtils.hpp"
+
 #include "Zancle/Err/FmtPath.hpp"
 
 #include "Zancle/Fmt/FmtResult.hpp"
 #include "Zancle/Fmt/FmtSink.hpp"
 #include "Zancle/Fmt/FmtSpec.hpp"
-
-#include "Zancle/IO/PathUtils.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"

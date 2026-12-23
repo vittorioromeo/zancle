@@ -1,11 +1,11 @@
 #include "Tst/Tst.hpp"
 
-#include "Zancle/Algorithm/Sort.hpp"
-
 #include "Zancle/Container/Array.hpp"
 #include "Zancle/Container/InPlaceVector.hpp"
 #include "Zancle/Container/SmallVector.hpp"
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Sort.hpp"
 
 
 namespace

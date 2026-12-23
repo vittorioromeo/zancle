@@ -27,21 +27,21 @@
 #include "Zancle/Window/EventUtils.hpp"
 #include "Zancle/Window/Mouse.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/Atan2.hpp"
 #include "Zancle/Math/Fabs.hpp"
 #include "Zancle/Math/Sin.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 

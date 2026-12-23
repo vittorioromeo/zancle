@@ -6,8 +6,7 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "Zancle/Fmt/FmtAppendMixinFwd.hpp"
-
+#include "Zancle/String/FmtAppendMixinFwd.hpp"
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 

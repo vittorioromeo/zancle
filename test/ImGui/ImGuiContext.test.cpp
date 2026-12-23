@@ -16,9 +16,9 @@
 #include "Zancle/Window/Event.hpp"
 #include "Zancle/Window/Mouse.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

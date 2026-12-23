@@ -12,10 +12,10 @@
 
 #include "Zancle/Window/Joystick.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/UniquePtr.hpp"
 

@@ -14,9 +14,9 @@
 #include "Zancle/Audio/Priv/SoundBase.hpp"
 #include "Zancle/Audio/SoundChannel.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Lifetime/LifetimeDependant.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Chrono/Time.hpp"
 
@@ -28,9 +28,9 @@
 
 #include "Zancle/Container/InPlaceVector.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Memcpy.hpp"

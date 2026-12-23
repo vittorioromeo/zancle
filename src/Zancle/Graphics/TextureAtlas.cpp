@@ -12,11 +12,11 @@
 #include "Zancle/Graphics/Texture.hpp"
 #include "Zancle/Graphics/TextureAtlasUtils.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
 #include "Zancle/Geometry/RectPacker.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

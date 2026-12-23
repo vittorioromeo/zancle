@@ -12,9 +12,9 @@
 #include "Zancle/Graphics/Priv/TransformableMacros.hpp"
 #include "Zancle/Graphics/Shape.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 
