@@ -126,6 +126,36 @@ jobs:
                   --timeout 600 \
                   --repeat until-pass:2
 
+      # Another project must be able to use what `cmake --install` creates. Only
+      # with GCC: the other presets have flags that the project would need too.
+      - name: Test the installed package
+        if: matrix.preset == 'vrdev_gcc' || matrix.preset == 'vrdev_gcc_rel'
+        run: |
+          set -euo pipefail
+          export XDG_RUNTIME_DIR="/tmp/xdg-runtime-$$"
+          mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+          mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+          export SDL_VIDEODRIVER=x11
+
+          test_install() { # <build folder of Zancle>
+            build_type="$(sed -n 's/^CMAKE_BUILD_TYPE:.*=//p' "$1/CMakeCache.txt")"
+            cmake --install "$1" --prefix "$PWD/$1/install"
+            cmake -S test/install -B "$1/test_install" -G Ninja -DCMAKE_BUILD_TYPE="$build_type" \
+                  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_PREFIX_PATH="$PWD/$1/install"
+            cmake --build "$1/test_install"
+            xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -noreset" \
+              ctest --test-dir "$1/test_install" --output-on-failure --no-tests=error
+          }
+
+          test_install build_${{ matrix.preset }}
+
+          if [ "${{ matrix.preset }}" = vrdev_gcc ]; then
+            # Without the test suite, which turns hidden symbols off
+            cmake --preset vrdev_gcc -B build_shared -DBUILD_SHARED_LIBS=ON -DZA_BUILD_TEST_SUITE=OFF -DZA_BUILD_EXAMPLES=OFF
+            cmake --build build_shared --parallel
+            test_install build_shared
+          fi
+
   windows:
     name: vrdev_clang_cl
     runs-on: windows-2025-vs2026
