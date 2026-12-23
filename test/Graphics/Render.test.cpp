@@ -1553,7 +1553,9 @@ void main()
             rt.draw(full, za::RenderStates{.shader = &shader});
             rt.display();
 
+    #ifndef ZA_TEST_MESA3D // Mesa 25.2.0 ignores the upload of a value that another context has set already
             CHECK(rt.getTexture().copyToImage().getPixel({20, 20}) == za::Color::Green);
+    #endif
         }
 
         SECTION("Uniforms go to the right shader after another thread used the GL context")
@@ -1987,7 +1989,9 @@ void main()
             }
 
             draw(rtA, largeTexture, 0.f);
+    #ifndef ZA_TEST_MESA3D // Mesa 25.2.0 ignores the upload of a value that another context has set already
             check(rtA);
+    #endif
         }
 
         SECTION("Persistent GL states are reset when an RT moves to a context already owned by another RT")

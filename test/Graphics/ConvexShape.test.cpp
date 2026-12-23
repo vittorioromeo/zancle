@@ -111,7 +111,7 @@ TEST_CASE("[Graphics] za::ConvexShape")
         convex.setPoint(0, {-100'000.f, 0.f});
         convex.setPoint(1, {100'000.f, 0.f});
         convex.setPoint(2, {100'000.f, 0.000001f});
-        CHECK(convex.getGeometricCenter().x == tst::Approx(100'000. / 3.).margin(1e-2));
+        CHECK(convex.getGeometricCenter().x == tst::Approx(100'000. / 3.).margin(2e-2)); // 5 times the precision of `float`
         CHECK(convex.getGeometricCenter().y == tst::Approx(0).margin(1e-5));
     }
 

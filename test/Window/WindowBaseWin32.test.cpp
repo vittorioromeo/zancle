@@ -128,12 +128,14 @@ TEST_CASE("[Window] za::WindowBase (Win32)" * tst::skip(skipDisplayTests))
     CHECK(IsWindow(handle)); // The window is not destroyed.
     CHECK(GetWindowLongPtrW(handle, GWLP_WNDPROC) == originalWndProc);
 
+    #ifndef ZA_TEST_MESA3D // Mesa does not let the pixel format of a window be set twice, not even to the same one
     // The same handle can be wrapped again
     windowBase = za::WindowBase::create(handle);
     CHECK(windowBase.hasValue());
 
     windowBase.reset();
     CHECK(GetWindowLongPtrW(handle, GWLP_WNDPROC) == originalWndProc);
+    #endif
 
     nativeWindow.reset();
     CHECK(!IsWindow(handle)); // Now it is gone

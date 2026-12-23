@@ -35,6 +35,7 @@ jobs:
           - vrdev_clang_egl_no_time_trace
           - vrdev_clang_egl_rel_no_time_trace
           - vrdev_clang_libcpp_no_time_trace
+          - vrdev_clang_sanitizer_no_time_trace
 
     defaults:
       run:
@@ -78,7 +79,7 @@ jobs:
       # Dependencies are fetched from GitHub at configure time, which fails
       # now and then (e.g. HTTP 618 from the release assets host). Caching
       # CPM's sources leaves fewer fetches to fail, and the retry below covers
-      # the rest (MbedTLS is a plain FetchContent download, not cached here).
+      # the rest.
       - name: Cache CPM sources
         uses: actions/cache@v6
         with:
@@ -113,6 +114,8 @@ jobs:
           mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
           # Skip the Wayland/KMSDRM probes entirely -- there's no GPU here.
           export SDL_VIDEODRIVER=x11
+          # Otherwise UBSan only prints what it finds, and the test passes.
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
             ctest --test-dir build_${{ matrix.preset }} \
                   --output-on-failure \
@@ -120,3 +123,69 @@ jobs:
                   --parallel "$(nproc)" \
                   --timeout 600 \
                   --repeat until-pass:2
+
+  windows:
+    name: vrdev_clang_cl
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CPM_SOURCE_CACHE: C:/cpm-source-cache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # clang-cl finds the C++ library and the Windows SDK by itself, and CMake
+      # finds the other LLVM tools beside it: no developer prompt is needed.
+      - name: Add Visual Studio's clang-cl to PATH
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath
+          if (-not $vs) { throw "No Visual Studio with clang-cl" }
+          "$vs\VC\Tools\Llvm\x64\bin" >> $env:GITHUB_PATH
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: vrdev_clang_cl
+          max-size: 500M
+
+      - name: Cache CPM sources
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CPM_SOURCE_CACHE }}
+          key: cpm-windows-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          restore-keys: cpm-windows-
+
+      # The runner has neither a GPU nor an audio device.
+      - name: Configure
+        run: |
+          clang-cl --version
+          for attempt in 1 2 3; do
+            if cmake --preset vrdev_clang_cl -DZA_USE_MESA3D=ON -DZA_RUN_AUDIO_DEVICE_TESTS=OFF; then
+              exit 0
+            fi
+            echo "::warning::Configure failed (attempt $attempt of 3)"
+            sleep $((attempt * 20))
+          done
+          exit 1
+
+      - name: Build
+        run: cmake --build build_vrdev_clang_cl --parallel
+
+      - name: Test
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          ctest --test-dir build_vrdev_clang_cl \
+                --output-on-failure \
+                --no-tests=error \
+                --parallel "$(nproc)" \
+                --timeout 600 \
+                --repeat until-pass:2

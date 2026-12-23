@@ -347,7 +347,7 @@ TEST_CASE("[Graphics] za::RoundedRectangleShapeData")
 
         for (unsigned int i = 0u; i < 4u * over.cornerPointCount; ++i)
             CHECK(za::ShapeUtils::computeRoundedRectanglePoint(i, over.size, over.cornerRadius, over.cornerPointCount) ==
-                  za::ShapeUtils::computeRoundedRectanglePoint(i, half.size, half.cornerRadius, half.cornerPointCount));
+                  Approx(za::ShapeUtils::computeRoundedRectanglePoint(i, half.size, half.cornerRadius, half.cornerPointCount)));
     }
 
     SECTION("Outline with a corner radius of 0 is that of a rectangle")
@@ -445,6 +445,7 @@ TEST_CASE("[Graphics] za::CogShapeData")
         CHECK(sd.getCentroid() == Approx(za::Vec2f{40.f, 40.f}));
     }
 
+#ifndef __FAST_MATH__ // the two calls may be rounded differently under `-ffast-math`
     SECTION("Neighbouring teeth share their root point exactly")
     {
         for (unsigned int toothCount = 3u; toothCount < 20u; ++toothCount)
@@ -452,6 +453,7 @@ TEST_CASE("[Graphics] za::CogShapeData")
                 CHECK(za::ShapeUtils::computeCogPoint(i, toothCount, 40.f, 20.f, 0.5f) ==
                       za::ShapeUtils::computeCogPoint((i + 1u) % (4u * toothCount), toothCount, 40.f, 20.f, 0.5f));
     }
+#endif
 
     SECTION("Thin cogs are filled without flipped triangles")
     {

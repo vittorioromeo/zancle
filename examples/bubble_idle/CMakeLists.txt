@@ -19,7 +19,7 @@ if (STEAM_LIB)
 endif()
 
 if (WIN32 AND NOT ZA_ARCH_ARM64)
-    target_link_libraries(bubble_idle PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.res")
+    target_sources(bubble_idle PRIVATE resources/icon.rc)
 endif()
 
 target_include_directories(bubble_idle PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/public")
@@ -45,7 +45,7 @@ if (FALSE)
     target_compile_definitions(bubble_idle_demo PRIVATE BUBBLEBYTE_DEMO)
 
     if (WIN32 AND NOT ZA_ARCH_ARM64)
-        target_link_libraries(bubble_idle_demo PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.res")
+        target_sources(bubble_idle_demo PRIVATE resources/icon.rc)
     endif()
 
     target_include_directories(bubble_idle_demo PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/public")

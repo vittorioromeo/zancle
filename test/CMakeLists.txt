@@ -36,6 +36,7 @@ zancle_set_option(ZA_RUN_AUDIO_DEVICE_TESTS ON BOOL "ON to run tests that requir
 target_compile_definitions(zancle-test-main PUBLIC
     $<$<BOOL:${ZA_RUN_DISPLAY_TESTS}>:ZA_RUN_DISPLAY_TESTS>
     $<$<BOOL:${ZA_RUN_AUDIO_DEVICE_TESTS}>:ZA_RUN_AUDIO_DEVICE_TESTS>
+    $<$<BOOL:${ZA_USE_MESA3D}>:ZA_TEST_MESA3D> # turns off the few checks that the version of cmake/Mesa3D.cmake cannot pass
     ZA_RUN_CONNECTION_TESTS
     ZA_RUN_LOOPBACK_TESTS
 )
