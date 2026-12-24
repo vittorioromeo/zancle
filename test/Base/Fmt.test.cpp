@@ -497,6 +497,8 @@ TEST_CASE("[Base] Fmt.hpp - integer type variety")
         CHECK(za::fmtToString("{:b}", '\xE9') == za::String{"11101001"});
         CHECK(za::fmtToString("{:d}", '\xE9') == za::String{"233"});
         CHECK(za::fmtToString("{:0>4x}", '\xE9') == za::String{"00e9"});
+        CHECK(za::fmtToString("{:4x}", '\xE9') == za::String{"  e9"}); // right-aligned, like every number
+        CHECK(za::fmtToString("{:4}|{:4c}", 'A', 65) == za::String{"A   |A   "});
 
         // `signed char` is a number, not a character
         CHECK(za::fmtToString("{:d}", static_cast<signed char>(-23)) == za::String{"-23"});

@@ -343,12 +343,11 @@ template <typename T>
     const SizeT padTotal = static_cast<SizeT>(spec.width) - contentSize;
     ZA_FMT_TRY(sink.ensureRoom(padTotal));
 
-    // `:c` formats the value as a single glyph regardless of the source
-    // argument type, so the visual semantics are character-like -- left-
-    // align by default to match `libfmt` / `std::format`, overriding the
-    // numeric `'>'` that `fmtArgDefaultAlign<T>` reports for integer T.
+    // The type tag decides first, like in `libfmt` / `std::format`: `:c` prints
+    // an integer as a glyph, which is left-aligned, and the other integer tags
+    // print a `char` as a number, which is right-aligned.
     constexpr char defAlign    = fmtArgDefaultAlign<T>;
-    const char     effDefAlign = spec.type == 'c' ? '<' : defAlign;
+    const char     effDefAlign = spec.type == 'c' ? '<' : spec.type == '\0' || spec.type == 'f' ? defAlign : '>';
     const char     align       = spec.align == '\0' ? effDefAlign : spec.align;
 
     const SizeT padLeft  = (align == '<') ? 0u : (align == '^') ? padTotal / 2u : padTotal;
