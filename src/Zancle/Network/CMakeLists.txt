@@ -36,16 +36,22 @@ block()
     set(GEN_FILES OFF)
 
     set(mbedtls_version 3.6.5)
+    set(mbedtls_patch_script ${PROJECT_SOURCE_DIR}/tools/mbedtls/PatchMbedTLS.cmake)
+
+    # The cache contains the patched files, so another script needs another folder
+    file(SHA256 ${mbedtls_patch_script} mbedtls_patch_hash)
+    string(SUBSTRING ${mbedtls_patch_hash} 0 8 mbedtls_patch_hash)
+    set(mbedtls_cache_key ${mbedtls_version}-${mbedtls_patch_hash})
 
     # A failed download of an archive leaves an empty folder in the cache, which CPM takes for the package next time
-    set(mbedtls_cache_dir "${CPM_SOURCE_CACHE}/mbedtls/${mbedtls_version}")
+    set(mbedtls_cache_dir "${CPM_SOURCE_CACHE}/mbedtls/${mbedtls_cache_key}")
     if(CPM_SOURCE_CACHE AND EXISTS "${mbedtls_cache_dir}" AND NOT EXISTS "${mbedtls_cache_dir}/CMakeLists.txt")
         file(REMOVE_RECURSE "${mbedtls_cache_dir}")
     endif()
 
     CPMAddPackage(
         NAME mbedtls
-        CUSTOM_CACHE_KEY ${mbedtls_version}
+        CUSTOM_CACHE_KEY ${mbedtls_cache_key}
         URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-${mbedtls_version}/mbedtls-${mbedtls_version}.tar.bz2
         URL_HASH SHA256=4a11f1777bb95bf4ad96721cac945a26e04bf19f57d905f241fe77ebeddf46d8
         DOWNLOAD_NO_PROGRESS ON
@@ -55,7 +61,7 @@ block()
         # - add CMAKE_DEBUG_POSTFIX
         # - configure mbedtls_config.h
         # - provide threading_alt.h
-        PATCH_COMMAND ${CMAKE_COMMAND} -DMBEDTLS_DIR=. -P ${PROJECT_SOURCE_DIR}/tools/mbedtls/PatchMbedTLS.cmake
+        PATCH_COMMAND ${CMAKE_COMMAND} -DMBEDTLS_DIR=. -P ${mbedtls_patch_script}
     )
 endblock()
 

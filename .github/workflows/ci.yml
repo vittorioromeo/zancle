@@ -94,7 +94,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          key: cpm-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt', 'tools/**/*.cmake') }}
           restore-keys: cpm-
 
       - name: Configure
@@ -202,7 +202,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-windows-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          key: cpm-windows-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt', 'tools/**/*.cmake') }}
           restore-keys: cpm-windows-
 
       # The runner has neither a GPU nor an audio device.
