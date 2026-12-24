@@ -190,6 +190,15 @@ extern "C"
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
+// The names depend on the setting: the linker keeps only one definition of an inline entity, so with equal names a
+// source file with another setting than the first one would go unnoticed
+    #ifdef ZA_ENABLE_LIFETIME_TRACKING
+inline namespace lifetimeTrackingEnabled
+    #else
+inline namespace lifetimeTrackingDisabled
+    #endif
+{
+////////////////////////////////////////////////////////////
     #ifdef ZA_ENABLE_LIFETIME_TRACKING
 inline void (*const abiCheckFuncPtr)() = &zancleInternalAbiCheckLifetimeTrackingEnabled;
     #else
@@ -209,6 +218,7 @@ struct [[maybe_unused]] ABICheckTrigger
 ////////////////////////////////////////////////////////////
 [[maybe_unused]] inline volatile za::priv::ABICheckTrigger abiCheckTrigger;
 
+} // inline namespace
 } // namespace za::priv
 
 #endif
