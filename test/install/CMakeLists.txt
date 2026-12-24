@@ -17,6 +17,10 @@ if(PROJECT_IS_TOP_LEVEL)
 
     enable_testing()
     add_test(NAME test-zancle-install COMMAND test-zancle-install)
+
+    add_executable(test-zancle-install-window Window.cpp)
+    target_link_libraries(test-zancle-install-window PRIVATE Zancle::Window)
+    add_test(NAME test-zancle-install-window COMMAND test-zancle-install-window)
 endif()
 
 list(TRANSFORM components PREPEND Zancle::)

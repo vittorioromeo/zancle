@@ -310,6 +310,11 @@ function(zancle_add_library module)
         endif()
     endif()
 
+    # The installed libraries find each other in their own folder, also if a program links only one of them
+    if((ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD) AND NOT DEFINED CMAKE_INSTALL_RPATH)
+        set_target_properties(${target} PROPERTIES INSTALL_RPATH "$ORIGIN")
+    endif()
+
     # Static libraries have no linker PDB: name the compiler's (only generated in Debug and RelWithDebInfo).
     if(ZA_GENERATE_PDB)
         if(ZA_ENABLE_PCH) # libraries that reuse a PCH must use the PDB of the library that compiles it
