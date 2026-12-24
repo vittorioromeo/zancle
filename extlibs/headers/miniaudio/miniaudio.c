@@ -65452,6 +65452,15 @@ static void ma_engine_node_process_pcm_frames__sound(ma_node* pNode, const float
                     }
 
                     framesJustRead = totalFramesConverted;
+
+                    /*
+                    ZANCLE PATCH (keep it when updating miniaudio): the loop above only ends at MA_AT_END after a read that returned nothing,
+                    so the frames before it would never be processed, and be heard at the start of the next playback. Like the fast path, only
+                    report the end if there are no frames left.
+                    */
+                    if (result == MA_AT_END && framesJustRead > 0) {
+                        result = MA_SUCCESS;
+                    }
                 }
 
                 MA_ASSERT(framesJustRead <= pSound->processingCacheCap);

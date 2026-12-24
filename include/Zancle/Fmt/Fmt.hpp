@@ -43,7 +43,10 @@
 namespace za
 {
 ////////////////////////////////////////////////////////////
-/// \brief Default float precision when a spec omits `.N` (matches `std::format` / `printf`).
+/// \brief Default float precision when a spec omits `.N`, as for `{:f}` in `std::format` and `%f` in `printf`.
+///
+/// Unlike in `std::format`, it also applies to `{}`: `0.1` gives "0.100000"
+/// rather than the shortest exact text, and `1e-7` gives "0.000000".
 ///
 ////////////////////////////////////////////////////////////
 inline constexpr int defaultFloatPrecision = 6;
@@ -63,7 +66,18 @@ inline constexpr SizeT fmtScratchSize = 512u;
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-// Dual-mode failure for `parseFmtSpec`. At consteval the `throw` makes
+/// \brief Call that makes a constant evaluation fail, with `msg` in the compile error
+///
+/// Neither `constexpr` nor `inline` on purpose (GCC's `-fimplicit-constexpr`
+/// makes inline functions `constexpr`), and never defined, as it is only
+/// called in constant evaluations. Unlike `throw`, it also compiles with
+/// exceptions disabled.
+////////////////////////////////////////////////////////////
+void rejectFmtString(const char* msg) noexcept;
+
+
+////////////////////////////////////////////////////////////
+// Dual-mode failure for `parseFmtSpec`. At consteval `rejectFmtString` makes
 // the format-string-literal constructor reject the bad input with the
 // diagnostic string surfacing in the compile error. At runtime the
 // assert fires in debug (stringifying `false && (msg)` keeps the literal
@@ -75,7 +89,7 @@ namespace za::priv
     {                                         \
         if consteval                          \
         {                                     \
-            throw(msg);                       \
+            ::za::priv::rejectFmtString(msg); \
         }                                     \
                                               \
         ZA_ASSERT_AND_ASSUME(false && (msg)); \
@@ -87,7 +101,7 @@ namespace za::priv
 /// \brief Parse a format spec body (everything between '{:' and '}').
 ///
 /// `p` is advanced to the position of the closing '}'. Caller verifies '}' presence.
-/// At consteval, throws on width/precision overflow for a clear compile-time
+/// At consteval, fails on width/precision overflow with a clear compile-time
 /// diagnostic; at runtime, the corresponding asserts fire (debug only).
 ///
 /// Grammar:
@@ -189,7 +203,7 @@ struct FmtStringInfo
 /// \brief Walk the format string once, validating each placeholder and
 /// reporting placeholder count + escape presence.
 ///
-/// Throws (at consteval) on:
+/// Fails to compile (see `rejectFmtString`) on:
 ///   - unclosed `{`
 ///   - unescaped `}`
 ///   - malformed spec body (anything that leaves the parser short of `}`)
@@ -225,17 +239,17 @@ struct FmtStringInfo
                 parseFmtSpec(p, end, spec);
             }
 
-            // Bare throws here (no `ZA_PRIV_FMT_FAIL`): this
+            // Bare calls here (no `ZA_PRIV_FMT_FAIL`): this
             // function is `consteval`, so the macro's `if consteval`
             // branch would be trivially always-true and trigger
             // `-Wredundant-consteval-if`. The macro stays for
             // `parseFmtSpec`, which is `constexpr` and reachable at
             // runtime.
             if (p >= end)
-                throw "Invalid format string: Unclosed '{'";
+                rejectFmtString("Invalid format string: Unclosed '{'");
 
             if (*p != '}')
-                throw "Invalid format string: malformed spec (expected '}')";
+                rejectFmtString("Invalid format string: malformed spec (expected '}')");
 
             ++p; // skip '}'
             ++info.placeholderCount;
@@ -249,7 +263,8 @@ struct FmtStringInfo
                 p += 2;
                 continue;
             }
-            throw "Invalid format string: unescaped '}'";
+
+            rejectFmtString("Invalid format string: unescaped '}'");
         }
         else
         {
@@ -286,7 +301,7 @@ struct [[nodiscard]] FmtString
         const priv::FmtStringInfo info = priv::analyzeFmtString(str);
 
         if (info.placeholderCount != sizeof...(Args))
-            throw "Mismatch between number of '{}' and number of arguments.";
+            priv::rejectFmtString("Mismatch between number of '{}' and number of arguments.");
 
         isPureLiteral = (info.placeholderCount == 0u) && !info.hasEscapes;
     }
@@ -328,12 +343,11 @@ template <typename T>
     const SizeT padTotal = static_cast<SizeT>(spec.width) - contentSize;
     ZA_FMT_TRY(sink.ensureRoom(padTotal));
 
-    // `:c` formats the value as a single glyph regardless of the source
-    // argument type, so the visual semantics are character-like -- left-
-    // align by default to match `libfmt` / `std::format`, overriding the
-    // numeric `'>'` that `fmtArgDefaultAlign<T>` reports for integer T.
+    // The type tag decides first, like in `libfmt` / `std::format`: `:c` prints
+    // an integer as a glyph, which is left-aligned, and the other integer tags
+    // print a `char` as a number, which is right-aligned.
     constexpr char defAlign    = fmtArgDefaultAlign<T>;
-    const char     effDefAlign = spec.type == 'c' ? '<' : defAlign;
+    const char     effDefAlign = spec.type == 'c' ? '<' : spec.type == '\0' || spec.type == 'f' ? defAlign : '>';
     const char     align       = spec.align == '\0' ? effDefAlign : spec.align;
 
     const SizeT padLeft  = (align == '<') ? 0u : (align == '^') ? padTotal / 2u : padTotal;
@@ -415,11 +429,14 @@ inline constexpr ErasedDispatchFn erasedDispatcher<char[N]> = &dispatchFmtArgEra
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Heap-fallback for `fmtTo` / `print`. Allocates a doubling
-/// `za::String` until the format succeeds, then flushes once
+/// \brief Type-erased `fmtTo`: formats into a stack buffer of `fmtScratchSize`
+/// bytes, or into a doubling `za::String` if that overflows, then flushes once
 /// through `userSink`. `newline` appends a '\n' to the formatted text.
+///
+/// Out-of-line, as this would otherwise be compiled again for every
+/// combination of argument types.
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API FmtResult fmtToHeapFallback(
+[[nodiscard]] ZA_SYSTEM_API FmtResult fmtToErased(
     FmtSinkRef              userSink,
     FmtSpan                 fmtStr,
     const void* const*      args,
@@ -429,9 +446,9 @@ inline constexpr ErasedDispatchFn erasedDispatcher<char[N]> = &dispatchFmtArgEra
 
 
 ////////////////////////////////////////////////////////////
-/// \brief Heap-fallback for `fmtArgTo`. Same growing-buffer strategy
-/// as `fmtToHeapFallback`, but calls a single `dispatcher` instead of
-/// walking a format string.
+/// \brief Heap-fallback for `fmtArgTo`. Same growing buffer as in
+/// `fmtToErased`, but calls a single `dispatcher` instead of walking a
+/// format string.
 ////////////////////////////////////////////////////////////
 [[nodiscard]] ZA_SYSTEM_API FmtResult
     fmtArgToHeapFallback(FmtSinkRef userSink, const void* erasedArg, ErasedDispatchFn dispatcher);
@@ -559,56 +576,6 @@ concept AppendSink = requires(T& sink, const char* p, SizeT n) { sink.append(p, 
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-template <AppendSink Sink>
-[[nodiscard, gnu::always_inline]] inline FmtResult appendToSink(Sink& sink, const char* const data, const SizeT size)
-{
-    if constexpr (ZA_IS_SAME(decltype(sink.append(data, size)), FmtResult))
-        return sink.append(data, size);
-    else
-    {
-        sink.append(data, size);
-        return FmtResult::Ok;
-    }
-}
-
-
-////////////////////////////////////////////////////////////
-/// \brief Shared scratch-buffer + heap-fallback protocol for `fmtTo`-family
-/// functions.
-///
-/// Templated on the sink type so the success-path flush is a direct,
-/// inlined `userSink.append(...)` call (static dispatch). `FmtSinkRef`
-/// satisfies `AppendSink`, so opting into dynamic dispatch just means
-/// passing one explicitly.
-///
-/// On `overflow`, hands off to `heapFn(FmtSinkRef{userSink})` -- the
-/// heap fallback lives out-of-line in `.cpp` and can't be templated on
-/// `Sink` without dragging `String` into this header, so it always
-/// accepts a type-erased ref. That indirect call only fires when the
-/// scratch buffer overflows, which is rare.
-///
-/// `scratchFn` and `heapFn` are passed as templates so the lambdas are
-/// fully inlined into the caller.
-////////////////////////////////////////////////////////////
-template <AppendSink Sink, typename ScratchFn, typename HeapFn>
-[[nodiscard, gnu::always_inline]] inline FmtResult fmtViaScratchOrHeap(Sink& userSink, ScratchFn&& scratchFn, HeapFn&& heapFn)
-{
-    char    scratch[fmtScratchSize];
-    FmtSink sink{scratch, scratch + sizeof(scratch)};
-
-    const FmtResult result = scratchFn(sink);
-
-    if (result == FmtResult::Ok) [[likely]]
-        return appendToSink(userSink, scratch, sink.size());
-
-    if (result == FmtResult::Failed)
-        return FmtResult::Failed;
-
-    return heapFn(FmtSinkRef{userSink});
-}
-
-
-////////////////////////////////////////////////////////////
 /// \brief `fmtTo` followed by a '\n' in the same `append` call, so that
 /// `printLn` lines do not interleave.
 ////////////////////////////////////////////////////////////
@@ -618,14 +585,7 @@ FmtResult fmtLnTo(Sink& userSink, const FmtSpan fmtStr, const Args&... args)
     const void* const          erasedArgs[sizeof...(Args) + 1]  = {&args...};
     constexpr ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {erasedDispatcher<Args>...};
 
-    return fmtViaScratchOrHeap(userSink,
-                               [&](FmtSink& sink)
-    {
-        ZA_FMT_TRY(fmtAssembleImpl(sink, fmtStr, erasedArgs, dispatchers, sizeof...(Args)));
-        return sink.appendChar('\n');
-    },
-                               [&](FmtSinkRef us)
-    { return fmtToHeapFallback(us, fmtStr, erasedArgs, dispatchers, sizeof...(Args), true); });
+    return fmtToErased(userSink, fmtStr, erasedArgs, dispatchers, sizeof...(Args), /* newline */ true);
 }
 
 } // namespace za::priv
@@ -637,11 +597,9 @@ namespace za
 ////////////////////////////////////////////////////////////
 /// \brief Format into any sink with `append(const char*, SizeT)`.
 ///
-/// Templated on `Sink` so the success path uses static dispatch
-/// (`userSink.append(...)` is a direct, inlined call). Users who want
-/// dynamic dispatch instead pass an `FmtSinkRef` (which itself satisfies
-/// `AppendSink`); the same template handles both, but the indirect call
-/// only happens for the type-erased case.
+/// Only a thin, type-erasing wrapper around `priv::fmtToErased`, to keep
+/// the many instantiations cheap to compile. An `FmtSinkRef` can be passed
+/// as well, as it satisfies `AppendSink` itself.
 ///
 /// Tries to fit into a `fmtScratchSize`-byte stack buffer first; on
 /// overflow falls back to a doubling heap buffer (no hard size limit).
@@ -660,18 +618,14 @@ template <AppendSink Sink, typename... Args>
     if constexpr (sizeof...(Args) == 0)
     {
         if (fmtStr.isPureLiteral) [[likely]]
-            return priv::appendToSink(userSink, fmtStr.str.data, fmtStr.str.size);
+            return FmtSinkRef{userSink}.append(fmtStr.str.data, fmtStr.str.size);
     }
 
     // See `priv::fmtAssemble`: trailing-sentinel sizing avoids the empty-pack branch.
     const void* const                erasedArgs[sizeof...(Args) + 1]  = {&args...};
     constexpr priv::ErasedDispatchFn dispatchers[sizeof...(Args) + 1] = {priv::erasedDispatcher<Args>...};
 
-    return priv::fmtViaScratchOrHeap(userSink, [&](FmtSink& sink) {
-        return priv::fmtAssembleImpl(sink, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args));
-    }, [&](FmtSinkRef us) {
-        return priv::fmtToHeapFallback(us, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args), false);
-    });
+    return priv::fmtToErased(userSink, fmtStr.str, erasedArgs, dispatchers, sizeof...(Args), /* newline */ false);
 }
 
 
@@ -681,17 +635,25 @@ template <AppendSink Sink, typename... Args>
 ///
 /// Calls the ADL `fmtArg(sink, value, {})` once into a `fmtScratchSize`
 /// scratch buffer; on overflow falls back to the same doubling heap
-/// strategy as `fmtTo`. Skips placeholder parsing, the erased-dispatch
-/// table, and `fmtAssembleImpl` entirely -- intended for hot per-element
-/// stringification (e.g. `concat(a, b, c)`).
+/// strategy as `fmtTo`. Skips placeholder parsing and the erased
+/// dispatch -- intended for hot per-element stringification (e.g.
+/// `concat(a, b, c)`).
 ////////////////////////////////////////////////////////////
 template <AppendSink Sink, typename T>
 [[nodiscard]] FmtResult fmtArgTo(Sink& userSink, const T& value)
 {
-    return priv::fmtViaScratchOrHeap(userSink,
-                                     [&](FmtSink& sink) { return fmtArg(sink, value, FmtSpec{}); }, // ADL
-                                     [&](FmtSinkRef us)
-    { return priv::fmtArgToHeapFallback(us, &value, priv::erasedDispatcher<T>); });
+    char    scratch[fmtScratchSize];
+    FmtSink sink{scratch, scratch + sizeof(scratch)};
+
+    const FmtResult result = fmtArg(sink, value, FmtSpec{}); // ADL
+
+    if (result == FmtResult::Ok) [[likely]]
+        return FmtSinkRef{userSink}.append(scratch, sink.size());
+
+    if (result == FmtResult::Failed)
+        return FmtResult::Failed;
+
+    return priv::fmtArgToHeapFallback(userSink, &value, priv::erasedDispatcher<T>);
 }
 
 

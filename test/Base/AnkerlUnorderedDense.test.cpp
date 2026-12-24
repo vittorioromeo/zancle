@@ -158,6 +158,26 @@ void checkUsable(IntMap& m)
 } // namespace
 
 
+TEST_CASE("[Base] za::ankerl construction from a list and a bucket count")
+{
+    using Map = ankerl::unordered_dense::map<int, int>;
+    using Set = ankerl::unordered_dense::set<int>;
+
+    const Map map({{1, 2}, {3, 4}}, 100);
+    CHECK(map.size() == 2);
+    CHECK(map.at(3) == 4);
+    CHECK(map.bucket_count() >= 100);
+
+    const Map mapWithHash({{1, 2}, {3, 4}}, 100, Map::hasher{});
+    CHECK(mapWithHash.size() == 2);
+    CHECK(mapWithHash.at(3) == 4);
+
+    const Set set({1, 2, 3}, 100);
+    CHECK(set.size() == 3);
+    CHECK(set.contains(3));
+}
+
+
 TEST_CASE("[Base] za::ankerl::map moved-from state")
 {
     using namespace AnkerlUnorderedDenseTest;
@@ -216,6 +236,23 @@ TEST_CASE("[Base] za::ankerl::map moved-from state")
         CHECK(a.contains(4));
         CHECK(!a.contains(1));
     }
+}
+
+
+TEST_CASE("[Base] za::ankerl extract() of all values")
+{
+    using namespace AnkerlUnorderedDenseTest;
+
+    IntMap m;
+    m[5] = 51;
+    m[6] = 61;
+
+    const auto values = ZA_MOVE(m).extract();
+    REQUIRE(values.size() == 2u);
+    CHECK(values[1].first == 6);
+    CHECK(values[1].second == 61);
+
+    checkUsable(m); // inserts the same keys again. NOLINT(bugprone-use-after-move, clang-analyzer-cplusplus.Move)
 }
 
 
@@ -422,6 +459,56 @@ TEST_CASE("[Base] za::ankerl trivial relocation")
 }
 
 
+TEST_CASE("[Base] za::ankerl insert of an existing key does not grow")
+{
+    using namespace AnkerlUnorderedDenseTest;
+
+    // `container` is a copy, whose values have no spare capacity: its second element is `second`
+    const auto check = [](auto container, auto second, auto another)
+    {
+        REQUIRE(container.values().size() == container.values().capacity());
+
+        const auto  size       = container.size();
+        const auto* data       = container.values().data();
+        const auto& constValue = second;
+
+        CHECK(!container.insert(constValue).second);
+        CHECK(!container.insert(ZA_MOVE(constValue)).second);
+        CHECK(!container.insert(second).second);
+        CHECK(!container.insert(*container.begin()).second); // an element of the container itself
+        CHECK(container.insert(container.begin(), second) == container.begin() + 1);
+        container.insert(&second, &second + 1);
+        CHECK(!container.insert(ZA_MOVE(second)).second);
+
+        CHECK(container.size() == size);
+        CHECK(container.values().data() == data);
+
+        CHECK(container.insert(another).second);
+        CHECK(!container.insert(another).second);
+        CHECK(container.size() == size + 1u);
+    };
+
+    const ankerl::unordered_dense::set<za::String> set{"first", "second", "third"};
+    check(set, za::String{"second"}, za::String{"another"});
+
+    using Value = IntMap::value_type;
+    const IntMap map{{1, 10}, {2, 20}, {3, 30}};
+    check(map, Value{2, 200}, Value{4, 40});
+    CHECK(map.at(2) == 20);
+}
+
+
+TEST_CASE("[Base] za::ankerl insert of a volatile value")
+{
+    volatile int value = 5; // binds to neither `const int&` nor `int&&`
+
+    ankerl::unordered_dense::set<int> set;
+    CHECK(set.insert(value).second);
+    CHECK(!set.insert(value).second);
+    CHECK(set.contains(5));
+}
+
+
 TEST_CASE("[Base] za::ankerl erase_if")
 {
     using namespace AnkerlUnorderedDenseTest;
@@ -481,6 +568,17 @@ TEST_CASE("[Base] za::ankerl::map copy and clear")
     CHECK(b.at(7) == 7);
     b.rehash(0);
     CHECK(b.at(7) == 7);
+
+    // Clearing a map emptied by other means
+    CHECK(b.erase(7) == 1u);
+    b.clear();
+    CHECK(b.try_emplace(7, 8).second);
+    CHECK(b.at(7) == 8);
+
+    (void)ZA_MOVE(b).extract();
+    b.clear();
+    CHECK(b.try_emplace(7, 9).second);
+    CHECK(b.at(7) == 9);
 }
 
 

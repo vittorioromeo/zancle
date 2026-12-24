@@ -8,6 +8,14 @@
 
 #include "Zancle/Window/ContextSettings.hpp"
 
+#include "Zancle/String/StringView.hpp"
+
+#include <csignal>
+
+#ifdef ZA_TEST_SDL_EVENTS
+    #include <SDL3/SDL_hints.h>
+#endif
+
 #if defined(ZA_SYSTEM_WINDOWS)
     #define GLAPI __stdcall
 #else
@@ -33,6 +41,35 @@ TEST_CASE("[Window] WindowContext install/uninstall lifecycle" * tst::skip(skipD
 }
 
 
+#if defined(ZA_TEST_SDL_EVENTS) && !defined(ZA_SYSTEM_EMSCRIPTEN)
+////////////////////////////////////////////////////////////
+TEST_CASE("[Window] WindowContext creation fails without OpenGL support" * tst::skip(skipDisplayTests))
+{
+    // The dummy video driver has no OpenGL support. The override wins over the environment variable.
+    CHECK(SDL_SetHintWithPriority(SDL_HINT_VIDEO_DRIVER, "dummy", SDL_HINT_OVERRIDE));
+    CHECK(!za::WindowContext::create().hasValue());
+    CHECK(!za::WindowContext::isInstalled());
+
+    CHECK(SDL_ResetHint(SDL_HINT_VIDEO_DRIVER));
+    CHECK(za::WindowContext::create().hasValue());
+}
+#endif
+
+
+////////////////////////////////////////////////////////////
+TEST_CASE("[Window] WindowContext leaves SIGINT and SIGTERM alone" * tst::skip(skipDisplayTests))
+{
+    std::signal(SIGINT, SIG_DFL);
+    std::signal(SIGTERM, SIG_DFL);
+
+    [[maybe_unused]] const auto windowContext = za::WindowContext::create().value();
+
+    // `std::signal` returns the previous handler
+    CHECK(std::signal(SIGINT, SIG_DFL) == SIG_DFL);
+    CHECK(std::signal(SIGTERM, SIG_DFL) == SIG_DFL);
+}
+
+
 ////////////////////////////////////////////////////////////
 TEST_CASE("[Window] WindowContext GL context API" * tst::skip(skipDisplayTests))
 {
@@ -45,6 +82,7 @@ TEST_CASE("[Window] WindowContext GL context API" * tst::skip(skipDisplayTests))
     {
         const TestContext context;
         CHECK(context.getSettings().majorVersion > 0);
+        CHECK(context.getSettings().attributeFlags == za::ContextSettings::defaultAttributeFlags);
         CHECK(TestContext::getActiveThreadLocalGlContextId() == context.glContext->getId());
         CHECK(TestContext::hasActiveThreadLocalGlContext());
     }
@@ -126,6 +164,12 @@ TEST_CASE("[Window] WindowContext GL context API" * tst::skip(skipDisplayTests))
         MESSAGE("OpenGL vendor: ", vendor);
         MESSAGE("OpenGL renderer: ", renderer);
         MESSAGE("OpenGL version: ", version);
+
+#ifdef ZA_OPENGL_ES
+        CHECK(za::StringView{version}.startsWith("OpenGL ES"));
+#else
+        CHECK(!za::StringView{version}.startsWith("OpenGL ES"));
+#endif
     }
 
     SECTION("isExtensionAvailable() returns false for unknown extensions")

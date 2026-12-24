@@ -12,16 +12,13 @@
 # -- OpenGL / OpenGL ES backend -----------------------------------------------
 #
 # Mirrors the historical chain:
-#   - iOS                                  -> -framework OpenGLES
-#   - Android / Emscripten / ZA_OPENGL_ES  -> EGL::EGL + GLES::GLES
-#   - everything else                      -> OpenGL::GL
+#   - Emscripten / ZA_OPENGL_ES  -> EGL::EGL + GLES::GLES
+#   - everything else            -> OpenGL::GL
 #
 # `find_package` calls cache, so calling them once here is equivalent to (and
 # cheaper than) the previous per-module repetition.
 
-if(ZA_OS_IOS)
-    set(ZA_GL_BACKEND_LIBS "-framework OpenGLES")
-elseif(ZA_OS_ANDROID OR ZA_OS_EMSCRIPTEN OR ZA_OPENGL_ES)
+if(ZA_OS_EMSCRIPTEN OR ZA_OPENGL_ES)
     find_package(EGL REQUIRED)
     find_package(GLES REQUIRED)
     set(ZA_GL_BACKEND_LIBS EGL::EGL GLES::GLES)
@@ -32,9 +29,8 @@ endif()
 
 # -- Apple frameworks ----------------------------------------------------------
 #
-# Foundation/AppKit/IOKit/Carbon on macOS, Foundation/UIKit/CoreGraphics/
-# QuartzCore/CoreMotion on iOS. Empty list otherwise so consumers can splice
-# unconditionally without an `if(APPLE)` guard.
+# Foundation/AppKit/IOKit/Carbon on macOS. Empty list otherwise so consumers can
+# splice unconditionally without an `if(APPLE)` guard.
 
 set(ZA_APPLE_FRAMEWORK_LIBS "")
 if(ZA_OS_MACOS)
@@ -43,14 +39,6 @@ if(ZA_OS_MACOS)
         "-framework AppKit"
         "-framework IOKit"
         "-framework Carbon"
-    )
-elseif(ZA_OS_IOS)
-    set(ZA_APPLE_FRAMEWORK_LIBS
-        "-framework Foundation"
-        "-framework UIKit"
-        "-framework CoreGraphics"
-        "-framework QuartzCore"
-        "-framework CoreMotion"
     )
 endif()
 

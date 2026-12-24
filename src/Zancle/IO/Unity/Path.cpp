@@ -7,22 +7,24 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/IO/PathUtils.hpp"
+
 #include "Zancle/Err/FmtPath.hpp"
 
 #include "Zancle/Fmt/FmtResult.hpp"
 #include "Zancle/Fmt/FmtSink.hpp"
 #include "Zancle/Fmt/FmtSpec.hpp"
 
-#include "Zancle/IO/PathUtils.hpp"
-
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
+#include "Zancle/String/Utf.hpp"
 
 #include "Zancle/Vocabulary/FunctionRef.hpp"
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Strlen.hpp"
 
@@ -53,23 +55,82 @@ namespace
 
 
 ////////////////////////////////////////////////////////////
-/// \brief `std::filesystem::path` from `size` bytes of UTF-8 at `data`
+/// \brief `size` units of text at `data` as a string of type `T`
 ///
-/// `std::filesystem::path`'s own `char` constructors use the "native narrow
-/// encoding", which is the ANSI code page on Windows with MSVC and libc++
-/// (but UTF-8 with libstdc++). Going through `char8_t` means UTF-8 everywhere.
-/// Elsewhere the native narrow encoding is used verbatim (bytes, UTF-8 in
-/// practice), so that non-UTF-8 file names still round-trip.
+/// Both are UTF-8, UTF-16, or UTF-32, depending on their character sizes.
+///
+/// `std::filesystem::path`'s own conversions throw if the text is not valid
+/// Unicode, and read `char` as the ANSI code page on Windows with MSVC and
+/// libc++. The invalid parts are converted to U+FFFD here (and kept if both
+/// encodings are the same, as no conversion is needed).
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] std::filesystem::path fsPathFromUtf8(const char* const data, const za::SizeT size)
+template <typename T, typename SourceChar>
+[[nodiscard]] T convertText(const SourceChar* const data, const za::SizeT size)
 {
-#ifdef ZA_SYSTEM_WINDOWS
-    const auto* const begin = reinterpret_cast<const char8_t*>(data);
-    return std::filesystem::path(begin, begin + size);
-#else
-    return std::filesystem::path(data, data + size);
-#endif
+    using Char = typename T::value_type;
+
+    // Only a conversion to smaller units needs more of them than the source: at most 4 bytes per character, but
+    // 1 unit for ASCII. Counting these exactly keeps short names in the small-string buffer.
+    za::SizeT maxResultSize = size;
+
+    if constexpr (sizeof(Char) < sizeof(SourceChar))
+        for (za::SizeT i = 0u; i < size; ++i)
+            maxResultSize += static_cast<char32_t>(data[i]) < 0x80u ? 0u : 4u / sizeof(Char) - 1u;
+
+    T result;
+    result.resize(maxResultSize);
+
+    if constexpr (sizeof(Char) == sizeof(SourceChar))
+    {
+        ZA_MEMCPY(result.data(), data, size * sizeof(Char));
+    }
+    else
+    {
+        const SourceChar*       it        = data;
+        const SourceChar* const end       = data + size;
+        Char*                   resultEnd = result.data();
+
+        while (it != end)
+        {
+            char32_t codepoint = 0u;
+            it = za::Utf<sizeof(SourceChar) * 8u>::decode(it, end, codepoint, za::priv::replacementCharacter);
+
+            if constexpr (ZA_IS_SAME(Char, wchar_t))
+                resultEnd = za::priv::encodeWideImpl(codepoint, resultEnd, L'\0');
+            else
+                resultEnd = za::Utf<sizeof(Char) * 8u>::encode(codepoint, resultEnd, 0u);
+        }
+
+        result.resize(static_cast<za::SizeT>(resultEnd - result.data()));
+    }
+
+    return result;
+}
+
+
+////////////////////////////////////////////////////////////
+/// \brief `std::filesystem::path` from `size` units of text at `data`
+///
+/// Text in the native encoding is used verbatim, so that every file name the
+/// OS allows (unpaired surrogates on Windows, any bytes elsewhere) can be opened.
+///
+////////////////////////////////////////////////////////////
+template <typename Char>
+[[nodiscard]] std::filesystem::path fsPathFromText(const Char* const data, const za::SizeT size)
+{
+    if constexpr (ZA_IS_SAME(Char, std::filesystem::path::value_type))
+        return std::filesystem::path(data, data + size);
+    else
+        return std::filesystem::path(convertText<std::filesystem::path::string_type>(data, size));
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename T>
+[[nodiscard]] T fsPathToString(const std::filesystem::path& path)
+{
+    return convertText<T>(path.native().data(), path.native().size());
 }
 
 
@@ -217,19 +278,25 @@ Path::Path(int, const void* fsPath) : m_impl{*static_cast<const std::filesystem:
 
 
 ////////////////////////////////////////////////////////////
-Path::Path(int, const char* data, const za::SizeT size) : m_impl{fsPathFromUtf8(data, size)}
+Path::Path(int, void* fsPath) : m_impl{ZA_MOVE(*static_cast<std::filesystem::path*>(fsPath))}
 {
 }
 
 
 ////////////////////////////////////////////////////////////
-Path::Path(int, const wchar_t* data, const za::SizeT size) : m_impl{std::filesystem::path(data, data + size)}
+Path::Path(int, const char* data, const za::SizeT size) : m_impl{fsPathFromText(data, size)}
 {
 }
 
 
 ////////////////////////////////////////////////////////////
-Path::Path(int, const char32_t* data, const za::SizeT size) : m_impl{std::filesystem::path(data, data + size)}
+Path::Path(int, const wchar_t* data, const za::SizeT size) : m_impl{fsPathFromText(data, size)}
+{
+}
+
+
+////////////////////////////////////////////////////////////
+Path::Path(int, const char32_t* data, const za::SizeT size) : m_impl{fsPathFromText(data, size)}
 {
 }
 
@@ -245,7 +312,7 @@ Path& Path::operator=(Path&&) noexcept = default;
 ////////////////////////////////////////////////////////////
 Path Path::getFilename() const
 {
-    const auto fn = m_impl->fsPath.filename();
+    auto fn = m_impl->fsPath.filename();
     return Path{0, &fn};
 }
 
@@ -253,7 +320,7 @@ Path Path::getFilename() const
 ////////////////////////////////////////////////////////////
 Path Path::getStem() const
 {
-    const auto s = m_impl->fsPath.stem();
+    auto s = m_impl->fsPath.stem();
     return Path{0, &s};
 }
 
@@ -261,7 +328,7 @@ Path Path::getStem() const
 ////////////////////////////////////////////////////////////
 Path Path::getExtension() const
 {
-    const auto ext = m_impl->fsPath.extension();
+    auto ext = m_impl->fsPath.extension();
     return Path{0, &ext};
 }
 
@@ -270,7 +337,7 @@ Path Path::getExtension() const
 za::Optional<Path> Path::getAbsolute() const
 {
     std::error_code ec;
-    const auto      abs = std::filesystem::absolute(m_impl->fsPath, ec);
+    auto            abs = std::filesystem::absolute(m_impl->fsPath, ec);
 
     if (ec)
         return za::nullOpt;
@@ -282,7 +349,7 @@ za::Optional<Path> Path::getAbsolute() const
 ////////////////////////////////////////////////////////////
 Path Path::getParent() const
 {
-    const auto p = m_impl->fsPath.parent_path();
+    auto p = m_impl->fsPath.parent_path();
     return Path{0, &p};
 }
 
@@ -374,13 +441,13 @@ bool Path::extensionIs(const za::StringView str) const
     // like `str`: on Windows, narrowing the native UTF-16 code units would
     // make non-ASCII characters alias ASCII ones (e.g. U+0170 as 'p').
     // Typical extensions like `.png` fit in the small-string buffer.
-    const auto ext = m_impl->fsPath.extension().u8string();
+    const auto ext = fsPathToString<za::String>(m_impl->fsPath.extension());
 
     if (ext.size() != str.size())
         return false;
 
     for (za::SizeT i = 0u; i < ext.size(); ++i)
-        if (asciiToLower(static_cast<char>(ext[i])) != asciiToLower(str[i]))
+        if (asciiToLower(ext[i]) != asciiToLower(str[i]))
             return false;
 
     return true;
@@ -470,6 +537,10 @@ bool Path::forEachEntry(za::FunctionRef<void(const Path&)> callback) const
 ////////////////////////////////////////////////////////////
 Path& Path::operator/=(const Path& rhs)
 {
+    // libc++ appends the separator before it reads the right-hand side
+    if (&rhs == this)
+        return *this = *this / rhs;
+
     m_impl->fsPath /= rhs.m_impl->fsPath;
     return *this;
 }
@@ -478,7 +549,7 @@ Path& Path::operator/=(const Path& rhs)
 ////////////////////////////////////////////////////////////
 Path operator/(const Path& lhs, const Path& rhs)
 {
-    const auto joined = lhs.m_impl->fsPath / rhs.m_impl->fsPath;
+    auto joined = lhs.m_impl->fsPath / rhs.m_impl->fsPath;
     return Path{0, &joined};
 }
 
@@ -514,24 +585,9 @@ T Path::to() const
 {
     if constexpr (ZA_IS_SAME(T, std::filesystem::path))
         return m_impl->fsPath;
-    else if constexpr (ZA_IS_SAME(T, za::String))
-    {
-        // `u8string()` is locale-independent; `string()` throws on MinGW/Clang64 when the
-        // path contains characters outside the current codepage.
-        const auto res = m_impl->fsPath.u8string();
-        return za::String{reinterpret_cast<const char*>(res.data()), res.size()};
-    }
-    else if constexpr (ZA_IS_SAME(T, std::string))
-    {
-        const auto res = m_impl->fsPath.u8string();
-        return std::string{reinterpret_cast<const char*>(res.data()), res.size()};
-    }
-    else if constexpr (ZA_IS_SAME(T, std::u8string))
-        return m_impl->fsPath.u8string();
-    else if constexpr (ZA_IS_SAME(T, std::u32string))
-        return m_impl->fsPath.u32string();
-    else if constexpr (ZA_IS_SAME(T, std::wstring))
-        return m_impl->fsPath.wstring();
+    else if constexpr (ZA_IS_SAME(T, za::String) || ZA_IS_SAME(T, std::string) || ZA_IS_SAME(T, std::u8string) ||
+                       ZA_IS_SAME(T, std::u32string) || ZA_IS_SAME(T, std::wstring))
+        return fsPathToString<T>(m_impl->fsPath);
     else
         static_assert(false,
                       "za::Path::to<T>(): unsupported target type. Supported: std::filesystem::path, "
@@ -585,8 +641,8 @@ za::FmtResult fmtArg(za::FmtSink& sink, const Path& path, const za::FmtSpec&)
 {
     // Same rationale as the stream-insertion operator above: emit UTF-8 to avoid
     // locale-dependent encoding of `std::filesystem::path` on Windows.
-    const auto u8 = path.to<std::string>();
-    return sink.append(u8.data(), static_cast<za::SizeT>(u8.size()));
+    const auto u8 = path.to<za::String>();
+    return sink.append(u8.data(), u8.size());
 }
 
 } // namespace za

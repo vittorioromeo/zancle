@@ -6,19 +6,28 @@
 #include "Tst/Tst.hpp"
 #include "WindowUtil.hpp"
 
+#include "Zancle/GLUtils/Glad.hpp"
+
 #include "Zancle/Graphics/GraphicsContext.hpp"
 #include "Zancle/Graphics/Image.hpp"
+#include "Zancle/Graphics/RenderTexture.hpp"
+#include "Zancle/Graphics/Sprite.hpp"
 #include "Zancle/Graphics/TextureWrapMode.hpp"
+
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
-#include "Zancle/Container/Vector.hpp"
+#include "Zancle/Err/Err.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/String/String.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include "Zancle/Trait/IsCopyAssignable.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
@@ -36,6 +45,42 @@ const za::Vector<char>& sharedLogoBytes()
     static auto bytes = loadIntoMemory("zancle-logo-big.png");
     return bytes;
 }
+
+
+////////////////////////////////////////////////////////////
+/// While alive, counts how many more textures were attached to framebuffers than detached.
+////////////////////////////////////////////////////////////
+struct ScopedAttachmentCounter
+{
+    static inline PFNGLFRAMEBUFFERTEXTURE2DPROC originalFramebufferTexture2D{nullptr};
+    static inline int                           count{0};
+
+    static void GLAD_API_PTR countingFramebufferTexture2D(
+        const GLenum target,
+        const GLenum attachment,
+        const GLenum textureTarget,
+        const GLuint texture,
+        const GLint  level)
+    {
+        count += texture != 0u ? 1 : -1;
+        originalFramebufferTexture2D(target, attachment, textureTarget, texture, level);
+    }
+
+    ScopedAttachmentCounter()
+    {
+        count                        = 0;
+        originalFramebufferTexture2D = glad_glFramebufferTexture2D;
+        glad_glFramebufferTexture2D  = &countingFramebufferTexture2D;
+    }
+
+    ~ScopedAttachmentCounter()
+    {
+        glad_glFramebufferTexture2D = originalFramebufferTexture2D;
+    }
+
+    ScopedAttachmentCounter(const ScopedAttachmentCounter&)            = delete;
+    ScopedAttachmentCounter& operator=(const ScopedAttachmentCounter&) = delete;
+};
 
 } // namespace
 
@@ -290,6 +335,56 @@ TEST_CASE("[Graphics] za::Texture" * tst::skip(skipDisplayTests))
             CHECK(textureAsImage.getPixel(za::Vec2u{7, 7}) == za::Color::Red);
             CHECK(textureAsImage.getPixel(za::Vec2u{7, 22}) == za::Color::Green);
         }
+    }
+
+    SECTION("Overwriting a whole texture that a batched draw samples is reported")
+    {
+        constexpr za::Vec2u size{4, 4};
+        constexpr za::U8    pixels[4 * 4 * 4]{};
+
+        auto       renderTexture = za::RenderTexture::create({16, 16}).value();
+        auto       texture       = za::Texture::create(size).value();
+        const auto otherTexture  = za::Texture::create(size).value();
+
+        renderTexture.setAutoBatchMode(za::RenderTarget::AutoBatchMode::CPUStorage);
+
+        const auto isReported = [&](auto&& modifyTexture)
+        {
+            renderTexture.draw(za::Sprite{.textureRect = texture.getRect()}, {.texture = &texture});
+            modifyTexture();
+
+            za::String captured;
+            za::priv::setErrSink([](void* const ctx, const char* const data, const za::SizeT dataSize) {
+                static_cast<za::String*>(ctx)->append(data, dataSize);
+            }, &captured);
+
+            renderTexture.flush();
+            za::priv::setErrSink(nullptr, nullptr); // restore default
+
+            return captured.find("Destructive texture mutation") != za::String::nPos;
+        };
+
+        CHECK(!isReported([] {}));
+        CHECK(isReported([&] { texture.update(pixels); }));
+        CHECK(isReported([&] { texture.update(pixels, size, {0, 0}); }));
+        CHECK(isReported([&] { (void)texture.update(otherTexture); }));
+
+        // Glyphs are added to an atlas while batched text samples it
+        CHECK(!isReported([&] { texture.update(pixels, {2, 2}, {1, 1}); }));
+    }
+
+    SECTION("Copied textures do not stay attached to a framebuffer")
+    {
+        auto       texture      = za::Texture::create({4, 4}).value();
+        const auto otherTexture = za::Texture::create({4, 4}).value();
+
+        const ScopedAttachmentCounter attachmentCounter;
+
+        CHECK(texture.update(otherTexture));
+        CHECK(attachmentCounter.count == 0);
+
+        CHECK(texture.copyToImage().getSize() == za::Vec2u{4, 4});
+        CHECK(attachmentCounter.count == 0);
     }
 
     SECTION("Set/get smooth")

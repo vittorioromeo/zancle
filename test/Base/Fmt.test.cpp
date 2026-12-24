@@ -489,6 +489,23 @@ TEST_CASE("[Base] Fmt.hpp - integer type variety")
         CHECK(za::fmtToString("{:b}", 'A') == za::String{"1000001"});
     }
 
+    SECTION("Numeric tags on a non-ASCII char emit its byte value, whether or not `char` is signed")
+    {
+        CHECK(za::fmtToString("{:x}", '\xE9') == za::String{"e9"});
+        CHECK(za::fmtToString("{:X}", '\xE9') == za::String{"E9"});
+        CHECK(za::fmtToString("{:o}", '\xE9') == za::String{"351"});
+        CHECK(za::fmtToString("{:b}", '\xE9') == za::String{"11101001"});
+        CHECK(za::fmtToString("{:d}", '\xE9') == za::String{"233"});
+        CHECK(za::fmtToString("{:0>4x}", '\xE9') == za::String{"00e9"});
+        CHECK(za::fmtToString("{:4x}", '\xE9') == za::String{"  e9"}); // right-aligned, like every number
+        CHECK(za::fmtToString("{:4}|{:4c}", 'A', 65) == za::String{"A   |A   "});
+
+        // `signed char` is a number, not a character
+        CHECK(za::fmtToString("{:d}", static_cast<signed char>(-23)) == za::String{"-23"});
+        CHECK(za::fmtToString("{:x}", static_cast<signed char>(-23)) == za::String{"e9"});
+        CHECK(za::fmtToString("{:x}", static_cast<unsigned char>(0xE9)) == za::String{"e9"});
+    }
+
     SECTION("`:c` on an integer emits the lowest byte as a glyph")
     {
         CHECK(za::fmtToString("{:c}", 65) == za::String{"A"});

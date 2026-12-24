@@ -50,14 +50,13 @@ namespace za
 ///
 /// The buffer is mapped with the following flags:
 /// `GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_UNSYNCHRONIZED_BIT |
-/// GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT |
 /// GL_MAP_FLUSH_EXPLICIT_BIT`. The caller is responsible for any
 /// CPU/GPU synchronization (typically via fences or memory barriers)
 /// before the GPU reads from regions that the CPU has just written.
 ///
-/// Persistent mapping requires desktop OpenGL 4.4+ functionality and is
-/// **not** available in OpenGL ES; calling `unmapIfNeeded`,
-/// `flushBytesToGPU`, or causing a reservation under
+/// Requires desktop OpenGL 4.5 functionality (buffer storage and direct
+/// state access) and is **not** available in OpenGL ES; calling
+/// `unmapIfNeeded`, `flushBytesToGPU`, or causing a reservation under
 /// `ZA_OPENGL_ES` will abort the program with a fatal error.
 ///
 /// \tparam TBufferObject The type of the underlying buffer object
@@ -185,7 +184,8 @@ public:
     /// \brief Unmap the buffer if it is currently mapped
     ///
     /// Calls `glUnmapNamedBuffer` on the underlying buffer object and
-    /// clears the cached mapped pointer. Safe to call when no mapping
+    /// clears the cached mapped pointer and capacity, so that the next
+    /// `reserve` allocates new storage. Safe to call when no mapping
     /// exists (no-op).
     ///
     /// \param obj The buffer object whose mapping should be released

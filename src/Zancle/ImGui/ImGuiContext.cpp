@@ -17,6 +17,7 @@
 
 #include "Zancle/ImGui/Backend.hpp"
 #include "Zancle/ImGui/IncludeImGui.hpp"
+#include "Zancle/ImGui/IncludeImGuiInternal.hpp"
 
 #include "Zancle/Window/Clipboard.hpp"
 #include "Zancle/Window/Cursor.hpp"
@@ -26,21 +27,21 @@
 #include "Zancle/Window/Mouse.hpp"
 #include "Zancle/Window/Window.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/Err/Err.hpp"
 
 #include "Zancle/String/Utf8String.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Array.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Chrono/Time.hpp"
+
+#include "Zancle/Math/Fabs.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/UniquePtr.hpp"
-
-#include "Zancle/Math/Fabs.hpp"
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
@@ -127,10 +128,10 @@ namespace
         case Keyboard::Key::Backslash:  return ImGuiKey_Backslash;
         case Keyboard::Key::RBracket:   return ImGuiKey_RightBracket;
         case Keyboard::Key::Grave:      return ImGuiKey_GraveAccent;
-        // case :                           return ImGuiKey_CapsLock;
-        // case :                           return ImGuiKey_ScrollLock;
-        // case :                           return ImGuiKey_NumLock;
-        // case :                           return ImGuiKey_PrintScreen;
+        case Keyboard::Key::CapsLock:   return ImGuiKey_CapsLock;
+        case Keyboard::Key::ScrollLock: return ImGuiKey_ScrollLock;
+        case Keyboard::Key::NumLock:    return ImGuiKey_NumLock;
+        case Keyboard::Key::PrintScreen: return ImGuiKey_PrintScreen;
         case Keyboard::Key::Pause:      return ImGuiKey_Pause;
         case Keyboard::Key::Numpad0:    return ImGuiKey_Keypad0;
         case Keyboard::Key::Numpad1:    return ImGuiKey_Keypad1;
@@ -142,13 +143,13 @@ namespace
         case Keyboard::Key::Numpad7:    return ImGuiKey_Keypad7;
         case Keyboard::Key::Numpad8:    return ImGuiKey_Keypad8;
         case Keyboard::Key::Numpad9:    return ImGuiKey_Keypad9;
-        // case :                           return ImGuiKey_KeypadDecimal;
+        case Keyboard::Key::NumpadPeriod: return ImGuiKey_KeypadDecimal;
         case Keyboard::Key::Divide:     return ImGuiKey_KeypadDivide;
         case Keyboard::Key::Multiply:   return ImGuiKey_KeypadMultiply;
         case Keyboard::Key::Subtract:   return ImGuiKey_KeypadSubtract;
         case Keyboard::Key::Add:        return ImGuiKey_KeypadAdd;
-        // case :                           return ImGuiKey_KeypadEnter;
-        // case :                           return ImGuiKey_KeypadEqual;
+        case Keyboard::Key::NumpadEnter: return ImGuiKey_KeypadEnter;
+        case Keyboard::Key::NumpadEqual: return ImGuiKey_KeypadEqual;
         case Keyboard::Key::LControl:   return ImGuiKey_LeftCtrl;
         case Keyboard::Key::LShift:     return ImGuiKey_LeftShift;
         case Keyboard::Key::LAlt:       return ImGuiKey_LeftAlt;
@@ -158,6 +159,7 @@ namespace
         case Keyboard::Key::RAlt:       return ImGuiKey_RightAlt;
         case Keyboard::Key::RSystem:    return ImGuiKey_RightSuper;
         case Keyboard::Key::Menu:       return ImGuiKey_Menu;
+        case Keyboard::Key::Application: return ImGuiKey_Menu;
         case Keyboard::Key::Num0:       return ImGuiKey_0;
         case Keyboard::Key::Num1:       return ImGuiKey_1;
         case Keyboard::Key::Num2:       return ImGuiKey_2;
@@ -206,35 +208,22 @@ namespace
         case Keyboard::Key::F10:        return ImGuiKey_F10;
         case Keyboard::Key::F11:        return ImGuiKey_F11;
         case Keyboard::Key::F12:        return ImGuiKey_F12;
+        case Keyboard::Key::F13:        return ImGuiKey_F13;
+        case Keyboard::Key::F14:        return ImGuiKey_F14;
+        case Keyboard::Key::F15:        return ImGuiKey_F15;
+        case Keyboard::Key::F16:        return ImGuiKey_F16;
+        case Keyboard::Key::F17:        return ImGuiKey_F17;
+        case Keyboard::Key::F18:        return ImGuiKey_F18;
+        case Keyboard::Key::F19:        return ImGuiKey_F19;
+        case Keyboard::Key::F20:        return ImGuiKey_F20;
+        case Keyboard::Key::F21:        return ImGuiKey_F21;
+        case Keyboard::Key::F22:        return ImGuiKey_F22;
+        case Keyboard::Key::F23:        return ImGuiKey_F23;
+        case Keyboard::Key::F24:        return ImGuiKey_F24;
         default:
             break;
     }
     // clang-format on
-
-    return ImGuiKey_None;
-}
-
-
-////////////////////////////////////////////////////////////
-[[nodiscard, gnu::const]] constexpr ImGuiKey keycodeToImGuiMod(const Keyboard::Key code)
-{
-    switch (code)
-    {
-        case Keyboard::Key::LControl:
-        case Keyboard::Key::RControl:
-            return ImGuiMod_Ctrl;
-        case Keyboard::Key::LShift:
-        case Keyboard::Key::RShift:
-            return ImGuiMod_Shift;
-        case Keyboard::Key::LAlt:
-        case Keyboard::Key::RAlt:
-            return ImGuiMod_Alt;
-        case Keyboard::Key::LSystem:
-        case Keyboard::Key::RSystem:
-            return ImGuiMod_Super;
-        default:
-            break;
-    }
 
     return ImGuiKey_None;
 }
@@ -294,6 +283,8 @@ struct [[nodiscard]] ImGuiContext::Impl
 
     bool windowHasFocus{false};
 
+    unsigned int mouseButtonsDown{0u}; //!< Bit mask, as `io.MouseDown` does not know about the events of this frame yet
+
     ImGuiMouseCursor lastCursor{ImGuiMouseCursor_COUNT};
 
     unsigned int joystickId;
@@ -308,6 +299,8 @@ struct [[nodiscard]] ImGuiContext::Impl
 
     bool wantTextInput{false};
 
+    ImFontAtlas* drivenCallerAtlas; //!< Atlas owned by the caller and driven by this context, if any
+
     ////////////////////////////////////////////////////////////
     using SetClipboardTextFn = void (*)(void*, const char*);
     using GetClipboardTextFn = const char* (*)(void*);
@@ -319,8 +312,12 @@ struct [[nodiscard]] ImGuiContext::Impl
                                 const SetClipboardTextFn setClipboardTextFn,
                                 const GetClipboardTextFn getClipboardTextFn) :
         imContext{::ImGui::CreateContext(sharedFontAtlas)},
-        joystickId{getConnectedJoystickId()}
+        joystickId{getConnectedJoystickId()},
+        drivenCallerAtlas{claimSharedAtlasOwnership ? sharedFontAtlas : nullptr}
     {
+        // `CreateContext` only makes the new context current if there is no other one
+        ::ImGui::SetCurrentContext(imContext);
+
         ImGuiIO& io = ::ImGui::GetIO();
 
         if (sharedFontAtlas != nullptr)
@@ -329,21 +326,10 @@ struct [[nodiscard]] ImGuiContext::Impl
             // (e.g. `AddFontDefault`) before constructing any context. We never add fonts to
             // the atlas in this mode and never own its storage.
             //
-            // The driving context (`claimSharedAtlasOwnership == true`) makes two adjustments:
-            //
-            // 1. Sets `OwnerContext`: ImGui only runs `ImFontAtlasUpdateNewFrame` for the
-            //    owner; other contexts assert the atlas was already updated this frame.
-            //
-            // 2. Pre-increments `RefCount`: ImGui's `Shutdown` calls `IM_DELETE(atlas)` when
-            //    `RefCount` reaches 0 after the last context unregisters. For a caller-owned
-            //    (e.g. stack-allocated) atlas that's an invalid free. The +1 keeps the count
-            //    above 0; the remainder is harmlessly dropped when the user destroys the
-            //    atlas themselves.
-            if (claimSharedAtlasOwnership)
-            {
-                ++sharedFontAtlas->RefCount;
-                sharedFontAtlas->OwnerContext = imContext;
-            }
+            // The driving context sets `OwnerContext`: ImGui only runs `ImFontAtlasUpdateNewFrame`
+            // for the owner; other contexts assert the atlas was already updated this frame.
+            if (drivenCallerAtlas != nullptr)
+                drivenCallerAtlas->OwnerContext = imContext;
         }
         else if (loadDefaultFont && !io.Fonts->AddFontDefault())
         {
@@ -356,7 +342,7 @@ struct [[nodiscard]] ImGuiContext::Impl
         io.BackendFlags |= ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_HasMouseCursors |
                            ImGuiBackendFlags_HasSetMousePos;
 
-        io.BackendPlatformName = "imgui_impl_sfml";
+        io.BackendPlatformName = "imgui_impl_zancle";
 
         // clipboard
         io.SetClipboardTextFn = setClipboardTextFn;
@@ -372,7 +358,6 @@ struct [[nodiscard]] ImGuiContext::Impl
         loadMouseCursor(ImGuiMouseCursor_ResizeNWSE, Cursor::Type::SizeTopLeftBottomRight);
         loadMouseCursor(ImGuiMouseCursor_Hand, Cursor::Type::Hand);
 
-        ::ImGui::SetCurrentContext(imContext);
         priv::ImGui_ImplOpenGL3_Init(nullptr);
     }
 
@@ -381,6 +366,17 @@ struct [[nodiscard]] ImGuiContext::Impl
     {
         ::ImGui::SetCurrentContext(imContext);
         priv::ImGui_ImplOpenGL3_Shutdown();
+
+        // ImGui must not delete the caller's atlas, and another context can drive it from now on
+        if (drivenCallerAtlas != nullptr)
+        {
+            drivenCallerAtlas->OwnerContext = nullptr;
+
+            // The frame count of the next driving context starts over
+            if (drivenCallerAtlas->Builder != nullptr)
+                drivenCallerAtlas->Builder->FrameCount = -1;
+        }
+
         ::ImGui::DestroyContext(imContext);
     }
 
@@ -505,7 +501,8 @@ struct [[nodiscard]] ImGuiContext::Impl
         if (event.is<Event::FocusLost>())
         {
             io.AddFocusEvent(false);
-            windowHasFocus = false;
+            windowHasFocus   = false;
+            mouseButtonsDown = 0u;
             return;
         }
 
@@ -522,6 +519,12 @@ struct [[nodiscard]] ImGuiContext::Impl
             io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
             io.AddMousePosEvent(static_cast<float>(eMouseMoved->position.x), static_cast<float>(eMouseMoved->position.y));
         }
+        else if (event.is<Event::MouseLeft>())
+        {
+            // Nothing is hovered without a position. A drag that goes on outside the window needs one, though.
+            if (mouseButtonsDown == 0u)
+                io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+        }
         else if (const auto* mouseButtonPressed = event.getIf<Event::MouseButtonPressed>())
         {
             const int button = static_cast<int>(mouseButtonPressed->button);
@@ -529,6 +532,7 @@ struct [[nodiscard]] ImGuiContext::Impl
             {
                 io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
                 io.AddMouseButtonEvent(button, true);
+                mouseButtonsDown |= 1u << button;
             }
         }
         else if (const auto* mouseButtonReleased = event.getIf<Event::MouseButtonReleased>())
@@ -538,6 +542,7 @@ struct [[nodiscard]] ImGuiContext::Impl
             {
                 io.AddMouseSourceEvent(ImGuiMouseSource_Mouse);
                 io.AddMouseButtonEvent(button, false);
+                mouseButtonsDown &= ~(1u << button);
             }
         }
         else if (const auto* eTouchMoved = event.getIf<Event::TouchMoved>())
@@ -583,20 +588,12 @@ struct [[nodiscard]] ImGuiContext::Impl
 
         const auto handleKeyChanged = [&io](const auto& keyChanged, bool down)
         {
-            const ImGuiKey mod = keycodeToImGuiMod(keyChanged.code);
-            // The modifier booleans are not reliable when it's the modifier
-            // itself that's being pressed. Detect these presses directly.
-            if (mod != ImGuiKey_None)
-            {
-                io.AddKeyEvent(mod, down);
-            }
-            else
-            {
-                io.AddKeyEvent(ImGuiMod_Ctrl, keyChanged.control);
-                io.AddKeyEvent(ImGuiMod_Shift, keyChanged.shift);
-                io.AddKeyEvent(ImGuiMod_Alt, keyChanged.alt);
-                io.AddKeyEvent(ImGuiMod_Super, keyChanged.system);
-            }
+            // The booleans include the effect of `keyChanged.code` itself, and stay `true` while the other key
+            // of the same modifier is held
+            io.AddKeyEvent(ImGuiMod_Ctrl, keyChanged.control);
+            io.AddKeyEvent(ImGuiMod_Shift, keyChanged.shift);
+            io.AddKeyEvent(ImGuiMod_Alt, keyChanged.alt);
+            io.AddKeyEvent(ImGuiMod_Super, keyChanged.system);
 
             const ImGuiKey key = keycodeToImGuiKey(keyChanged.code);
             io.AddKeyEvent(key, down);
@@ -636,7 +633,7 @@ struct [[nodiscard]] ImGuiContext::Impl
     void updateMouseCursor(Window& theWindow, const ImGuiMouseCursor cursor) const
     {
         const auto& cursorArrow = mouseCursors[ImGuiMouseCursor_Arrow];
-        if (!cursorArrow.hasValue())
+        if (cursor == ImGuiMouseCursor_None || !cursorArrow.hasValue())
         {
             theWindow.setMouseCursorVisible(false);
             return;
@@ -651,9 +648,16 @@ struct [[nodiscard]] ImGuiContext::Impl
     ////////////////////////////////////////////////////////////
     void updateMouseCursor(Window& theWindow)
     {
+        const ImGuiIO& io = ::ImGui::GetIO();
+
+        if (io.ConfigFlags & ImGuiConfigFlags_NoMouseCursorChange)
+        {
+            lastCursor = ImGuiMouseCursor_COUNT; // set the cursor again once the user clears the flag
+            return;
+        }
+
         // update OS/hardware mouse cursor if imgui isn't drawing a software cursor
-        const ImGuiMouseCursor mouseCursor = ::ImGui::GetIO().MouseDrawCursor ? ImGuiMouseCursor_None
-                                                                              : ::ImGui::GetMouseCursor();
+        const ImGuiMouseCursor mouseCursor = io.MouseDrawCursor ? ImGuiMouseCursor_None : ::ImGui::GetMouseCursor();
 
         if (lastCursor != mouseCursor)
         {
@@ -666,7 +670,11 @@ struct [[nodiscard]] ImGuiContext::Impl
     void update(Window& theWindow, RenderTarget& target, Time dt)
     {
         updateMouseCursor(theWindow);
+
         // Mouse position is fed via events in `processEvent`; nothing to inject here.
+        if (const ImGuiIO& io = ::ImGui::GetIO(); windowHasFocus && io.WantSetMousePos)
+            Mouse::setPosition({static_cast<int>(io.MousePos.x), static_cast<int>(io.MousePos.y)}, theWindow);
+
         updateCommon(target.getSize().toVec2f(), dt);
     }
 
@@ -691,9 +699,6 @@ private:
         io.DisplaySize = toImVec2(displaySize);
         io.DeltaTime   = dt.asSeconds();
 
-        if (windowHasFocus && io.WantSetMousePos)
-            Mouse::setPosition({static_cast<int>(io.MousePos.x), static_cast<int>(io.MousePos.y)});
-
         if (io.WantTextInput && !wantTextInput)
         {
             Keyboard::setVirtualKeyboardVisible(true);
@@ -705,8 +710,9 @@ private:
             wantTextInput = false;
         }
 
-        // gamepad navigation
-        if ((io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) && joystickId != nullJoystickId)
+        // gamepad navigation (`setActiveJoystickId` also accepts the index of a joystick that is not connected)
+        if ((io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) && joystickId != nullJoystickId &&
+            Joystick::query(joystickId).hasValue())
         {
             updateJoystickButtonState(io);
             updateJoystickDPadState(io);
@@ -866,12 +872,7 @@ void ImGuiContext::initDefaultJoystickMapping()
     setJoystickMapping(ImGuiKey_GamepadR3, 10);
 
     setDPadXAxis(Joystick::Axis::PovX);
-    // D-pad Y axis is inverted on Windows
-#ifdef _WIN32
-    setDPadYAxis(Joystick::Axis::PovY, true);
-#else
-    setDPadYAxis(Joystick::Axis::PovY);
-#endif
+    setDPadYAxis(Joystick::Axis::PovY, /* inverted */ true); // Unlike the sticks, positive is up
 
     setLStickXAxis(Joystick::Axis::X);
     setLStickYAxis(Joystick::Axis::Y);

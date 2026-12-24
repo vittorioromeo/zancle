@@ -23,8 +23,6 @@ examples/batching/imgui.ini
 examples/bubble_idle/imgui.ini
 examples/bubble_idle/art
 compile_commands.json
-old/out.txt
-old/x.x
 *.bak0
 *.bak1
 *.bak2
@@ -57,6 +55,7 @@ SFML*Dependencies.cmake
 bin
 
 # Test/coverage files
+Testing/
 *include.cmake
 patch_coverage.cmake
 

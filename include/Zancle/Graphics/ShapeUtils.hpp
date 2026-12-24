@@ -158,7 +158,7 @@ namespace za::ShapeUtils
 /// \param index The index of the vertex to compute. This iterates
 ///              sequentially through the points of each corner.
 /// \param size The overall width and height of the rectangle.
-/// \param cornerRadius The radius of each rounded corner.
+/// \param cornerRadius The radius of each rounded corner, clamped to half of the smaller side.
 /// \param cornerPointCount The number of vertices used to define each
 ///                         individual rounded corner.
 ///
@@ -179,11 +179,14 @@ namespace za::ShapeUtils
 
     const float deltaAngle = (za::halfPi) / static_cast<float>(cornerPointCount - 1u);
 
+    // Larger radii would make opposite corners overlap and leave the rectangle
+    const float radius = ZA_MIN(cornerRadius, ZA_MIN(size.x, size.y) * 0.5f);
+
     // Corner order: TL (0), TR (1), BR (2), BL (3). This traces the perimeter CW-visually in screen
     // space (y-down) so that outline normals point inward -- keeps `outlineThickness > 0` on top of
     // the fill without growing the bounds.
-    const Vec2f center{(centerIndex == 1u || centerIndex == 2u) ? size.x - cornerRadius : cornerRadius,
-                       (centerIndex >= 2u) ? size.y - cornerRadius : cornerRadius};
+    const Vec2f center{(centerIndex == 1u || centerIndex == 2u) ? size.x - radius : radius,
+                       (centerIndex >= 2u) ? size.y - radius : radius};
 
     // Base angle per corner: TL starts at `pi` (west), TR at `3*pi/2` (north), BR at `0` (east),
     // BL at `pi/2` (south) -- measured in the (cos, sin) screen convention used below.
@@ -191,7 +194,7 @@ namespace za::ShapeUtils
 
     const za::SizeT localIndex = index - centerIndex * cornerPointCount;
     const auto [sine, cosine]  = za::sinCosLookup(baseAngle + deltaAngle * static_cast<float>(localIndex));
-    return center + Vec2f{cornerRadius * cosine, cornerRadius * sine};
+    return center + Vec2f{radius * cosine, radius * sine};
 }
 
 ////////////////////////////////////////////////////////////
@@ -335,7 +338,7 @@ namespace za::ShapeUtils
 }
 
 ////////////////////////////////////////////////////////////
-/// \brief Computes a vertex point for a filled convex arc (pie slice).
+/// \brief Computes a vertex point for a filled arc (pie slice).
 ///
 /// A filled arc is defined by a center point, a radius, a starting
 /// angle, and an angular extent (sweep angle). The shape consists
@@ -345,15 +348,11 @@ namespace za::ShapeUtils
 ///
 /// The arc is generated using the same coordinate system and angle
 /// convention as `computeCirclePoint`: the implicit center of the circle
-/// from which the arc is derived is at `(radius, radius)`. An angle of
-/// `0` radians corresponds to the top point `(radius, 2 * radius)`,
-/// `pi / 2` radians to the right point `(2 * radius, radius)`, `pi`
-/// radians to the bottom point `(radius, 0)`, and `3 * pi / 2` radians
-/// to the left point `(0, radius)`.
-///
-/// The resulting shape must be convex, which requires the absolute value
-/// of `sweepAngle` to be greater than `0` and less than or equal to `pi` radians
-/// (`180` degrees).
+/// from which the arc is derived is at `(radius, radius)`. In screen
+/// space (y-down), an angle of `0` radians corresponds to the bottom
+/// point `(radius, 2 * radius)`, `pi / 2` radians to the left point
+/// `(0, radius)`, `pi` radians to the top point `(radius, 0)`, and
+/// `3 * pi / 2` radians to the right point `(2 * radius, radius)`.
 ///
 /// Vertex `0` is the center point, located at `(radius, radius)`.
 /// Vertices `1` to `pointCount - 1` trace the curved edge of the arc.
@@ -361,8 +360,8 @@ namespace za::ShapeUtils
 /// \param index      The index of the vertex to compute `(0 <= index < pointCount)`.
 /// \param radius     The radius of the arc.
 /// \param startAngle The starting angle of the arc in radians (using the described convention).
-/// \param sweepAngle The angular extent of the arc in radians (must be > `0` and <= `pi`).
-///                   Positive sweeps counter-clockwise, negative sweeps clockwise.
+/// \param sweepAngle The angular extent of the arc in radians, up to a full turn.
+///                   In screen space, positive sweeps clockwise, negative sweeps counter-clockwise.
 /// \param pointCount Total number of vertices for the shape (must be >= `3`).
 ///                   Includes the center point and (`pointCount - 1`) points on the arc.
 ///
@@ -379,7 +378,6 @@ namespace za::ShapeUtils
     const unsigned int pointCount) noexcept
 {
     ZA_ASSERT_AND_ASSUME(pointCount >= 3u); // Need center + at least start/end points on arc
-    ZA_ASSERT_AND_ASSUME(sweepAngle > 0.f); // Sweep angle must be positive
     ZA_ASSERT_AND_ASSUME(index < pointCount);
 
     return computePieSlicePointFromArcAngleStep(index, radius, computePieSliceArcAngleStep(sweepAngle, pointCount), startAngle);
@@ -699,7 +697,8 @@ namespace za::ShapeUtils
 /// `toothWidthRatio * (2*pi / toothCount)` and a gap filling the
 /// remainder. Four vertices are emitted per tooth (gap-start at
 /// inner radius, tooth-tip-left at outer radius, tooth-tip-right
-/// at outer radius, gap-end at inner radius).
+/// at outer radius, gap-end at inner radius). The gap-end of a tooth
+/// is exactly the gap-start of the next one.
 ///
 /// The shape is centered at `(outerRadius, outerRadius)` to match
 /// the convention used by `computeStarPoint`/`computeCirclePoint`.
@@ -730,11 +729,13 @@ namespace za::ShapeUtils
     const float toothHalfA = sector * toothWidthRatio * 0.5f;
     const float sectorHalf = sector * 0.5f;
 
-    const za::SizeT toothIdx   = index / 4u;
+    // A root end is computed as the root start of the next tooth: rounding would leave a tiny segment between them,
+    // whose random direction would tilt the outline there
     const za::SizeT vertexKind = index % 4u; // 0: root start, 1: tip left, 2: tip right, 3: root end
+    const za::SizeT toothIdx   = (index + 1u) / 4u % toothCount;
     const float     center     = sector * static_cast<float>(toothIdx) - za::halfPi; // start from top
 
-    const float offsets[4u] = {-sectorHalf, -toothHalfA, toothHalfA, sectorHalf};
+    const float offsets[4u] = {-sectorHalf, -toothHalfA, toothHalfA, -sectorHalf};
     const float radii[4u]   = {innerRadius, outerRadius, outerRadius, innerRadius};
 
     const float angle  = center + offsets[vertexKind];
@@ -785,7 +786,8 @@ namespace za::ShapeUtils
 /// of a given thickness around a shape defined by a set of fill points.
 /// It generates a triangle strip, with two vertices (inner and outer)
 /// for each point of the base shape, plus two additional vertices to
-/// close the outline loop.
+/// close the outline loop. Neighbouring points at the same place form
+/// a single corner.
 ///
 /// \param outlineThickness The desired thickness of the outline.
 /// \param fillPositionFn   A function or lambda that, when called with an index
@@ -797,9 +799,9 @@ namespace za::ShapeUtils
 /// \param pointCount       The number of unique points defining the base shape's
 ///                         fill area (e.g., for a triangle, this is 3).
 /// \param miterLimit       The miter limit, used to control the appearance of
-///                         sharp corners. If the miter length (distance from
-///                         the inner to the outer corner point) exceeds this
-///                         limit, a bevel join will be used instead of a miter join.
+///                         sharp corners. If the ratio between the miter length
+///                         (distance from the inner to the outer corner point) and
+///                         the thickness exceeds it, the miter is shortened to it.
 ///
 ////////////////////////////////////////////////////////////
 inline constexpr void updateOutlineImpl(const float               outlineThickness,
@@ -814,14 +816,31 @@ inline constexpr void updateOutlineImpl(const float               outlineThickne
 
     const float miterLimitSq = miterLimit * miterLimit; // Precompute squared limit
 
+    // Carry the current point and the normal of the segment that ends there from one iteration to the next:
+    // `fillPositionFn` can be expensive (e.g. trigonometry)
+    const Vec2f firstPoint = fillPositionFn(za::SizeT{0u});
+
+    Vec2f p1 = firstPoint;
+    Vec2f n1 = computeSegmentNormal(fillPositionFn(pointCount - 1u), p1);
+    Vec2f n2{};
+
+    // There is no segment between two points at the same place: both use the closest ones, and get the same joint
+    for (za::SizeT i = pointCount - 2u; n1 == Vec2f{} && i > 0u; --i)
+        n1 = computeSegmentNormal(fillPositionFn(i), p1);
+
+    bool samePlace = false; // Whether `p1` is at the place of the point before it: `n1` and `n2` still apply then
+
     for (za::SizeT i = 0u; i < pointCount; ++i)
     {
-        const Vec2f& p1 = fillPositionFn(i);
-        const Vec2f& p0 = fillPositionFn((i == 0u) ? (pointCount - 1u) : (i - 1u)); // Previous point
-        const Vec2f& p2 = fillPositionFn((i + 1u) % pointCount);                    // Next point
+        const Vec2f p2 = (i + 1u == pointCount) ? firstPoint : fillPositionFn(i + 1u); // Next point
 
-        const Vec2f n1 = computeSegmentNormal(p0, p1);
-        const Vec2f n2 = computeSegmentNormal(p1, p2);
+        if (!samePlace)
+        {
+            n2 = computeSegmentNormal(p1, p2);
+
+            for (za::SizeT j = i + 2u; n2 == Vec2f{} && j < i + pointCount; ++j)
+                n2 = computeSegmentNormal(p1, fillPositionFn(j % pointCount));
+        }
 
         // Calculate the factor `1 + n1.dot(n2)`. This is related to the angle.
         // factor = 1 + cos(angle_between_normals)
@@ -845,6 +864,12 @@ inline constexpr void updateOutlineImpl(const float               outlineThickne
 
         outlineVertices[outIdx + 0u].position = p1;              // Inner vertex
         outlineVertices[outIdx + 1u].position = p1 + offsetVec2; // Outer vertex
+
+        samePlace = p1 == p2;
+        p1        = p2;
+
+        if (!samePlace)
+            n1 = n2;
     }
 
     // Duplicate the first outline vertex pair at the end to close the outline loop.
@@ -933,10 +958,14 @@ inline constexpr Vec2f computeConvexShapeGeometricCenter(const Vec2f* points, co
     Vec2f centroid{};
     float twiceArea = 0;
 
-    auto previousPoint = points[pointCount - 1];
+    // Relative to one of the points: with absolute coordinates, the products of a polygon far away from
+    // the origin are much larger than its area, and the sum loses most of its precision
+    const Vec2f base = points[0];
+
+    auto previousPoint = points[pointCount - 1] - base;
     for (za::SizeT i = 0; i < pointCount; ++i)
     {
-        const auto  currentPoint = points[i];
+        const auto  currentPoint = points[i] - base;
         const float product      = previousPoint.cross(currentPoint);
         twiceArea += product;
         centroid += (currentPoint + previousPoint) * product;
@@ -945,7 +974,7 @@ inline constexpr Vec2f computeConvexShapeGeometricCenter(const Vec2f* points, co
     }
 
     if (twiceArea != 0.f)
-        return centroid / 3.f / twiceArea;
+        return base + centroid / 3.f / twiceArea;
 
     // Fallback for no area - find the center of the bounding box
     Vec2f minPoint = points[0];

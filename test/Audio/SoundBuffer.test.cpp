@@ -1,16 +1,15 @@
 #include "Zancle/Audio/SoundBuffer.hpp"
 
 // Other 1st party headers
-#include "AudioUtil.hpp"
 #include "LoadIntoMemoryUtil.hpp"
 #include "SystemUtil.hpp" // IWYU pragma: keep
 #include "TemporaryFile.hpp"
 #include "Tst/Tst.hpp"
 
-#include "Zancle/Fmt/FmtToString.hpp"
-
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Fmt/FmtToString.hpp"
 
 #include "Zancle/Chrono/Time.hpp"
 
@@ -25,7 +24,7 @@
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
 
-TEST_CASE("[Audio] za::SoundBuffer" * tst::skip(skipAudioDeviceTests))
+TEST_CASE("[Audio] za::SoundBuffer")
 {
     SECTION("Type traits")
     {
@@ -104,7 +103,7 @@ TEST_CASE("[Audio] za::SoundBuffer" * tst::skip(skipAudioDeviceTests))
             {
                 const za::Path filename = U"ding" + filenameSuffix + U".flac";
 
-                const auto soundBuffer = za::SoundBuffer::loadFromFile("ding.flac").value();
+                const auto soundBuffer = za::SoundBuffer::loadFromFile(filename).value();
 
                 CHECK(soundBuffer.getSamples() != nullptr);
                 CHECK(soundBuffer.getSampleCount() == 87'798);

@@ -6,8 +6,9 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "Zancle/Fmt/Fmt.hpp"               // IWYU pragma: export -- consumers of `.appendFmt` want Fmt itself too
-#include "Zancle/Fmt/FmtAppendMixinFwd.hpp" // IWYU pragma: export
+#include "Zancle/Fmt/Fmt.hpp" // IWYU pragma: export -- consumers of `.appendFmt` want Fmt itself too
+
+#include "Zancle/String/FmtAppendMixinFwd.hpp" // IWYU pragma: export
 
 #include "Zancle/Base/NonDeduced.hpp"
 
@@ -15,8 +16,11 @@
 namespace za
 {
 ////////////////////////////////////////////////////////////
+template <typename TDerived>
 template <typename... Args>
-void FmtAppendMixin::appendFmt(this auto&& self, typename NonDeduced<const FmtString<Args...>>::type fmtStr, const Args&... args)
+void FmtAppendMixin<TDerived>::appendFmt(this auto&&                                         self,
+                                         typename NonDeduced<const FmtString<Args...>>::type fmtStr,
+                                         const Args&... args)
 {
     // The `FmtResult` is discarded by design: this mixin is for sinks
     // that grow on demand and cannot run out of room (e.g. `String`,
@@ -27,8 +31,9 @@ void FmtAppendMixin::appendFmt(this auto&& self, typename NonDeduced<const FmtSt
 
 
 ////////////////////////////////////////////////////////////
+template <typename TDerived>
 template <typename T>
-void FmtAppendMixin::appendArg(this auto&& self, const T& value)
+void FmtAppendMixin<TDerived>::appendArg(this auto&& self, const T& value)
 {
     (void)fmtArgTo(self, value);
 }

@@ -17,6 +17,7 @@
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsConvertible.hpp"
 #include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/RemoveCVRef.hpp"
 
@@ -68,9 +69,15 @@ namespace za
 /// `to<std::string>()` / `to<za::String>()`. (Unlike `std::filesystem::path`, which
 /// uses the ANSI code page on Windows with MSVC and libc++.)
 ///
+/// Text that is not valid Unicode is not an error: its invalid parts become U+FFFD
+/// when it is converted to the encoding of the OS (UTF-16 on Windows, UTF-8
+/// elsewhere). The path then names another file than intended, and two different
+/// names can become the same path. Text that already has that encoding is kept as it
+/// is, as the OS allows such file names.
+///
 /// All filesystem operations are non-throwing: `bool` results signal success or
-/// failure, and operations that produce a new `Path` (`absolute`, `tempDirectoryPath`)
-/// return `za::Optional<Path>` so OS errors can be propagated without exceptions.
+/// failure, and operations that ask the OS for a `Path` (`getAbsolute`, `getTempDirectory`,
+/// ...) return `za::Optional<Path>` so its errors can be propagated without exceptions.
 ///
 /// For stream insertion (`std::ostream << Path`), include `Zancle/IO/PathStreamOp.hpp`.
 ///
@@ -134,6 +141,16 @@ public:
     ////////////////////////////////////////////////////////////
     template <priv::PathSourceString T>
     /* implicit */ Path(const T& source) : Path(0, source.data(), static_cast<za::SizeT>(source.size()))
+    {
+    }
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Construct from any other type that converts to `za::StringView` (UTF-8), e.g. `za::Utf8String`
+    ///
+    ////////////////////////////////////////////////////////////
+    template <typename T>
+        requires(!priv::PathSourceString<T> && !priv::StdFilesystemPath<T> && za::isConvertible<const T&, za::StringView>)
+    /* implicit */ Path(const T& source) : Path(za::StringView(source))
     {
     }
 
@@ -255,7 +272,12 @@ public:
     [[nodiscard]] const value_type* c_str() const; // NOLINT(readability-identifier-naming)
 
     ////////////////////////////////////////////////////////////
-    /// \brief Convert to `T` (`std::string`, `std::wstring`, `std::u8string`, `std::u32string`, `std::filesystem::path`)
+    /// \brief Convert to `T` (`za::String`, `std::string`, `std::wstring`, `std::u8string`, `std::u32string`,
+    ///        `std::filesystem::path`)
+    ///
+    /// Narrow strings are UTF-8. The OS allows file names that are not valid
+    /// Unicode: their invalid parts are converted to U+FFFD, except in a `T`
+    /// that has the OS-native encoding, which gets them as they are.
     ///
     ////////////////////////////////////////////////////////////
     template <typename T>
@@ -323,7 +345,7 @@ public:
     [[nodiscard]] bool hasParent() const;
 
     ////////////////////////////////////////////////////////////
-    /// \brief Remove the file or empty (directory) at this path
+    /// \brief Remove the file or (empty) directory at this path
     ///
     /// Non-throwing: returns `false` on any failure (file does not exist,
     /// permission denied, directory not empty, ...).
@@ -436,12 +458,11 @@ public:
 
 private:
     ////////////////////////////////////////////////////////////
-    /// \brief Private constructor for internal use
-    ///
-    /// \param fsPath The filesystem path to wrap.
+    /// \brief Private constructors from the `std::filesystem::path` at `fsPath`: copied if `const`, moved otherwise
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] explicit Path(int, const void* fsPath);
+    [[nodiscard]] explicit Path(int, void* fsPath);
 
     ////////////////////////////////////////////////////////////
     /// \brief Private constructors from `size` code units at `data` (`char` is UTF-8)

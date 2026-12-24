@@ -13,9 +13,9 @@
 #include "Zancle/Audio/Priv/SoundBase.hpp"
 #include "Zancle/Audio/SoundBuffer.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Lifetime/LifetimeDependant.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Chrono/Time.hpp"
 
@@ -35,9 +35,8 @@ namespace za
 struct Sound::Impl
 {
     ////////////////////////////////////////////////////////////
-    explicit Impl(PlaybackDevice& thePlaybackDevice, Sound& theOwner, const SoundBuffer& theBuffer) :
+    explicit Impl(PlaybackDevice& thePlaybackDevice, const SoundBuffer& theBuffer) :
         soundBase(thePlaybackDevice, &Impl::vtable, theBuffer.getChannelMap()),
-        owner(theOwner),
         buffer(theBuffer)
     {
         if (!soundBase.initialize(&onEnd))
@@ -71,14 +70,9 @@ struct Sound::Impl
         const ma_uint64 totalBufferSamples = impl.buffer.getSampleCount();
         const ma_uint64 totalBufferFrames  = totalBufferSamples / channelCount;
 
-        // If cursor is already at or beyond the end of the buffer, either loop or exit
+        // Reading no frames at the end makes miniaudio either seek a looping sound to the start or stop it
         if (impl.cursor >= totalBufferFrames)
-        {
-            if (impl.owner.isLooping())
-                impl.cursor = 0u;
-            else
-                return MA_SUCCESS;
-        }
+            return MA_SUCCESS;
 
         // Determine how many frames we can read
         *framesRead = za::min(frameCount, static_cast<ma_uint64>(totalBufferFrames - impl.cursor));
@@ -93,7 +87,7 @@ struct Sound::Impl
         impl.cursor += *framesRead;
 
         // If we are looping and at the end of the sound, set the cursor back to the start
-        if (impl.owner.isLooping() && impl.cursor >= totalBufferFrames)
+        if (impl.cursor >= totalBufferFrames && ma_data_source_is_looping(dataSource))
             impl.cursor = 0u;
 
         return MA_SUCCESS;
@@ -154,7 +148,6 @@ struct Sound::Impl
 
     priv::MiniaudioUtils::SoundBase soundBase; //!< Sound base, needs to be first member
 
-    Sound&             owner;    //!< Owning `Sound` object
     za::U64            cursor{}; //!< The current playing position (in frames)
     const SoundBuffer& buffer;   //!< Sound buffer bound to the source
 };
@@ -162,7 +155,7 @@ struct Sound::Impl
 
 ////////////////////////////////////////////////////////////
 Sound::Sound(PlaybackDevice& playbackDevice, const SoundBuffer& buffer, const AudioSettings& audioSettings) :
-    m_impl(playbackDevice, *this, buffer)
+    m_impl(playbackDevice, buffer)
 {
     ZA_LIFETIME_UPDATE_DEPENDENCY(this, SoundBuffer, &m_impl->buffer);
     applyAudioSettings(audioSettings);

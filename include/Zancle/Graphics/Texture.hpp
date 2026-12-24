@@ -10,10 +10,10 @@
 
 #include "Zancle/Graphics/TextureWrapMode.hpp"
 
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
@@ -32,7 +32,6 @@ class GlyphMappedText;
 class Image;
 class InputStream;
 class Path;
-class TextureAtlas;
 class Window;
 } // namespace za
 
@@ -214,8 +213,7 @@ public:
     ///
     /// This function performs a slow operation that downloads
     /// the texture's pixels from the graphics card and copies
-    /// them to a new image, potentially applying transformations
-    /// to pixels if necessary (texture may be padded).
+    /// them to a new image.
     ///
     /// \return Image containing the texture's pixels
     ///
@@ -293,10 +291,7 @@ public:
     /// Passing an invalid combination of texture size and destination
     /// will lead to an undefined behavior.
     ///
-    /// This function does nothing if either texture was not
-    /// previously created.
-    ///
-    /// \param texture Source texture to copy to this texture
+    /// \param texture Source texture to copy to this texture, must not be this texture itself
     /// \param dest    Coordinates of the destination position
     ///
     ////////////////////////////////////////////////////////////
@@ -308,9 +303,6 @@ public:
     /// No additional check is performed on the size of the image.
     /// Passing an invalid combination of image size and destination
     /// will lead to an undefined behavior.
-    ///
-    /// This function does nothing if the texture was not
-    /// previously created.
     ///
     /// \param image Image to copy to the texture
     /// \param dest  Coordinates of the destination position
@@ -325,13 +317,12 @@ public:
     /// Passing an invalid combination of window size and destination
     /// will lead to an undefined behavior.
     ///
-    /// Must be called before `window.display()`.
+    /// Must be called before `window.display()`. If `window` is a
+    /// `za::RenderWindow` with auto-batching enabled, call its `flush()`
+    /// first: draws that are still batched are not copied.
     ///
     /// As a side effect, `window`'s OpenGL context is made current
     /// and remains current after this function returns.
-    ///
-    /// This function does nothing if either the texture or the window
-    /// was not previously created.
     ///
     /// \param window Window to copy to the texture
     /// \param dest   Coordinates of the destination position
@@ -423,7 +414,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Swap the contents of this texture with those of another
     ///
-    /// \param right Instance to swap with
+    /// \param rhs Instance to swap with
     ///
     ////////////////////////////////////////////////////////////
     void swap(Texture& rhs) noexcept;
@@ -486,8 +477,8 @@ public:
     /// \brief Get the maximum texture size allowed
     ///
     /// This maximum size is defined by the graphics driver.
-    /// You can expect a value of 512 pixels for low-end graphics
-    /// card, and up to 8192 pixels or more for newer hardware.
+    /// It is at least 16384 pixels on desktop OpenGL 4.1 or newer,
+    /// and at least 2048 pixels on OpenGL ES 3.0 and WebGL 2.
     ///
     /// \return Maximum size allowed for textures, in pixels
     ///
@@ -498,15 +489,13 @@ private:
     friend class Text;
     friend class RenderTexture;
     friend class RenderTarget;
-    friend struct StatesCache;
+    friend class Shader;
 
 public:
     ////////////////////////////////////////////////////////////
     /// \private
     ///
-    /// \brief Default constructor
-    ///
-    /// Creates an empty texture.
+    /// \brief Take ownership of an existing OpenGL texture
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] Texture(za::PassKey<Texture>&&, Vec2u size, unsigned int texture, bool sRgb);

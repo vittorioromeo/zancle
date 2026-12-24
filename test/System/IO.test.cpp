@@ -6,17 +6,18 @@
 
 #include "Zancle/IO/IO.hpp"
 
-#include "Zancle/Scn/Scn.hpp"
-#include "Zancle/Scn/ScnString.hpp"
+#include "Zancle/IO/Path.hpp"
 
 #include "Zancle/Fmt/FmtToString.hpp"
 
-#include "Zancle/IO/Path.hpp"
+#include "Zancle/Scn/Scn.hpp"
+#include "Zancle/Scn/ScnString.hpp"
 
 #include "Zancle/Concurrency/Thread.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
+#include "Zancle/String/Utf8String.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
@@ -31,6 +32,10 @@
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
 
 #include <string>
+
+#ifdef ZA_SYSTEM_WINDOWS
+    #include "Zancle/Base/WindowsHeader.hpp" // IWYU pragma: keep
+#endif
 
 #ifdef ZA_SYSTEM_LINUX
     #include "Zancle/IO/FileInputStream.hpp"
@@ -124,6 +129,28 @@ TEST_CASE("[System] za::OutFile and za::InFile")
         CHECK(optIfs->read(buffer, 6, got));
         CHECK(got == 6u);
         CHECK(za::StringView(buffer, 6) == "abcXYZ"_sv);
+    }
+
+    SECTION("OutFile opened with app and ate starts at the end of the file")
+    {
+        const TemporaryFile temporaryFile("0123456789");
+
+        auto optOfs = za::OutFile::open(temporaryFile.getPath(),
+                                        za::FileOpenMode::app | za::FileOpenMode::ate | za::FileOpenMode::bin);
+        REQUIRE(optOfs.hasValue());
+
+        za::PtrDiffT pos = 0;
+        CHECK(optOfs->tellPos(pos));
+        CHECK(pos == 10);
+
+        CHECK(optOfs->write("abc", 3));
+        CHECK(optOfs->tellPos(pos));
+        CHECK(pos == 13);
+        CHECK(optOfs->close());
+
+        za::String contents;
+        CHECK(za::readFromFile(temporaryFile.getPath(), contents));
+        CHECK(contents == "0123456789abc");
     }
 
     SECTION("InFile seekPos and tellPos")
@@ -604,30 +631,40 @@ TEST_CASE("[System] za::writeToFile and za::readFromFile")
         CHECK(za::StringView(contents.data(), contents.size()) == payload);
     }
 
-    SECTION("StringView overloads")
+    SECTION("Every kind of string is a file name")
     {
-        // Exercise the `za::StringView` filename overloads: the rest of the
-        // suite uses the `Path` overloads; these tests cover the alternate API.
-        const TemporaryFile  temporaryFile;
-        const auto           pathOwning = temporaryFile.getPath().to<std::string>();
-        const za::StringView pathView{pathOwning.data(), pathOwning.size()};
+        const TemporaryFile temporaryFile;
+        const auto          string = temporaryFile.getPath().to<std::string>();
 
-        CHECK(za::writeToFile(pathView, "Hello via StringView"_sv));
+        CHECK(za::writeToFile(string.c_str(), "contents")); // used to be ambiguous
 
-        SECTION("Read into za::String via StringView")
+        const auto check = [](const auto& filename)
         {
             za::String contents;
-            CHECK(za::readFromFile(pathView, contents));
-            CHECK(contents == za::String{"Hello via StringView"});
-        }
+            CHECK(za::readFromFile(filename, contents));
+            CHECK(contents == "contents");
 
-        SECTION("Read into za::Vector<char> via StringView")
-        {
-            za::Vector<char> contents;
-            CHECK(za::readFromFile(pathView, contents));
-            REQUIRE(contents.size() == 20u);
-            CHECK(za::StringView(contents.data(), contents.size()) == "Hello via StringView"_sv);
-        }
+            za::Vector<char> bytes;
+            CHECK(za::readFromFile(filename, bytes));
+            CHECK(za::appendFromFile(filename, bytes));
+            CHECK(za::StringView{bytes} == "contentscontents"_sv);
+        };
+
+        check(string.c_str());
+        check(string);
+        check(temporaryFile.getPath().to<std::wstring>());
+        check(za::StringView{string});
+        check(za::String{string});
+        check(za::Utf8String{za::String{string}});
+    }
+
+    SECTION("The file name can be stored in the target")
+    {
+        const TemporaryFile temporaryFile("contents");
+
+        auto contents = temporaryFile.getPath().to<za::String>();
+        CHECK(za::readFromFile(contents, contents));
+        CHECK(contents == "contents");
     }
 }
 
@@ -712,23 +749,6 @@ TEST_CASE("[System] za::appendFromFile")
         CHECK(!za::appendFromFile(path, contents));
         REQUIRE(contents.size() == 6u);
         CHECK(za::StringView(contents.data(), contents.size()) == "intact"_sv);
-    }
-
-    SECTION("Append via StringView filename overload")
-    {
-        const TemporaryFile  temporaryFile;
-        const auto           pathOwning = temporaryFile.getPath().to<std::string>();
-        const za::StringView pathView{pathOwning.data(), pathOwning.size()};
-
-        CHECK(za::writeToFile(pathView, " world"_sv));
-
-        za::Vector<char> contents;
-        for (char c : {'h', 'e', 'l', 'l', 'o'})
-            contents.pushBack(c);
-
-        CHECK(za::appendFromFile(pathView, contents));
-        REQUIRE(contents.size() == 11u);
-        CHECK(za::StringView(contents.data(), contents.size()) == "hello world"_sv);
     }
 }
 
@@ -878,6 +898,52 @@ TEST_CASE("[System] za::writeToFile atomicity")
         CHECK(countEntries(directory.getPath()) == 1u);
     }
 
+    SECTION("Accepts a file name of the maximum length")
+    {
+        // The name of the temporary file used to be even longer
+        const IOReviewTest::TemporaryDirectory directory;
+
+#ifdef ZA_SYSTEM_WINDOWS
+        const za::Path root = za::Path{L"\\\\?\\"} + directory.getPath(); // lifts the `MAX_PATH` limit
+#else
+        const za::Path root = directory.getPath();
+#endif
+
+        const za::Path path = root / za::Path{za::String(255u, 'n')};
+
+        CHECK(za::writeToFile(path, "old"_sv));
+        CHECK(za::writeToFile(path, "new"_sv));
+
+        za::String contents;
+        CHECK(za::readFromFile(path, contents));
+        CHECK(contents == "new");
+
+        CHECK(countEntries(root) == 1u);
+        CHECK(path.removeFromDisk());
+    }
+
+#ifdef ZA_SYSTEM_WINDOWS
+    SECTION("Accepts a short file name in a directory with a path of the maximum length")
+    {
+        constexpr za::SizeT maxDirectoryLength = 247u; // `MAX_PATH`, minus an 8.3 file name and the terminator
+
+        const IOReviewTest::TemporaryDirectory parent;
+        const za::SizeT                        parentLength = parent.getPath().to<std::wstring>().size();
+
+        const za::Path directory = parent.getPath() / za::Path{za::String(maxDirectoryLength - parentLength - 1u, 'd')};
+        REQUIRE(directory.createLeafDirectory());
+
+        const za::Path path = directory / za::Path{"a"};
+        CHECK(za::writeToFile(path, "contents"_sv));
+
+        za::String contents;
+        CHECK(za::readFromFile(path, contents));
+        CHECK(contents == "contents");
+
+        CHECK(path.removeFromDisk());
+    }
+#endif
+
     SECTION("Concurrent writers never mix their contents")
     {
         // Each call writes its own temporary file, so the last rename wins with a complete payload
@@ -910,7 +976,7 @@ TEST_CASE("[System] za::writeToFile atomicity")
     }
 
 #ifdef ZA_SYSTEM_LINUX
-    SECTION("A symbolic link at a predictable temporary name is not followed")
+    SECTION("A symbolic link at the temporary name is not followed")
     {
         const IOReviewTest::TemporaryDirectory directory;
         const za::Path                         victim = directory.getPath() / za::Path{"victim.txt"};
@@ -918,11 +984,16 @@ TEST_CASE("[System] za::writeToFile atomicity")
 
         REQUIRE(za::writeToFile(victim, "victim"_sv));
 
-        za::Path link = target;
-        link += ".za-tmp";
-        REQUIRE(::symlink(victim.c_str(), link.c_str()) == 0);
+        // Take the names of the next files, however many this process has written before
+        for (unsigned int i = 0u; i < 5000u; ++i)
+        {
+            const unsigned int id   = static_cast<unsigned int>(::getpid()) * 0x9E'37'79'B1u + i;
+            const za::Path     link = directory.getPath() / za::fmtToString(".za{:x}", id);
+            REQUIRE(::symlink(victim.c_str(), link.c_str()) == 0);
+        }
 
-        CHECK(za::writeToFile(target, "new"_sv));
+        CHECK(!za::writeToFile(target, "new"_sv)); // it gives up after 100 names that are taken
+        CHECK(!target.exists());
 
         za::String contents;
         CHECK(za::readFromFile(victim, contents));
@@ -1079,6 +1150,53 @@ TEST_CASE("[System] File names are UTF-8 in every API")
 
     CHECK(path.removeFromDisk());
 }
+
+
+#ifdef ZA_SYSTEM_WINDOWS
+TEST_CASE("[System] za::readFromFile of a named pipe")
+{
+    // More than the pipe and one read chunk can hold
+    std::string payload;
+    for (int i = 0; i < 10'000; ++i)
+        payload += static_cast<char>('a' + i % 26);
+
+    const std::string name = "\\\\.\\pipe\\zancle-test-" + std::to_string(za::testing::getProcessUniqueId());
+
+    // Read the pipe with `read` while another thread writes `payload` to it
+    const auto readPipe = [&](auto&& read)
+    {
+        const ::HANDLE pipe = ::CreateNamedPipeA(name.c_str(),
+                                                 PIPE_ACCESS_OUTBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                                 PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                                                 1u,
+                                                 1024u,
+                                                 1024u,
+                                                 0u,
+                                                 nullptr);
+        REQUIRE(pipe != INVALID_HANDLE_VALUE);
+
+        za::Thread writer{[&]
+        {
+            ::DWORD written = 0u;
+            (void)::ConnectNamedPipe(pipe, nullptr); // fails harmlessly if the reader is already connected
+            (void)::WriteFile(pipe, payload.data(), static_cast<::DWORD>(payload.size()), &written, nullptr);
+            ::CloseHandle(pipe);
+        }};
+
+        CHECK(read());
+        writer.join();
+    };
+
+    za::String string;
+    readPipe([&] { return za::readFromFile(za::StringView{name}, string); });
+    CHECK(za::StringView{string} == za::StringView{payload});
+
+    za::Vector<char> vector;
+    vector.pushBack('>');
+    readPipe([&] { return za::appendFromFile(za::Path{name}, vector); });
+    CHECK(za::StringView{vector} == za::StringView{">" + payload});
+}
+#endif
 
 
 #ifdef ZA_SYSTEM_LINUX

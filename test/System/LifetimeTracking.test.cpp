@@ -9,6 +9,12 @@
 #if defined(ZA_ENABLE_LIFETIME_TRACKING)
 
     #if defined(__linux__)
+        #include "Zancle/Err/Err.hpp"
+
+        #include "Zancle/String/StringView.hpp"
+
+        #include "Zancle/Base/SizeT.hpp"
+
         #include <fcntl.h>
         #include <sys/wait.h>
         #include <unistd.h>
@@ -489,8 +495,17 @@ TEST_CASE("[System] Lifetime tracking: errors for other dependee types still abo
 
     if (pid == 0)
     {
-        // Silence the diagnostic and the stack trace
+        // Silence the stack trace
         dup2(open("/dev/null", O_WRONLY), STDERR_FILENO);
+
+        // The diagnostic must be a single message: exit normally at a second one
+        const auto sink = [](void*, const char* data, za::SizeT size)
+        {
+            static int count = 0;
+            if (za::StringView{data, size}.startsWith("[[ZANCLE ERROR]]: ") && ++count == 2)
+                _exit(0);
+        };
+        za::priv::setErrSink(sink, nullptr);
 
         auto*                   dep = new DummyDependeeB;
         DummyDefaultedDependant d(*dep);

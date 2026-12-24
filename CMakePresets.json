@@ -11,7 +11,6 @@
         "CMAKE_COLOR_DIAGNOSTICS": "ON",
         "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
         "CMAKE_CXX_EXTENSIONS": "OFF",
-        "CMAKE_CXX_SCAN_FOR_MODULES": "OFF",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
         "ZA_BUILD_EXAMPLES": "ON",
         "ZA_BUILD_TEST_SUITE": "ON",
@@ -66,7 +65,7 @@
       "inherits": "build_base_debug",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "clang",
-        "CMAKE_C_FLAGS": "$env{LINKER} $env{CXX_WARNINGS} -fsanitize=address -fsanitize=undefined",
+        "CMAKE_C_FLAGS": "$env{LINKER} $env{CXX_WARNINGS} -fsanitize=address",
         "CMAKE_CXX_COMPILER": "clang++",
         "CMAKE_CXX_FLAGS": "$env{LINKER} $env{TIME_TRACE} $env{CXX_WARNINGS} -fsanitize=address -fsanitize=undefined"
       }
@@ -86,6 +85,15 @@
       "inherits": "vrdev_clang",
       "cacheVariables": {
         "ZA_OPENGL_ES": "ON"
+      }
+    },
+    {
+      "name": "vrdev_clang_cl",
+      "inherits": "build_base_debug",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "ZA_ENABLE_STACK_TRACES": "OFF"
       }
     },
     {
@@ -195,6 +203,11 @@
     {
       "name": "vrdev_clang_libcpp_no_time_trace",
       "inherits": "vrdev_clang_libcpp",
+      "environment": { "TIME_TRACE": "" }
+    },
+    {
+      "name": "vrdev_clang_sanitizer_no_time_trace",
+      "inherits": "vrdev_clang_sanitizer",
       "environment": { "TIME_TRACE": "" }
     },
     {

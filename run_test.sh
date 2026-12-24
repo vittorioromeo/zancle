@@ -6,11 +6,11 @@
 #
 # Usage:
 #   ./run_test.sh <Suite> [test-runner-args...]
-#   e.g.  ./run_test.sh Graphics -tc=Sprite
+#   e.g.  ./run_test.sh Graphics --tc=Sprite
 #
 # Test-case filters are SUBSTRING matches against the test-case name
-# (NOT glob or regex). Use `-tc=Sprite` to match every test case whose
-# name contains "Sprite"; use `-tc='[Graphics] za::Sprite'` for an
+# (NOT glob or regex). Use `--tc=Sprite` to match every test case whose
+# name contains "Sprite"; use `--tc='[Graphics] za::Sprite'` for an
 # exact-name match.
 #
 # Env:
@@ -38,6 +38,8 @@ export ASAN_SYMBOLIZER_PATH="/opt/emscripten-llvm/bin/llvm-symbolizer"
 
 if [[ "$basepwd" == *emcc* ]]; then
     # --- Emscripten path ---
+    source "$script_dir/emscripten/emrun.sh"
+
     ninja "$target" || exit 1
 
     # Stage coi-serviceworker.js next to the html so the page can register
@@ -46,14 +48,6 @@ if [[ "$basepwd" == *emcc* ]]; then
     cp -f "$script_dir/emscripten/coi-serviceworker.js" bin/
 
     [ -n "${DEBUGGER:-}" ] && echo "Note: DEBUGGER ignored for Emscripten builds." >&2
-
-    # Kill any previous emrun server
-    if command -v taskkill &>/dev/null; then
-        taskkill //F //IM python3.exe 2>/dev/null
-        taskkill //F //IM python.exe 2>/dev/null
-    else
-        killall python3 2>/dev/null
-    fi
 
     found=""
     for suffix in "-d.html" ".html"; do
@@ -65,7 +59,7 @@ if [[ "$basepwd" == *emcc* ]]; then
     done
 
     if [ -n "$found" ]; then
-        emrun "$found" -- "${@:2}"
+        run_emrun "$found" -- "${@:2}"
     else
         node --stack-trace-limit=200 ./bin/${target}*.js "${@:2}"
     fi

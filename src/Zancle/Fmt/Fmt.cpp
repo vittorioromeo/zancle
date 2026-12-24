@@ -113,12 +113,11 @@ namespace
 /// call is inlined into the loop.
 ////////////////////////////////////////////////////////////
 template <typename FormatFn>
-[[nodiscard, gnu::always_inline]] inline FmtResult heapFallbackLoop(FmtSinkRef userSink, FormatFn&& formatFn)
+[[nodiscard]] FmtResult heapFallbackLoop(const FmtSinkRef userSink, const FormatFn& formatFn)
 {
     String    buf;
-    SizeT     cap     = fmtScratchSize * 2u;
-    bool      success = false;
-    FmtResult result  = FmtResult::Overflow;
+    SizeT     cap    = fmtScratchSize * 2u;
+    FmtResult result = FmtResult::Overflow;
 
     // Double the capacity until the format succeeds or a non-size-related
     // formatter failure is reported. `resizeAndOverwrite` reserves exactly
@@ -126,7 +125,6 @@ template <typename FormatFn>
     // RAII keeps the buffer owned by `buf`.
     while (result == FmtResult::Overflow)
     {
-        success = false;
         buf.resizeAndOverwrite(cap,
                                [&](char* const data, const SizeT capacity) -> SizeT
         {
@@ -136,11 +134,7 @@ template <typename FormatFn>
             if (result == FmtResult::Overflow && !sink.overflowed())
                 result = FmtResult::Failed;
 
-            if (result != FmtResult::Ok)
-                return 0u;
-
-            success = true;
-            return sink.size();
+            return result == FmtResult::Ok ? sink.size() : 0u;
         });
 
         if (result == FmtResult::Overflow)
@@ -152,7 +146,7 @@ template <typename FormatFn>
         }
     }
 
-    if (!success)
+    if (result != FmtResult::Ok)
         return result;
 
     return userSink.append(buf.data(), buf.size());
@@ -183,19 +177,31 @@ void writeLine(std::FILE* const file, const char* const data, const SizeT size)
 
 
 ////////////////////////////////////////////////////////////
-FmtResult fmtToHeapFallback(const FmtSinkRef              userSink,
-                            const FmtSpan                 fmtStr,
-                            const void* const* const      args,
-                            const ErasedDispatchFn* const dispatchers,
-                            const SizeT                   argCount,
-                            const bool                    newline)
+FmtResult fmtToErased(const FmtSinkRef              userSink,
+                      const FmtSpan                 fmtStr,
+                      const void* const* const      args,
+                      const ErasedDispatchFn* const dispatchers,
+                      const SizeT                   argCount,
+                      const bool                    newline)
 {
-    return heapFallbackLoop(userSink,
-                            [&](FmtSink& sink)
+    const auto formatFn = [&](FmtSink& sink)
     {
         ZA_FMT_TRY(fmtAssembleImpl(sink, fmtStr, args, dispatchers, argCount));
         return newline ? sink.appendChar('\n') : FmtResult::Ok;
-    });
+    };
+
+    char    scratch[fmtScratchSize];
+    FmtSink sink{scratch, scratch + sizeof(scratch)};
+
+    const FmtResult result = formatFn(sink);
+
+    if (result == FmtResult::Ok) [[likely]]
+        return userSink.append(scratch, sink.size());
+
+    if (result == FmtResult::Failed)
+        return FmtResult::Failed;
+
+    return heapFallbackLoop(userSink, formatFn);
 }
 
 

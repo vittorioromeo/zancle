@@ -411,9 +411,8 @@ struct [[nodiscard]] ZA_GRAPHICS_API View
 /// `za::View` is an aggregate, so it is constructed and modified
 /// directly through its public members. To apply a view to a draw
 /// call, pass it as part of the `za::RenderStates` (`.view = ...`).
-/// Subsequent draw calls that do not specify a view will use
-/// whatever view the render target was last given via
-/// `setView` (the "default view" if none was set).
+/// It applies to that draw call only: draw calls that do not
+/// specify a view show the whole render target, one unit per pixel.
 ///
 /// Usage example:
 /// \code
@@ -431,7 +430,7 @@ struct [[nodiscard]] ZA_GRAPHICS_API View
 /// // Render 'someSprite' through the custom view.
 /// window.draw(someSprite, {.view = view});
 ///
-/// // Render 'someText' through whatever view is currently active on the target.
+/// // Render 'someText' without a view: one unit per pixel, origin in the top-left corner of the window.
 /// window.draw(someText);
 /// \endcode
 ///

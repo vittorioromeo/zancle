@@ -24,9 +24,7 @@
 namespace za
 {
 ////////////////////////////////////////////////////////////
-UdpSocket::UdpSocket(SocketHandle handle, bool isBlocking) :
-    Socket(Type::Udp, handle, isBlocking),
-    m_buffer(MaxDatagramSize)
+UdpSocket::UdpSocket(SocketHandle handle, bool isBlocking) : Socket(Type::Udp, handle, isBlocking)
 {
 }
 
@@ -91,8 +89,6 @@ Socket::Status UdpSocket::send(const void* data, za::SizeT size, IpAddress remot
     // Build the target address
     priv::SockAddrIn address = priv::SocketImpl::createAddress(remoteAddress.toInteger(), remotePort);
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
     // Send the data (unlike TCP, all the data is always sent in one call)
     const int sent = static_cast<int>(
         priv::SocketImpl::sendTo(getNativeHandle(),
@@ -100,7 +96,6 @@ Socket::Status UdpSocket::send(const void* data, za::SizeT size, IpAddress remot
                                  static_cast<priv::SocketImpl::Size>(size),
                                  0,
                                  address));
-#pragma GCC diagnostic pop
 
     // Check for errors
     if (sent < 0)
@@ -135,8 +130,6 @@ Socket::Status UdpSocket::receive(void*                    data,
     // Data that will be filled with the other computer's address
     priv::SockAddrIn address = priv::SocketImpl::createAddress(priv::SocketImpl::inaddrAny(), 0);
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
     // Receive a chunk of bytes
     auto      addressSize  = address.size();
     const int sizeReceived = static_cast<int>(
@@ -146,7 +139,6 @@ Socket::Status UdpSocket::receive(void*                    data,
                                    0,
                                    address,
                                    addressSize));
-#pragma GCC diagnostic pop
 
     // Check for errors
     if (sizeReceived < 0)
@@ -185,6 +177,9 @@ Socket::Status UdpSocket::send(Packet& packet, IpAddress remoteAddress, unsigned
 Socket::Status UdpSocket::receive(Packet& packet, za::Optional<IpAddress>& remoteAddress, unsigned short& remotePort)
 {
     // See the detailed comment in send(Packet) above.
+
+    // Allocated here, because sockets that only send or receive raw data do not need it
+    m_buffer.resize(MaxDatagramSize);
 
     // Receive the datagram
     za::SizeT    received = 0;

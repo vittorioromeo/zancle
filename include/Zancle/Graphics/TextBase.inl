@@ -15,10 +15,10 @@
 #include "Zancle/Graphics/TextUtils.hpp"
 #include "Zancle/Graphics/VertexSpan.hpp"
 
-#include "Zancle/String/Utf8StringCodepoints.hpp" // IWYU pragma: keep
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/String/Utf8StringCodepoints.hpp" // IWYU pragma: keep
 
 #include "Zancle/Base/SizeT.hpp"
 
@@ -126,6 +126,15 @@ VertexSpan TextBase::getVerticesMut(this Self& self)
 {
     self.ensureGeometryUpdate();
     return {self.m_vertices.data(), self.m_vertices.size()};
+}
+
+
+////////////////////////////////////////////////////////////
+template <typename Self>
+za::SizeT TextBase::getFillVerticesStartIndex(this const Self& self)
+{
+    self.ensureGeometryUpdate();
+    return self.m_fillVerticesStartIndex;
 }
 
 

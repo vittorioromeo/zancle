@@ -157,7 +157,7 @@ public:
     [[nodiscard]] bool isBold() const;
 
     ////////////////////////////////////////////////////////////
-    /// \brief CRTP hook returning the "font source" -- in this case `*this`
+    /// \brief Get the "font source" of this text -- in this case `*this`
     ///
     /// `za::TextBase` calls this from templated code that needs
     /// to access the glyph metrics provider. For
@@ -238,9 +238,9 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Get the character size
     ///
-    /// \return Size of the characters, in pixels
+    /// Baked into the GlyphMapping and cannot be changed.
     ///
-    /// \see `setCharacterSize`
+    /// \return Size of the characters, in pixels
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] unsigned int getCharacterSize() const;
@@ -248,9 +248,9 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Get the outline thickness of the text
     ///
-    /// \return Outline thickness of the text, in pixels
+    /// Baked into the GlyphMapping and cannot be changed.
     ///
-    /// \see `setOutlineThickness`
+    /// \return Outline thickness of the text, in pixels
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] float getOutlineThickness() const;

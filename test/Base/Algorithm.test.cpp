@@ -2,6 +2,10 @@
 
 #include "Zancle/String/String.hpp"
 
+#include "Zancle/Container/AnkerlUnorderedDense.hpp"
+#include "Zancle/Container/InPlaceVector.hpp"
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Algorithm/AdjacentFind.hpp"
 #include "Zancle/Algorithm/AllOf.hpp"
 #include "Zancle/Algorithm/AnyOf.hpp"
@@ -25,10 +29,6 @@
 #include "Zancle/Algorithm/SwapAndPop.hpp"
 #include "Zancle/Algorithm/Unique.hpp"
 #include "Zancle/Algorithm/UpperBound.hpp"
-
-#include "Zancle/Container/AnkerlUnorderedDense.hpp"
-#include "Zancle/Container/InPlaceVector.hpp"
-#include "Zancle/Container/Vector.hpp"
 
 
 namespace
@@ -958,16 +958,16 @@ TEST_CASE("[Base] Algorithm/Fill.hpp, Iota.hpp, Replace.hpp")
     SECTION("fill: memset path")
     {
         unsigned char* const nullPtr = nullptr;
-        za::fill(nullPtr, nullPtr, 1); // empty null range
+        za::fill(nullPtr, nullPtr, static_cast<unsigned char>(1)); // empty null range
 
         unsigned char bytes[]{1, 2, 3, 4, 5};
-        za::fill(bytes + 1, bytes + 4, 0x1'7F); // converted to the element type, as by assignment
+        za::fill(bytes + 1, bytes + 4, bytes[3]); // `value` is one of the elements
 
-        const unsigned char expected[]{1, 0x7F, 0x7F, 0x7F, 5};
+        const unsigned char expected[]{1, 4, 4, 4, 5};
         CHECK(rangeEquals(bytes, expected));
 
         bool flags[3]{};
-        za::fill(flags, 2); // converted to `true`
+        za::fill(flags, 2); // converted to the element type (`true`), as by assignment
         CHECK(rangeEquals(flags, {true, true, true}));
     }
 

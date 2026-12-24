@@ -15,26 +15,27 @@
 #include "Zancle/Network/SocketHandle.hpp"
 #include "Zancle/Network/SocketImpl.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Chrono/Time.hpp"
 
-#include "Zancle/Container/Vector.hpp"
+#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/UniquePtr.hpp"
 
-#include "Zancle/Math/MinMax.hpp"
-
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
+#include "Zancle/Base/Memcmp.hpp"
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Strlen.hpp"
@@ -82,12 +83,16 @@
 
 namespace
 {
-// Low-level send/receive flags (OS-dependent)
-#ifdef ZA_SYSTEM_LINUX
-constexpr int flags = MSG_NOSIGNAL;
+// Writing to a closed connection must be an error instead of a signal that kills the process.
+// Where the socket option `SO_NOSIGPIPE` exists, it is set at creation.
+#if defined(MSG_NOSIGNAL) && !defined(SO_NOSIGPIPE)
+constexpr int sendFlags = MSG_NOSIGNAL;
 #else
-constexpr int flags = 0;
+constexpr int sendFlags = 0;
 #endif
+
+// Larger blocks are transferred in pieces, because the system functions of Windows take the size as an `int`
+constexpr za::SizeT maxTransferSize = 1'073'741'824u;
 
 [[nodiscard]] za::String tlsErrorString(int errnum)
 {
@@ -96,11 +101,27 @@ constexpr int flags = 0;
     return buffer;
 }
 
+// Value that Mbed TLS expects from an I/O callback after a failed socket call
+[[nodiscard]] int tlsIoError(const int wouldBlock)
+{
+    switch (za::priv::SocketImpl::getErrorStatus())
+    {
+        case za::Socket::Status::NotReady:
+            return wouldBlock;
+        case za::Socket::Status::Disconnected:
+            return MBEDTLS_ERR_NET_CONN_RESET;
+        default:
+            return -1;
+    }
+}
+
 [[nodiscard]] bool loadSystemCertificates([[maybe_unused]] mbedtls_x509_crt* x509crt, [[maybe_unused]] mbedtls_x509_crl* x509crl)
 {
 #if defined(ZA_SYSTEM_WINDOWS)
     static const auto getErrorString = [](DWORD error) -> za::String
     {
+        za::String message; // Use a single local variable for NRVO
+
         PTCHAR buffer = nullptr;
         if (FormatMessage(FORMAT_MESSAGE_MAX_WIDTH_MASK | FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
                           nullptr,
@@ -110,12 +131,11 @@ constexpr int flags = 0;
                           0,
                           nullptr) == 0)
         {
-            return "Unknown error.";
+            message = "Unknown error.";
+            return message;
         }
 
         const auto srcLen = std::wcslen(buffer);
-
-        za::String message;
         message.reserve(srcLen * 3u);
 
         za::Utf<16>::toUtf8(buffer, buffer + srcLen, za::BackInserter{message});
@@ -170,8 +190,7 @@ constexpr int flags = 0;
     };
 
     return loadStore("ROOT") && loadStore("CA");
-#elif (defined(ZA_SYSTEM_LINUX) || defined(ZA_SYSTEM_ANDROID) || defined(ZA_SYSTEM_FREEBSD) || \
-       defined(ZA_SYSTEM_OPENBSD) || defined(ZA_SYSTEM_NETBSD))
+#elif defined(ZA_SYSTEM_LINUX_OR_BSD)
     auto loadStore = [&](const char* path)
     {
         // Just trying to load all known paths is simpler than specifying paths per distribution
@@ -192,8 +211,6 @@ constexpr int flags = 0;
     #if defined(ZA_SYSTEM_LINUX)
     return loadStore("/etc/ssl/") && loadStore("/etc/ssl/certs/") && loadStore("/etc/pki/ca-trust/extracted/pem/") &&
            loadStore("/etc/pki/tls/") && loadStore("/etc/pki/tls/certs/");
-    #elif defined(ZA_SYSTEM_ANDROID)
-    return loadStore("/system/etc/security/cacerts/") && loadStore("/data/misc/keychain/cacerts-added/");
     #elif defined(ZA_SYSTEM_FREEBSD)
     return loadStore("/usr/local/share/certs");
     #elif defined(ZA_SYSTEM_OPENBSD)
@@ -204,12 +221,17 @@ constexpr int flags = 0;
 #elif defined(ZA_SYSTEM_MACOS)
     auto loadStore = [&](SecTrustSettingsDomain domain)
     {
-        static constexpr auto osStatusErrorString = [](OSStatus status)
+        static constexpr auto osStatusErrorString = [](OSStatus status) -> za::String
         {
             CFStringRef stringRef = SecCopyErrorMessageString(status, nullptr);
-            za::String  string(CFStringGetCStringPtr(stringRef, kCFStringEncodingUTF8));
+            if (stringRef == nullptr)
+                return "Unknown error.";
+
+            // Not `CFStringGetCStringPtr`, which is allowed to return null
+            char buffer[1024]{};
+            CFStringGetCString(stringRef, buffer, sizeof(buffer), kCFStringEncodingUTF8);
             CFRelease(stringRef);
-            return string;
+            return buffer;
         };
 
         CFArrayRef     certs{};
@@ -220,7 +242,7 @@ constexpr int flags = 0;
 
         if (status != errSecSuccess)
         {
-            priv::errMsg("Failed to load system certificates: {}", osStatusErrorString(status));
+            za::priv::errMsg("Failed to load system certificates: {}", osStatusErrorString(status));
             return false;
         }
 
@@ -231,9 +253,8 @@ constexpr int flags = 0;
 
             if (auto result = SecItemExport(cert, kSecFormatX509Cert, 0, nullptr, &der); result != errSecSuccess)
             {
-                CFRelease(der);
                 CFRelease(certs);
-                priv::errMsg("Failed to load system certificate: {}", osStatusErrorString(result));
+                za::priv::errMsg("Failed to load system certificate: {}", osStatusErrorString(result));
                 return false;
             }
 
@@ -246,6 +267,7 @@ constexpr int flags = 0;
             CFRelease(der);
         }
 
+        CFRelease(certs);
         return true;
     };
 
@@ -304,11 +326,6 @@ struct MbedTlsThreading
             return 0;
         });
     }
-
-    ~MbedTlsThreading()
-    {
-        mbedtls_threading_free_alt();
-    }
 #else
     #if !defined(MBEDTLS_THREADING_PTHREAD)
         #error "No Mbed TLS threading implementation available"
@@ -348,20 +365,12 @@ struct MbedTlsSharedState
         // Initialize crypto library in Mbed TLS 4.x.x and later
         if (auto result = psa_crypto_init(); result != PSA_SUCCESS)
         {
-            priv::errMsg("Failed to initialize crypto library");
+            za::priv::errMsg("Failed to initialize crypto library");
             ZA_ASSERT(false && "Failed to initialize crypto library");
             za::abort();
         }
 #endif
     }
-
-#if (MBEDTLS_VERSION_MAJOR < 4)
-    ~MbedTlsSharedState()
-    {
-        mbedtls_ctr_drbg_free(&ctrDrbgContext);
-        mbedtls_entropy_free(&entropyContext);
-    }
-#endif
 
     MbedTlsThreading threading;
 
@@ -371,7 +380,13 @@ struct MbedTlsSharedState
 #endif
 };
 
-[[maybe_unused]] MbedTlsSharedState mbedTlsSharedState;
+// Initialized by the first TLS connection, so that programs without TLS do not pay for it.
+// Never destroyed, because static sockets can outlive any other static object.
+[[nodiscard]] MbedTlsSharedState& getMbedTlsSharedState()
+{
+    static auto* const sharedState = new MbedTlsSharedState;
+    return *sharedState;
+}
 } // namespace
 
 
@@ -394,6 +409,11 @@ struct TcpSocket::Impl
         if (!socket.getRemoteAddress().hasValue())
             return TlsStatus::NotConnected;
 
+        if (tlsFailed)
+            return TlsStatus::Error;
+
+        [[maybe_unused]] MbedTlsSharedState& sharedState = getMbedTlsSharedState();
+
         if (!tlsState.hasValue())
         {
             // Construct new TLS state
@@ -414,20 +434,20 @@ struct TcpSocket::Impl
                     else
                         priv::errMsg("Only {} certificates could be loaded from provided certificate chain", result);
 
-                    tlsState.reset();
+                    failTls();
                     return TlsStatus::Error;
                 }
             }
 
             const auto isServer = privateKeyData != nullptr;
 
-            // If we are a client, load certificates from the system certificate store
-            if (!isServer)
+            // If we are a client that verifies its peer, load certificates from the system certificate store
+            if (!isServer && verifyPeer)
             {
                 if (auto result = loadSystemCertificates(&state.x509Crt, &state.x509Crl); !result)
                 {
                     priv::errMsg("Failed to load system certificates");
-                    tlsState.reset();
+                    failTls();
                     return TlsStatus::Error;
                 }
             }
@@ -443,7 +463,7 @@ struct TcpSocket::Impl
                                                    reinterpret_cast<const unsigned char*>(privateKeyPasswordData),
                                                    privateKeyPasswordSize,
                                                    mbedtls_ctr_drbg_random,
-                                                   &mbedTlsSharedState.ctrDrbgContext);
+                                                   &sharedState.ctrDrbgContext);
 #else
                 auto result = mbedtls_pk_parse_key(&state.privateKeyContext,
                                                    reinterpret_cast<const unsigned char*>(privateKeyData),
@@ -455,7 +475,7 @@ struct TcpSocket::Impl
                 if (result != 0)
                 {
                     priv::errMsg("Failed to load provided private key: {}", tlsErrorString(result));
-                    tlsState.reset();
+                    failTls();
                     return TlsStatus::Error;
                 }
             }
@@ -467,13 +487,13 @@ struct TcpSocket::Impl
                 result != 0)
             {
                 priv::errMsg("Failed to set up TLS: {}", tlsErrorString(result));
-                tlsState.reset();
+                failTls();
                 return TlsStatus::Error;
             }
 
             // Setting up random number generator is only required before Mbed TLS 4.x.x
 #if (MBEDTLS_VERSION_MAJOR < 4)
-            mbedtls_ssl_conf_rng(&state.sslConfig, mbedtls_ctr_drbg_random, &mbedTlsSharedState.ctrDrbgContext);
+            mbedtls_ssl_conf_rng(&state.sslConfig, mbedtls_ctr_drbg_random, &sharedState.ctrDrbgContext);
 #endif
 
             // Set up peer verification mode
@@ -490,7 +510,7 @@ struct TcpSocket::Impl
                     result != 0)
                 {
                     priv::errMsg("Failed to load server certificate: {}", tlsErrorString(result));
-                    tlsState.reset();
+                    failTls();
                     return TlsStatus::Error;
                 }
             }
@@ -503,7 +523,7 @@ struct TcpSocket::Impl
             if (auto result = mbedtls_ssl_setup(&state.sslContext, &state.sslConfig); result != 0)
             {
                 priv::errMsg("Failed to set up TLS: {}", tlsErrorString(result));
-                tlsState.reset();
+                failTls();
                 return TlsStatus::Error;
             }
 
@@ -513,51 +533,41 @@ struct TcpSocket::Impl
                 if (auto result = mbedtls_ssl_set_hostname(&state.sslContext, hostname.cStr()); result != 0)
                 {
                     priv::errMsg("Failed to set up TLS: {}", tlsErrorString(result));
-                    tlsState.reset();
+                    failTls();
                     return TlsStatus::Error;
                 }
             }
 
             // Set up how the TLS implementation communicates with the underlying socket
-            state.netContext.fd = static_cast<int>(socket.getNativeHandle());
+            // The context is not `&socket`, because the socket can be moved while the connection is open
+            state.handle = socket.getNativeHandle();
 
             mbedtls_ssl_set_bio(&state.sslContext,
-                                &socket,
+                                &state,
                                 [](void* context, const unsigned char* data, za::SizeT size) -> int
             {
-                auto& tcpSocket = *static_cast<TcpSocket*>(context);
+                auto& tls = *static_cast<TlsState*>(context);
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
                 const auto result = static_cast<int>(
-                    priv::SocketImpl::send(tcpSocket.getNativeHandle(),
+                    priv::SocketImpl::send(tls.handle,
                                            reinterpret_cast<const char*>(data),
                                            static_cast<priv::SocketImpl::Size>(size),
-                                           flags));
+                                           sendFlags));
 
-                if ((result == -1) && (priv::SocketImpl::getErrorStatus() == za::Socket::Status::NotReady))
-                    return MBEDTLS_ERR_SSL_WANT_WRITE;
+                // Mbed TLS always passes everything that it still has to send
+                tls.outputLeft = result > 0 ? size - static_cast<za::SizeT>(result) : size;
 
-                return result;
-#pragma GCC diagnostic pop
+                return result >= 0 ? result : tlsIoError(MBEDTLS_ERR_SSL_WANT_WRITE);
             },
                                 [](void* context, unsigned char* data, za::SizeT size) -> int
             {
-                auto& tcpSocket = *static_cast<TcpSocket*>(context);
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
                 const auto result = static_cast<int>(
-                    priv::SocketImpl::recv(tcpSocket.getNativeHandle(),
+                    priv::SocketImpl::recv(static_cast<TlsState*>(context)->handle,
                                            reinterpret_cast<char*>(data),
                                            static_cast<priv::SocketImpl::Size>(size),
-                                           flags));
+                                           0));
 
-                if ((result == -1) && (priv::SocketImpl::getErrorStatus() == za::Socket::Status::NotReady))
-                    return MBEDTLS_ERR_SSL_WANT_READ;
-
-                return result;
-#pragma GCC diagnostic pop
+                return result >= 0 ? result : tlsIoError(MBEDTLS_ERR_SSL_WANT_READ);
             },
                                 nullptr);
         }
@@ -638,7 +648,7 @@ struct TcpSocket::Impl
                     priv::errMsg("TLS handshake failed: {}", tlsErrorString(result));
                 }
 
-                tlsState.reset();
+                failTls();
                 return TlsStatus::Error;
             }
 
@@ -669,15 +679,30 @@ struct TcpSocket::Impl
         }
 
         bool                handshakeComplete{};
-        mbedtls_net_context netContext{-1};
+        SocketHandle        handle{};
         mbedtls_ssl_context sslContext{};
         mbedtls_ssl_config  sslConfig{};
         mbedtls_x509_crt    x509Crt{};
         mbedtls_x509_crl    x509Crl{};
         mbedtls_pk_context  privateKeyContext{};
+
+        za::SizeT outputLeft{}; //!< Encrypted bytes that Mbed TLS could not send yet
+        za::SizeT recordLeft{}; //!< Bytes of the last interrupted record that `send` did not report as sent yet
+
+        za::Vector<unsigned char> record; //!< Data of the last interrupted record
     };
 
+    ////////////////////////////////////////////////////////////
+    void failTls()
+    {
+        tlsState.reset();
+        tlsFailed = true;
+    }
+
     za::Optional<TlsState> tlsState;
+
+    // Set by a fatal TLS error: the connection must not be used anymore, least of all to exchange data without encryption
+    bool tlsFailed{};
 };
 
 
@@ -813,8 +838,7 @@ Socket::Status TcpSocket::connect(IpAddress remoteAddress, unsigned short remote
     // Otherwise, wait until something happens to our socket (success, timeout or error)
     if (status == Socket::Status::NotReady)
     {
-        // Wait for something to write on our socket (which means that the connection request has returned)
-        if (priv::SocketImpl::select(getNativeHandle(), timeout.asMicroseconds()) > 0)
+        if (priv::SocketImpl::waitForConnection(getNativeHandle(), timeout.asMicroseconds()))
         {
             // At this point the connection may have been either accepted or refused.
             // To know whether it's a success or a failure, we must check the address of the connected peer
@@ -881,7 +905,10 @@ TcpSocket::TlsStatus TcpSocket::setupTlsClient(const Utf8String& hostname,
     ZA_ASSERT(certificateChainData != nullptr && certificateChainSize > 0 && "Certificate chain data not valid");
 
     if (certificateChainData == nullptr || certificateChainSize == 0)
+    {
+        m_impl->failTls();
         return TlsStatus::Error;
+    }
 
     return m_impl->setupTls(*this, hostname, true, certificateChainData, certificateChainSize, nullptr, 0, nullptr, 0);
 }
@@ -915,7 +942,10 @@ TcpSocket::TlsStatus TcpSocket::setupTlsServer(
     ZA_ASSERT(privateKeyData != nullptr && privateKeySize > 0 && "Private key data not valid");
 
     if (certificateChainData == nullptr || certificateChainSize == 0 || privateKeyData == nullptr || privateKeySize == 0)
+    {
+        m_impl->failTls();
         return TlsStatus::Error;
+    }
 
     return m_impl->setupTls(*this,
                             {},
@@ -938,16 +968,16 @@ TcpSocket::TlsStatus TcpSocket::setupTlsServer(za::StringView certificateChainDa
     // For this reason we have to make a za::String copy of the function arguments
     // since za::StringView does not guarantee NULL-terminated data
     // When we pass the data to MbedTLS have to add 1 to the size of the strings to include the NULL-terminator
+    // The password is not PEM data: a terminating NULL would be a part of it
     const za::String certificateChainDataCopy(certificateChainData);
     const za::String privateKeyDataCopy(privateKeyData);
-    const za::String privateKeyPasswordDataCopy(privateKeyPasswordData);
 
     return setupTlsServer(reinterpret_cast<const Byte*>(certificateChainDataCopy.cStr()),
                           certificateChainDataCopy.size() + 1,
                           reinterpret_cast<const Byte*>(privateKeyDataCopy.cStr()),
                           privateKeyDataCopy.size() + 1,
-                          reinterpret_cast<const Byte*>(privateKeyPasswordDataCopy.cStr()),
-                          privateKeyPasswordDataCopy.size() + 1);
+                          reinterpret_cast<const Byte*>(privateKeyPasswordData.data()),
+                          privateKeyPasswordData.size());
 }
 
 
@@ -986,6 +1016,12 @@ Socket::Status TcpSocket::send(const void* data, za::SizeT size, za::SizeT& sent
         return Status::Error;
     }
 
+    if (m_impl->tlsFailed)
+    {
+        sent = 0;
+        return Status::Error;
+    }
+
     // Loop until every byte has been sent
     int result = 0;
     for (sent = 0; sent < size; sent += static_cast<za::SizeT>(result))
@@ -993,18 +1029,46 @@ Socket::Status TcpSocket::send(const void* data, za::SizeT size, za::SizeT& sent
         if (m_impl->tlsState.hasValue())
         {
             // Handle sending over a TLS stream
-            ZA_ASSERT(m_impl->tlsState->handshakeComplete &&
-                      "TLS handshake must be complete before receiving application data");
+            auto& tls = *m_impl->tlsState;
 
-            if (!m_impl->tlsState->handshakeComplete)
+            ZA_ASSERT(tls.handshakeComplete && "TLS handshake must be complete before sending application data");
+
+            if (!tls.handshakeComplete)
             {
-                priv::errMsg("TLS handshake must be complete before receiving application data");
+                priv::errMsg("TLS handshake must be complete before sending application data");
                 return Status::Error;
             }
 
-            result = mbedtls_ssl_write(&m_impl->tlsState->sslContext,
-                                       static_cast<const unsigned char*>(data) + sent,
-                                       size - sent);
+            if (tls.outputLeft == 0 && tls.recordLeft != 0)
+            {
+                const za::SizeT count = za::min(size - sent, tls.recordLeft);
+
+                // The peer already got these bytes with a record that a previous call could not finish
+                if (ZA_MEMCMP(static_cast<const unsigned char*>(data) + sent, tls.record.end() - tls.recordLeft, count) == 0)
+                {
+                    result = static_cast<int>(count);
+                    tls.recordLeft -= count;
+                    continue;
+                }
+
+                // The caller skipped the data that was reported as unsent, and this is other data
+                tls.recordLeft = 0;
+            }
+
+            // While Mbed TLS has output left, it only sends that, but reports the new data as sent, too.
+            // Therefore, pass it no data then: the caller can offer more or less of it than in the interrupted call.
+            const za::SizeT toWrite = tls.outputLeft == 0 ? size - sent : 0u;
+
+            result = mbedtls_ssl_write(&tls.sslContext, static_cast<const unsigned char*>(data) + sent, toWrite);
+
+            if (toWrite != 0 && tls.outputLeft != 0)
+            {
+                tls.recordLeft = za::min(toWrite,
+                                         static_cast<za::SizeT>(mbedtls_ssl_get_max_out_record_payload(&tls.sslContext)));
+
+                tls.record.clear();
+                tls.record.emplaceBackRange(static_cast<const unsigned char*>(data) + sent, tls.recordLeft);
+            }
 
             switch (result)
             {
@@ -1027,24 +1091,21 @@ Socket::Status TcpSocket::send(const void* data, za::SizeT size, za::SizeT& sent
                     break;
             }
 
-            // If an any other error occurred, reset the TLS state
+            // Any other error is fatal
             if (result < 0)
             {
-                m_impl->tlsState.reset();
+                m_impl->failTls();
                 return Status::Error;
             }
         }
         else
         {
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
             // Send a chunk of data
-            result = static_cast<int>(priv::SocketImpl::send(getNativeHandle(),
-                                                             static_cast<const char*>(data) + sent,
-                                                             static_cast<priv::SocketImpl::Size>(size - sent),
-                                                             flags));
-
-#pragma GCC diagnostic pop
+            result = static_cast<int>(
+                priv::SocketImpl::send(getNativeHandle(),
+                                       static_cast<const char*>(data) + sent,
+                                       static_cast<priv::SocketImpl::Size>(za::min(size - sent, maxTransferSize)),
+                                       sendFlags));
         }
 
         // Check for errors
@@ -1076,17 +1137,20 @@ Socket::Status TcpSocket::receive(void* data, za::SizeT size, za::SizeT& receive
         return Status::Error;
     }
 
+    if (m_impl->tlsFailed)
+        return Status::Error;
+
     auto sizeReceived = 0;
 
     if (m_impl->tlsState)
     {
         // Handle receiving over a TLS stream
         ZA_ASSERT(m_impl->tlsState->handshakeComplete &&
-                  "TLS handshake must be complete before sending application data");
+                  "TLS handshake must be complete before receiving application data");
 
         if (!m_impl->tlsState->handshakeComplete)
         {
-            priv::errMsg("TLS handshake must be complete before sending application data");
+            priv::errMsg("TLS handshake must be complete before receiving application data");
             return Status::Error;
         }
 
@@ -1116,24 +1180,21 @@ Socket::Status TcpSocket::receive(void* data, za::SizeT size, za::SizeT& receive
                 break;
         }
 
-        // If any other error occurred or the TLS stream has no more data to provide, reset the TLS state
+        // Any other error is fatal
         if (sizeReceived < 0)
         {
-            m_impl->tlsState.reset();
+            m_impl->failTls();
             return Status::Error;
         }
-
-        if (sizeReceived == 0)
-            m_impl->tlsState.reset();
     }
     else
     {
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
         // Receive a chunk of bytes
         sizeReceived = static_cast<int>(
-            priv::SocketImpl::recv(getNativeHandle(), static_cast<char*>(data), static_cast<priv::SocketImpl::Size>(size), flags));
-#pragma GCC diagnostic pop
+            priv::SocketImpl::recv(getNativeHandle(),
+                                   static_cast<char*>(data),
+                                   static_cast<priv::SocketImpl::Size>(za::min(size, maxTransferSize)),
+                                   0));
     }
 
     // Check the number of bytes received
@@ -1181,27 +1242,18 @@ Socket::Status TcpSocket::send(Packet& packet)
     if (size > 0)
         ZA_MEMCPY(m_blockToSendBuffer.data() + sizeof(packetSize), data, size);
 
-// These warnings are ignored here for portability, as even on Windows the
-// signature of `send` might change depending on whether Win32 or MinGW is
-// being used.
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wuseless-cast"
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wsign-conversion"
     // Send the data block
     za::SizeT    sent   = 0;
     const Status status = send(m_blockToSendBuffer.data() + packet.getSendPos(),
-                               static_cast<priv::SocketImpl::Size>(m_blockToSendBuffer.size() - packet.getSendPos()),
+                               m_blockToSendBuffer.size() - packet.getSendPos(),
                                sent);
-#pragma GCC diagnostic pop
-#pragma GCC diagnostic pop
 
     // In the case of a partial send, record the location to resume from
     if (status == Status::Partial)
     {
         packet.getSendPos() += sent;
     }
-    else if (status == Status::Done)
+    else if (status == Status::Done || status == Status::Disconnected)
     {
         packet.getSendPos() = 0;
     }
@@ -1234,22 +1286,18 @@ Socket::Status TcpSocket::receive(Packet& packet)
     const za::U32 packetSize = m_pendingPacket.size;
 
     // Loop until we receive all the packet data
-    char buffer[1024]{};
-    while (m_pendingPacket.data.size() < packetSize)
+    za::Vector<Byte>& pendingData = m_pendingPacket.data;
+    while (pendingData.size() < packetSize)
     {
-        // Receive a chunk of data
-        const za::SizeT sizeToGet = za::min(packetSize - m_pendingPacket.data.size(), sizeof(buffer));
-        const Status    status    = receive(buffer, sizeToGet, received);
+        // The size comes from the peer: do not allocate all of it before the data arrives
+        const za::SizeT sizeToGet = za::min(packetSize - pendingData.size(), za::SizeT{65'536u});
+        pendingData.reserveMore(sizeToGet);
+
+        const Status status = receive(pendingData.data() + pendingData.size(), sizeToGet, received);
         if (status != Status::Done)
             return status;
 
-        // Append it into the packet
-        if (received > 0)
-        {
-            m_pendingPacket.data.resize(m_pendingPacket.data.size() + received);
-            unsigned char* begin = m_pendingPacket.data.data() + m_pendingPacket.data.size() - received;
-            ZA_MEMCPY(begin, buffer, received);
-        }
+        pendingData.unsafeSetSize(pendingData.size() + received);
     }
 
     // We have received all the packet data: we can copy it to the user packet

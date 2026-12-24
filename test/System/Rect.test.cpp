@@ -6,6 +6,7 @@
 #include "Zancle/Geometry/RectUtils.hpp"
 
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 
 #include "Zancle/Trait/IsAggregate.hpp"
 #include "Zancle/Trait/IsStandardLayout.hpp"
@@ -26,7 +27,7 @@ template class za::Rect2<float>;
 template class za::Rect2<double>;
 template class za::Rect2<int>;
 template class za::Rect2<unsigned int>;
-template class za::Rect2<za::SizeT>;
+template class za::Rect2<za::U64>; // not `SizeT`, which is `unsigned int` on 32-bit targets
 
 
 TEMPLATE_TEST_CASE("[System] za::Rect2", "", int, float)

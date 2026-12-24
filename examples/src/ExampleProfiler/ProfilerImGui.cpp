@@ -7,9 +7,9 @@
 
 #include "Zancle/String/StringView.hpp"
 
-#include "Zancle/Algorithm/Sort.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Sort.hpp"
 
 #include "Zancle/Vocabulary/Span.hpp"
 

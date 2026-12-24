@@ -232,7 +232,8 @@ za::U8 TextBase::getOutlineColorAlpha() const
     template ZA_GRAPHICS_API void za::TextBase::draw<TDerived>(this const TDerived&, za::RenderTarget&, za::RenderStates); \
     template ZA_GRAPHICS_API za::ConstVertexSpan za::TextBase::getVertices<TDerived>(this const TDerived&);                \
     template ZA_GRAPHICS_API za::VertexSpan za::TextBase::getVerticesMut<TDerived>(this TDerived&);                        \
-    template ZA_GRAPHICS_API void           za::TextBase::ensureGeometryUpdate<TDerived>(this const TDerived&)
+    template ZA_GRAPHICS_API za::SizeT za::TextBase::getFillVerticesStartIndex<TDerived>(this const TDerived&);            \
+    template ZA_GRAPHICS_API void      za::TextBase::ensureGeometryUpdate<TDerived>(this const TDerived&)
 
 ZA_PRIV_INSTANTIATE_TEXTBASE_DEDUCING_THIS(za::Text);
 ZA_PRIV_INSTANTIATE_TEXTBASE_DEDUCING_THIS(za::GlyphMappedText);

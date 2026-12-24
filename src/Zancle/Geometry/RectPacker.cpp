@@ -7,13 +7,13 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Geometry/RectPacker.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
-#include "Zancle/Algorithm/Sort.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Algorithm/Sort.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/Span.hpp"
@@ -54,8 +54,6 @@ struct RectPacker::Impl
         // `stbrp_init_target` requires at least one node and `int`-representable dimensions
         ZA_ASSERT(size.x > 0u && size.y > 0u && "Bin size must be non-zero");
         ZA_ASSERT(size.x <= unsigned{ZA_INT_MAX} && size.y <= unsigned{ZA_INT_MAX} && "Bin size must fit in an `int`");
-
-        // TODO P1: add limits header to Zancle/Base and fix all hardcoded values/macros
 
         stbrp_init_target(&context,
                           static_cast<int>(size.x),

@@ -4,11 +4,15 @@
 
 // Other 1st party headers
 #include "GraphicsUtil.hpp"
+#include "TestContext.hpp"
 #include "Tst/Tst.hpp"
 #include "WindowUtil.hpp"
 
+#include "Zancle/GLUtils/Glad.hpp"
+
 #include "Zancle/Graphics/GraphicsContext.hpp"
 #include "Zancle/Graphics/Image.hpp"
+#include "Zancle/Graphics/RectangleShapeData.hpp"
 #include "Zancle/Graphics/Texture.hpp"
 #include "Zancle/Graphics/View.hpp"
 
@@ -121,6 +125,41 @@ TEST_CASE("[Graphics] za::RenderWindow" * tst::skip(skipDisplayTests))
         window.clear(za::Color::Blue);
         CHECK(texture.update(window));
         CHECK(texture.copyToImage().getPixel(za::Vec2u{196, 196}) == za::Color::Blue);
+    }
+#endif
+
+#ifndef ZA_OPENGL_ES
+    SECTION("Batched GPU writes are flushed in the context of the window")
+    {
+        static PFNGLFLUSHMAPPEDNAMEDBUFFERRANGEPROC originalFlush     = nullptr;
+        static unsigned int                         flushingContextId = 0u;
+
+        struct FlushHook // not a lambda: OpenGL functions have another calling convention on 32-bit Windows
+        {
+            static void GLAD_API_PTR flush(const GLuint buffer, const GLintptr offset, const GLsizeiptr length)
+            {
+                flushingContextId = TestContext::getActiveThreadLocalGlContextId();
+                originalFlush(buffer, offset, length);
+            }
+        };
+
+        auto window = za::RenderWindow::create({.size{64u, 64u}, .title = "RenderWindow Tests", .visible = false}).value();
+        window.setAutoBatchMode(za::RenderTarget::AutoBatchMode::GPUStorage);
+        window.clear();
+
+        const auto windowContextId = TestContext::getActiveThreadLocalGlContextId();
+
+        window.draw(za::RectangleShapeData{.size = {8.f, 8.f}});
+        CHECK(window.setActive(false));
+        CHECK(TestContext::getActiveThreadLocalGlContextId() != windowContextId);
+
+        originalFlush                      = glad_glFlushMappedNamedBufferRange;
+        glad_glFlushMappedNamedBufferRange = &FlushHook::flush;
+
+        window.flush();
+        glad_glFlushMappedNamedBufferRange = originalFlush;
+
+        CHECK(flushingContextId == windowContextId);
     }
 #endif
 

@@ -13,24 +13,25 @@
 #include "Zancle/Graphics/Priv/QuantizeOutlineThickness.hpp"
 #include "Zancle/Graphics/TextureAtlas.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/InputStream.hpp"
+#include "Zancle/IO/InputStreamUtils.hpp"
 #include "Zancle/IO/MemoryInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
 
+#include "Zancle/Err/Err.hpp"
+
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Math/Floor.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
 #include "Zancle/Vocabulary/UniquePtr.hpp"
-
-#include "Zancle/Math/Floor.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
@@ -53,10 +54,6 @@
 #include <freetype/ftsystem.h>
 #include <freetype/fttypes.h>
 
-#ifdef ZA_SYSTEM_ANDROID
-    #include "Zancle/Window/Android/ResourceStream.hpp"
-#endif
-
 
 namespace
 {
@@ -69,9 +66,7 @@ namespace
     auto* stream = static_cast<za::InputStream*>(rec->descriptor.pointer);
 
     if (za::Optional seekResult = stream->seek(offset); seekResult.hasValue() && *seekResult == offset)
-        return count == 0ul
-                   ? 0ul
-                   : static_cast<unsigned long>(stream->read(reinterpret_cast<char*>(buffer), count).valueOr(0u));
+        return count == 0ul ? 0ul : static_cast<unsigned long>(za::priv::readFully(*stream, buffer, count).valueOr(0u));
 
     return count == 0ul ? 1ul : 0ul;
 }
@@ -83,7 +78,6 @@ struct KerningKey
     char32_t     first;
     char32_t     second;
     unsigned int characterSize;
-    bool         bold;
 
     [[nodiscard]] bool operator==(const KerningKey&) const = default;
 };
@@ -106,7 +100,6 @@ struct KerningKeyHash
         mix(k.first);
         mix(k.second);
         mix(k.characterSize);
-        mix(k.bold);
 
         return h;
     }
@@ -186,7 +179,8 @@ struct FontFace::Impl
         if (FT_Select_Charmap(m_ftFace, FT_ENCODING_UNICODE) != 0)
             return fail("failed to set the Unicode character set");
 
-        m_info.family = m_ftFace->family_name;
+        // FreeType leaves `family_name` null when the font does not provide one
+        m_info.family = m_ftFace->family_name != nullptr ? m_ftFace->family_name : "";
         return true;
     }
 
@@ -225,14 +219,17 @@ struct FontFace::Impl
 
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] float getKerning(const char32_t first, const char32_t second, const unsigned int characterSize, const bool bold) const
+    [[nodiscard]] float getKerning(const char32_t first, const char32_t second, const unsigned int characterSize) const
     {
         ZA_ASSERT(m_ftLibrary != nullptr);
 
-        if (first == 0 || second == 0)
+        // Line breaks and tabs only move the pen: the hinting offsets of the missing glyph do not apply to them
+        const auto isDrawn = [](const char32_t c) { return c != 0 && c != U'\n' && c != U'\t'; };
+
+        if (!isDrawn(first) || !isDrawn(second))
             return 0.f;
 
-        const KerningKey key{first, second, characterSize, bold};
+        const KerningKey key{first, second, characterSize};
 
         if (const auto* it = m_kerningCache.find(key); it != m_kerningCache.end())
             return it->second;
@@ -252,10 +249,10 @@ struct FontFace::Impl
         float firstRsbDelta  = 0.f;
         float secondLsbDelta = 0.f;
 
-        if (FT_Load_Char(m_ftFace, first, loadFlags) == 0)
+        if (FT_Load_Glyph(m_ftFace, index1, loadFlags) == 0)
             firstRsbDelta = static_cast<float>(m_ftFace->glyph->rsb_delta);
 
-        if (FT_Load_Char(m_ftFace, second, loadFlags) == 0)
+        if (FT_Load_Glyph(m_ftFace, index2, loadFlags) == 0)
             secondLsbDelta = static_cast<float>(m_ftFace->glyph->lsb_delta);
 
         FT_Vector kerning{0, 0};
@@ -363,7 +360,8 @@ struct FontFace::Impl
         // font's missing-glyph placeholder), which loads and renders like any
         // other glyph. Warn so missing font coverage is diagnosable; callers
         // cache the result, so this fires at most once per glyph variant.
-        if (codePoint != 0u && getCharIndex(codePoint) == 0u)
+        const FT_UInt glyphIndex = getCharIndex(codePoint);
+        if (codePoint != 0u && glyphIndex == 0u)
             priv::errMsg("Code point U+{:x} is not present in font '{}', rendering missing-glyph placeholder",
                          static_cast<unsigned int>(codePoint),
                          m_info.family.cStr());
@@ -372,7 +370,7 @@ struct FontFace::Impl
                                    ? FT_LOAD_TARGET_NORMAL | FT_LOAD_FORCE_AUTOHINT
                                    : FT_LOAD_TARGET_NORMAL | FT_LOAD_FORCE_AUTOHINT | FT_LOAD_NO_BITMAP;
 
-        if (FT_Load_Char(m_ftFace, codePoint, flags) != 0)
+        if (FT_Load_Glyph(m_ftFace, glyphIndex, flags) != 0)
             return result;
 
         FT_Glyph glyphDesc = nullptr;
@@ -503,7 +501,8 @@ private:
     ////////////////////////////////////////////////////////////
     [[nodiscard]] bool setCurrentSize(const unsigned int characterSize) const
     {
-        const FT_UShort currentSize = m_ftFace->size->metrics.x_ppem;
+        // Sizes are heights: the width differs from it in bitmap fonts with non-square pixels
+        const FT_UShort currentSize = m_ftFace->size->metrics.y_ppem;
 
         if (currentSize == characterSize)
             return true;
@@ -566,7 +565,6 @@ za::Optional<FontFace> FontFace::openFromFile(const Path& filename)
 {
     za::Optional<FontFace> result;
 
-#ifndef ZA_SYSTEM_ANDROID
     auto optStream = FileInputStream::open(filename);
     if (!optStream.hasValue())
     {
@@ -574,20 +572,9 @@ za::Optional<FontFace> FontFace::openFromFile(const Path& filename)
         return result;
     }
 
-    auto                  stream = za::makeUnique<FileInputStream>(ZA_MOVE(*optStream));
-    constexpr const char* type   = "file";
-#else
-    auto stream = za::makeUnique<priv::ResourceStream>();
-    if (!stream->open(filename))
-    {
-        priv::errMsg("Failed to load font face ({}): failed to open file", priv::PathDebugFormatter{filename});
-        return result;
-    }
+    auto stream = za::makeUnique<FileInputStream>(ZA_MOVE(*optStream));
+    result      = openFromStreamImpl(*stream, "file");
 
-    constexpr const char* type = "Android resource stream";
-#endif
-
-    result = openFromStreamImpl(*stream, type);
     if (result.hasValue())
         result->m_impl->setOwnedStream(ZA_MOVE(stream));
     else
@@ -659,9 +646,13 @@ bool FontFace::hasGlyph(const char32_t codePoint) const
 
 
 ////////////////////////////////////////////////////////////
-float FontFace::getKerning(const char32_t first, const char32_t second, const unsigned int characterSize, const bool bold) const
+float FontFace::getKerning(const char32_t              first,
+                           const char32_t              second,
+                           const unsigned int          characterSize,
+                           [[maybe_unused]] const bool bold) const
 {
-    return m_impl->getKerning(first, second, characterSize, bold);
+    // The bold variant is synthesized when a glyph is rasterized and has the kerning of the regular one
+    return m_impl->getKerning(first, second, characterSize);
 }
 
 
@@ -733,6 +724,11 @@ za::Optional<GlyphMapping> FontFace::loadGlyphs(TextureAtlas& atlas, const Glyph
     GlyphMapping result{
         .fillGlyphs{},
         .outlineGlyphs{},
+
+        .fallbackFillGlyph{},
+        .fallbackOutlineGlyph{},
+
+        .warnedMissingCodePoints{},
 
         .characterSize    = settings.characterSize,
         .bold             = settings.bold,

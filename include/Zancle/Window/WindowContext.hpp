@@ -20,7 +20,6 @@
 ////////////////////////////////////////////////////////////
 namespace za::priv
 {
-class EglContext;
 class GlContext;
 class JoystickManager;
 class SDLGlContext;
@@ -181,7 +180,6 @@ private:
     /// Friend declarations
     ///
     ////////////////////////////////////////////////////////////
-    friend priv::EglContext;      // for `setActiveThreadLocalGlContext` and `cleanupUnsharedFrameBuffers`
     friend priv::SDLGlContext;    // for `cleanupUnsharedFrameBuffers`
     friend priv::JoystickManager; // for `getSDLLayer`
     friend priv::SDLWindowImpl;   // for `getJoystickManager` and `getSDLLayer`
@@ -234,16 +232,14 @@ private:
     /// This function automatically chooses the specialized class
     /// to use according to the OS.
     ///
-    /// \param settings     Creation parameters
-    /// \param owner        Pointer to the owner window
-    /// \param bitsPerPixel Pixel depth (in bits per pixel)
+    /// \param contextSettings Creation parameters
+    /// \param owner           Owner window
     ///
     /// \return Pointer to the created context
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] static za::UniquePtr<priv::GlContext> createGlContext(const ContextSettings&     contextSettings,
-                                                                        const priv::SDLWindowImpl& owner,
-                                                                        unsigned int               bitsPerPixel);
+                                                                        const priv::SDLWindowImpl& owner);
 
     ////////////////////////////////////////////////////////////
     /// \brief Notify unshared resources of context destruction
@@ -281,12 +277,6 @@ private:
     ///
     ////////////////////////////////////////////////////////////
     static void unregisterUnsharedVAO(unsigned int glContextId, unsigned int vaoId);
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Check whether the given OpenGL context is the global shared context
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] static bool isSharedContext(priv::GlContext& glContext);
 
     ////////////////////////////////////////////////////////////
     /// \brief Check whether a given OpenGL extension is available
@@ -344,12 +334,6 @@ private:
     ///
     ////////////////////////////////////////////////////////////
     static void loadGLEntryPointsViaGLAD();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Return the currently active context or a null pointer if none is active
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] static priv::GlContext* getActiveThreadLocalGlContextPtr();
 
     ////////////////////////////////////////////////////////////
     /// \brief Return a reference to the shared OpenGL context

@@ -14,11 +14,11 @@
 #include "Zancle/Window/WindowHandle.hpp"
 #include "Zancle/Window/WindowSettings.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
 #include "Zancle/String/Utf8String.hpp"
 
 #include "Zancle/Chrono/Time.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
@@ -160,9 +160,6 @@ void WindowBase::setMinimumSize(const Vec2u& minimumSize)
     m_impl->setMinimumSize(za::makeOptional(minimumSize));
     setSize(getSize());
 }
-
-// TODO P1: minimumSize/maximumSize are not respected when the window is resized by the user. This is because we only
-// clamp the size when `setSize` is called, but not when processing a resize event
 
 
 ////////////////////////////////////////////////////////////

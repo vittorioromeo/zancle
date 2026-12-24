@@ -93,8 +93,8 @@ using MakeIndexSequence = decltype(priv::toIndexSequence(std::make_index_sequenc
 ///
 /// `MakeIndexSequence<N>` evaluates to `IndexSequence<0, 1, ..., N-1>`.
 /// The implementation prefers compiler builtins (`__integer_pack` on
-/// GCC, `__make_integer_seq` on Clang/MSVC) so that the alias does not
-/// drag in `<utility>`. Falls back to `std::make_index_sequence` only
-/// when no builtin is available.
+/// GCC, `__make_integer_seq` on Clang) so that the alias does not drag
+/// in `<utility>`. Falls back to `std::make_index_sequence` elsewhere,
+/// e.g. on MSVC, whose `__make_integer_seq` rejects alias templates.
 ///
 ////////////////////////////////////////////////////////////

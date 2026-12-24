@@ -3,9 +3,9 @@
 
 #include "Zancle/String/StringView.hpp"
 
-#include "Zancle/Algorithm/Shuffle.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Algorithm/Shuffle.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 

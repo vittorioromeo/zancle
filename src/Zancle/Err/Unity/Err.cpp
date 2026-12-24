@@ -62,23 +62,37 @@ void setErrSink(const ErrSinkFn fn, void* const ctx)
 
 
 ////////////////////////////////////////////////////////////
-void emitErr(const char* const data, const za::SizeT size, const bool trailing)
+void tryPrintStackTraceForFatalSignal()
 {
-    // Assemble prefix + content + (optional first '\n') into a single buffer so
-    // the sink sees one write covering the whole logical message.
-    za::String msg;
-    msg.reserve(errPrefixSize + size + 2u);
-    msg.append(errPrefix, errPrefixSize);
-    msg.append(data, size);
+#ifdef ZA_ENABLE_STACK_TRACES
+    if (!sinkMutex().tryLock())
+        return;
 
-    if (trailing)
-        msg += '\n';
+    za::priv::printStackTrace();
+    sinkMutex().unlock();
+#endif
+}
+
+
+////////////////////////////////////////////////////////////
+ErrMsgScope::ErrMsgScope()
+{
+    m_buf->append(errPrefix, errPrefixSize);
+}
+
+
+////////////////////////////////////////////////////////////
+ErrMsgScope::~ErrMsgScope()
+{
+    // The sink sees one write covering the whole logical message
+    if (m_trailing)
+        *m_buf += '\n';
 
     const LockGuard lock(sinkMutex());
 
-    currentSinkFn(currentSinkCtx, msg.data(), msg.size());
+    currentSinkFn(currentSinkCtx, m_buf->data(), m_buf->size());
 
-    if (trailing)
+    if (m_trailing)
     {
 #ifdef ZA_ENABLE_STACK_TRACES
         // Stack-trace output goes directly to `stderr` regardless of the
@@ -98,30 +112,6 @@ void emitErr(const char* const data, const za::SizeT size, const bool trailing)
     // `fflush` is a fast path.
     if (currentSinkFn == &defaultErrSink)
         std::fflush(stderr);
-}
-
-
-////////////////////////////////////////////////////////////
-void tryPrintStackTraceForFatalSignal()
-{
-#ifdef ZA_ENABLE_STACK_TRACES
-    if (!sinkMutex().tryLock())
-        return;
-
-    za::priv::printStackTrace();
-    sinkMutex().unlock();
-#endif
-}
-
-
-////////////////////////////////////////////////////////////
-ErrMsgScope::ErrMsgScope() = default;
-
-
-////////////////////////////////////////////////////////////
-ErrMsgScope::~ErrMsgScope()
-{
-    emitErr(m_buf->data(), m_buf->size(), m_trailing);
 }
 
 

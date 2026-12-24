@@ -16,13 +16,13 @@
 
 #include "Zancle/Concurrency/Atomic.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
@@ -183,8 +183,7 @@ struct SoundStreamStateImpl::Internals
 
         internals.samplesProcessed = frameIndex * channelCount;
 
-        const Time offset = seconds(static_cast<float>(frameIndex) / static_cast<float>(internals.sampleRate));
-        internals.callbacks.onSeek(internals.statePtr, offset);
+        internals.callbacks.onSeek(internals.statePtr, MiniaudioUtils::framesToTime(frameIndex, internals.sampleRate));
 
         return MA_SUCCESS;
     }
@@ -274,8 +273,7 @@ void SoundStreamStateImpl::setPlayingOffset(const Time playingOffset)
 
     m_internals->samplesProcessed = frameIndex * m_internals->channelMap.getSize();
 
-    const Time offset = seconds(static_cast<float>(frameIndex) / static_cast<float>(m_internals->sampleRate));
-    m_internals->callbacks.onSeek(m_internals->statePtr, offset);
+    m_internals->callbacks.onSeek(m_internals->statePtr, MiniaudioUtils::framesToTime(frameIndex, m_internals->sampleRate));
 }
 
 

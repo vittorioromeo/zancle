@@ -33,19 +33,23 @@ public:
     explicit LifetimeDependee(const char* dependeeName, const char* dependantName);
     ~LifetimeDependee();
 
-    LifetimeDependee(const LifetimeDependee& rhs);
-    LifetimeDependee(LifetimeDependee&& rhs) noexcept;
+    // Also used for moves: the new object starts with no dependants, while `rhs` keeps its count, as they still
+    // point to it. The error is only raised when `rhs` is destroyed, so that they can be updated after the move.
+    LifetimeDependee(const LifetimeDependee& rhs) noexcept;
 
-    LifetimeDependee& operator=(const LifetimeDependee& rhs);
-    LifetimeDependee& operator=(LifetimeDependee&& rhs) noexcept;
+    // Also used for moves: `*this` keeps its dependants, which still point to it
+    LifetimeDependee& operator=(const LifetimeDependee&) noexcept
+    {
+        return *this;
+    }
 
     void addDependant();
     void subDependant();
 
 private:
-    const char* m_dependeeName;                                                 ///< Readable dependee type name
-    const char* m_dependantName;                                                ///< Readable dependent type name
-    alignas(unsigned int) unsigned char m_dependantCount[sizeof(unsigned int)]; ///< Current alive dependant count
+    const char*  m_dependeeName;       ///< Readable dependee type name
+    const char*  m_dependantName;      ///< Readable dependent type name
+    unsigned int m_dependantCount{0u}; ///< Current alive dependant count (accessed with atomic builtins)
 };
 
 } // namespace za::priv

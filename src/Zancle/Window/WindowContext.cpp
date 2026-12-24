@@ -24,6 +24,8 @@
 #include "Zancle/Window/SDLLayer.hpp"
 #include "Zancle/Window/SensorManager.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
 #include "Zancle/Err/Err.hpp"
 #include "Zancle/Err/SignalErrHandler.hpp"
 
@@ -34,12 +36,10 @@
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
-#include "Zancle/Algorithm/Find.hpp"
-
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Algorithm/Find.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
@@ -49,7 +49,7 @@
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Macros.hpp"
 
-#include <SDL3/SDL_hints.h> // TODO P0: move to SDLLayer
+#include <SDL3/SDL_hints.h>
 
 
 namespace za
@@ -66,27 +66,17 @@ namespace
 
     auto glGetErrorFunc    = reinterpret_cast<glGetErrorFuncType>(glContext.getFunction("glGetError"));
     auto glGetIntegervFunc = reinterpret_cast<glGetIntegervFuncType>(glContext.getFunction("glGetIntegerv"));
-    auto glGetStringFunc   = reinterpret_cast<glGetStringFuncType>(glContext.getFunction("glGetString"));
+    auto glGetStringiFunc  = reinterpret_cast<glGetStringiFuncType>(glContext.getFunction("glGetStringi"));
 
-    if (!glGetErrorFunc || !glGetIntegervFunc || !glGetStringFunc)
+    if (!glGetErrorFunc || !glGetIntegervFunc || !glGetStringiFunc)
         return result; // Empty vector
 
     // Drain any pre-existing GL errors (Emscripten leaves errors after context setup)
     while (glGetErrorFunc() != GL_NO_ERROR)
         ;
 
-    // Check whether a >= 3.0 context is available
-    int majorVersion = 0;
-    glCheckIgnoreWithFunc(glGetErrorFunc, glGetIntegervFunc(GL_MAJOR_VERSION, &majorVersion));
-
-    auto glGetStringiFunc = reinterpret_cast<glGetStringiFuncType>(glContext.getFunction("glGetStringi"));
-
-    // Try to load the >= 3.0 way
     int numExtensions = 0;
     glCheckIgnoreWithFunc(glGetErrorFunc, glGetIntegervFunc(GL_NUM_EXTENSIONS, &numExtensions));
-
-    if (numExtensions == 0)
-        return result; // Empty vector
 
     for (int i = 0; i < numExtensions; ++i)
         if (const auto* extensionString = reinterpret_cast<const char*>(
@@ -103,13 +93,6 @@ struct UnsharedContextResources
     ////////////////////////////////////////////////////////////
     ankerl::unordered_dense::set<unsigned int> frameBufferIds;
     ankerl::unordered_dense::set<unsigned int> vaoIds;
-
-    ////////////////////////////////////////////////////////////
-    void clear()
-    {
-        frameBufferIds.clear();
-        vaoIds.clear();
-    }
 
     ////////////////////////////////////////////////////////////
     [[nodiscard]] bool allEmpty() const
@@ -131,13 +114,7 @@ private:
     {
         LockGuard lock(m_mutex);
 
-        auto& resources = m_mapping[glContextId];
-        auto& idsSet    = (resources.*idsPmr);
-
-        if (idsSet.contains(id))
-            return;
-
-        idsSet.emplace(id);
+        (m_mapping[glContextId].*idsPmr).emplace(id);
     }
 
     ////////////////////////////////////////////////////////////
@@ -145,14 +122,8 @@ private:
     {
         LockGuard lock(m_mutex);
 
-        auto& resources = m_mapping[glContextId];
-        auto& idsSet    = (resources.*idsPmr);
-
-        if (!idsSet.contains(id))
-            return;
-
-        glCheck(fGlDeleteFunc(1, &id));
-        idsSet.erase(id);
+        if ((m_mapping[glContextId].*idsPmr).erase(id) != 0u)
+            glCheck(fGlDeleteFunc(1, &id));
     }
 
 public:
@@ -169,7 +140,7 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool allNonSharedEmpty() const
+    [[nodiscard]] bool anyNonSharedAlive() const
     {
         LockGuard lock(m_mutex);
 
@@ -185,17 +156,17 @@ public:
     {
         LockGuard lock(m_mutex);
 
-        auto& resources = m_mapping[glContextId];
-        if (resources.allEmpty())
+        const auto it = m_mapping.find(glContextId);
+        if (it == m_mapping.end())
             return;
 
-        for (const unsigned int frameBufferId : resources.frameBufferIds)
+        for (const unsigned int frameBufferId : it->second.frameBufferIds)
             glCheck(glDeleteFramebuffers(1, &frameBufferId));
 
-        for (const unsigned int vaoId : resources.vaoIds)
+        for (const unsigned int vaoId : it->second.vaoIds)
             glCheck(glDeleteVertexArrays(1, &vaoId));
 
-        resources.clear();
+        m_mapping.erase(it);
     }
 
     ////////////////////////////////////////////////////////////
@@ -478,20 +449,6 @@ void copyFlippedFramebufferViaTransferScratch(
     // The intermediate FBO already has the scratch texture attached and verified
     // complete by `TransferScratchManager::ensureFlipFramebufferReady`, so we can
     // go straight to the two blits.
-    //
-    // Note that we do NOT save+restore `GL_{READ,DRAW}_FRAMEBUFFER_BINDING` here:
-    // each `gl.getParameter` query is cheap (~12us cached) but pure overhead, and
-    // both call sites tolerate the absence of restoration:
-    //
-    //   * `RenderTexture::Impl::updateTexture` (the hot path) does no FBO-dependent
-    //     work after this returns -- `invalidateMipmap` only touches `GL_TEXTURE_2D`
-    //     under a `TextureSaver`, and the next user-initiated draw goes through
-    //     `RenderTarget::setActive` which rebinds the appropriate FBO.
-    //
-    //   * `Texture::update(const Window&)` already wraps this call in its own
-    //     outer `FramebufferSaver`, so an inner one would have been strictly
-    //     redundant with it.
-    //
     za::priv::copyFramebuffer(/* invertYAxis */ false, size, srcFBO, intermediateFBO, srcPos, {});
     za::priv::copyFramebuffer(/* invertYAxis */ true, size, intermediateFBO, dstFBO, {}, dstPos);
 }
@@ -512,15 +469,12 @@ void copyFlippedFramebufferViaTransferScratch(
 /// \param dstPos Destination region starting position (default: 0,0)
 ///
 ////////////////////////////////////////////////////////////
-void copyFlippedFramebufferViaDirectBlit(
-    [[maybe_unused]] const bool sRgb,
-    const za::Vec2u             size,
-    const unsigned int          srcFBO,
-    const unsigned int          dstFBO,
-    const za::Vec2u             srcPos,
-    const za::Vec2u             dstPos)
+void copyFlippedFramebufferViaDirectBlit(const za::Vec2u    size,
+                                         const unsigned int srcFBO,
+                                         const unsigned int dstFBO,
+                                         const za::Vec2u    srcPos,
+                                         const za::Vec2u    dstPos)
 {
-    const za::priv::FramebufferSaver framebufferSaver;
     za::priv::copyFramebuffer(/* invertYAxis */ true, size, srcFBO, dstFBO, srcPos, dstPos);
 }
 #endif
@@ -624,7 +578,15 @@ za::Optional<WindowContext> WindowContext::create()
     if (!setActiveThreadLocalGlContextToSharedContext())
     {
         uninstall();
+
+#if defined(ZA_OPENGL_ES) && !defined(ZA_SYSTEM_EMSCRIPTEN)
+        return fail(
+            "could not enable shared context (`ZA_OPENGL_ES` requires a graphics driver that supports OpenGL ES 3.1, "
+            "or "
+            "the ANGLE libraries `libEGL` and `libGLESv2`)");
+#else
         return fail("could not enable shared context");
+#endif
     }
 
     ZA_ASSERT(isActiveGlContextSharedContext());
@@ -647,15 +609,6 @@ za::Optional<WindowContext> WindowContext::create()
     if (sharedContextSettings.isDebug())
         priv::setupGLDebugCallback();
 
-    // Retrieve the context version number
-    const auto majorVersion = priv::getGLInteger(GL_MAJOR_VERSION);
-    const auto minorVersion = priv::getGLInteger(GL_MINOR_VERSION);
-
-    if ((majorVersion < 1) || ((majorVersion == 1) && (minorVersion < 1)))
-    {
-        uninstall();
-        return fail("support for OpenGL 1.1 or greater required, ensure hardware acceleration is enabled");
-    }
 #else
     // Need to drain errors here or subsequent assertion will fail on Emscripten, unsure why
     while (glGetError() != GL_NO_ERROR)
@@ -693,7 +646,7 @@ WindowContext::~WindowContext()
     if (windowContextRC.fetchSubRelaxed(1u) > 1u)
         return;
 
-    ZA_ASSERT(!ensureInstalled().unsharedContextResourcesManager.allNonSharedEmpty());
+    ZA_ASSERT(!ensureInstalled().unsharedContextResourcesManager.anyNonSharedAlive());
 
     // All the FBOs on shared context should be destroyed later
 
@@ -792,14 +745,6 @@ void WindowContext::cleanupUnsharedFrameBuffers(priv::GlContext& glContext)
 
 
 ////////////////////////////////////////////////////////////
-priv::GlContext* WindowContext::getActiveThreadLocalGlContextPtr()
-{
-    ensureInstalled();
-    return priv::GlContext::getActiveThreadLocalGlContextPtr();
-}
-
-
-////////////////////////////////////////////////////////////
 priv::GlContext& WindowContext::getSharedGlContext()
 {
     return ensureInstalled().sharedGlContext;
@@ -856,14 +801,6 @@ bool WindowContext::setActiveThreadLocalGlContextToSharedContext()
 {
     ensureInstalled();
     return priv::GlContext::setActiveThreadLocalGlContextToSharedContext();
-}
-
-
-////////////////////////////////////////////////////////////
-[[nodiscard]] bool WindowContext::isSharedContext(priv::GlContext& glContext)
-{
-    auto& wc = ensureInstalled();
-    return &glContext == &wc.sharedGlContext;
 }
 
 
@@ -947,10 +884,9 @@ za::UniquePtr<priv::GlContext> WindowContext::createGlContext(const ContextSetti
 
 ////////////////////////////////////////////////////////////
 za::UniquePtr<priv::GlContext> WindowContext::createGlContext(const ContextSettings&     contextSettings,
-                                                              const priv::SDLWindowImpl& owner,
-                                                              const unsigned int         bitsPerPixel)
+                                                              const priv::SDLWindowImpl& owner)
 {
-    return createGlContextImpl(contextSettings, owner, bitsPerPixel);
+    return createGlContextImpl(contextSettings, owner);
 }
 
 
@@ -992,13 +928,22 @@ unsigned int WindowContext::ensureTransferScratchFlipFramebufferReady(const Vec2
 
 ////////////////////////////////////////////////////////////
 bool WindowContext::copyFlippedFramebuffer(
-    const bool         sRgb,
-    const Vec2u        size,
-    const unsigned int srcFBO,
-    const unsigned int dstFBO,
-    const Vec2u        srcPos,
-    const Vec2u        dstPos)
+    [[maybe_unused]] const bool sRgb,
+    const Vec2u                 size,
+    const unsigned int          srcFBO,
+    const unsigned int          dstFBO,
+    const Vec2u                 srcPos,
+    const Vec2u                 dstPos)
 {
+    // Note that we do NOT save+restore `GL_{READ,DRAW}_FRAMEBUFFER_BINDING` here:
+    // the queries are pure overhead, and both call sites take care of the bindings:
+    //
+    //   * `RenderTexture::Impl::updateTexture` (the hot path) knows which framebuffer
+    //     has to be bound afterwards and binds it without a query.
+    //
+    //   * `Texture::update(const Window&)` already wraps this call in its own
+    //     outer `FramebufferSaver`.
+
 #ifdef ZA_OPENGL_ES
     // Lazily attach the scratch texture and validate completeness on first call;
     // every subsequent call returns the cached, already-ready FBO.
@@ -1010,7 +955,7 @@ bool WindowContext::copyFlippedFramebuffer(
     copyFlippedFramebufferViaTransferScratch(intermediateFBO, size, srcFBO, dstFBO, srcPos, dstPos);
     return true;
 #else
-    copyFlippedFramebufferViaDirectBlit(sRgb, size, srcFBO, dstFBO, srcPos, dstPos);
+    copyFlippedFramebufferViaDirectBlit(size, srcFBO, dstFBO, srcPos, dstPos);
     return true;
 #endif
 }

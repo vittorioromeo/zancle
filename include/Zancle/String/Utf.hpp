@@ -984,7 +984,7 @@ public:
     /// \brief Decode a single UTF-32 character into its Unicode codepoint
     ///
     /// For UTF-32 the character value is the codepoint, so this is a
-    /// direct copy. `replacement` is unused, kept for API consistency.
+    /// direct copy. Invalid codepoints yield `replacement`.
     ///
     ////////////////////////////////////////////////////////////
     template <typename In>
@@ -1001,7 +1001,8 @@ public:
     /// \brief Encode a Unicode codepoint as UTF-32, writing to `output`
     ///
     /// For UTF-32 the codepoint is the character value, so this is a
-    /// direct write. `replacement` is unused, kept for API consistency.
+    /// direct write. Invalid codepoints are written as `replacement`, or
+    /// skipped if it is `0`.
     ///
     ////////////////////////////////////////////////////////////
     template <typename Out>
@@ -1228,7 +1229,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Decode a single wide character to a UTF-32 codepoint
     ///
-    /// Thin forwarder around `priv::decodeWideImpl` kept for API
+    /// Thin forwarder around `priv::decodeWideUnitImpl` kept for API
     /// compatibility.
     ///
     ////////////////////////////////////////////////////////////

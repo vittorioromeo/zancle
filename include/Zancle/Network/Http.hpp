@@ -77,25 +77,25 @@ public:
         /// \brief Copy constructor
         ///
         ////////////////////////////////////////////////////////////
-        Request(const Request&) noexcept = default;
+        Request(const Request&);
 
         ////////////////////////////////////////////////////////////
         /// \brief Copy assignment
         ///
         ////////////////////////////////////////////////////////////
-        Request& operator=(const Request&) noexcept = default;
+        Request& operator=(const Request&);
 
         ////////////////////////////////////////////////////////////
         /// \brief Move constructor
         ///
         ////////////////////////////////////////////////////////////
-        Request(Request&&) noexcept = default;
+        Request(Request&&) noexcept;
 
         ////////////////////////////////////////////////////////////
         /// \brief Move assignment
         ///
         ////////////////////////////////////////////////////////////
-        Request& operator=(Request&&) noexcept = default;
+        Request& operator=(Request&&) noexcept;
 
         ////////////////////////////////////////////////////////////
         /// \brief Set the value of a field
@@ -150,8 +150,8 @@ public:
         ////////////////////////////////////////////////////////////
         /// \brief Set the body of the request
         ///
-        /// The body of a request is optional and only makes sense
-        /// for POST requests. It is ignored for all other methods.
+        /// The body of a request is optional and mostly makes sense
+        /// for POST and PUT requests. It is sent with any method.
         /// The body is empty by default.
         ///
         /// \param body Content of the body
@@ -213,7 +213,7 @@ public:
             Unauthorized = 401,        //!< The requested page needs an authentication to be accessed
             Forbidden    = 403,        //!< The requested page cannot be accessed at all, even with authentication
             NotFound     = 404,        //!< The requested page doesn't exist
-            RangeNotSatisfiable = 407, //!< The server can't satisfy the partial GET request (with a "Range" header field)
+            RangeNotSatisfiable = 416, //!< The server can't satisfy the partial GET request (with a "Range" header field)
 
             // 5xx: server error
             InternalServerError = 500, //!< The server encountered an unexpected error
@@ -244,25 +244,25 @@ public:
         /// \brief Copy constructor
         ///
         ////////////////////////////////////////////////////////////
-        Response(const Response&) noexcept = default;
+        Response(const Response&);
 
         ////////////////////////////////////////////////////////////
         /// \brief Copy assignment
         ///
         ////////////////////////////////////////////////////////////
-        Response& operator=(const Response&) noexcept = default;
+        Response& operator=(const Response&);
 
         ////////////////////////////////////////////////////////////
         /// \brief Move constructor
         ///
         ////////////////////////////////////////////////////////////
-        Response(Response&&) noexcept = default;
+        Response(Response&&) noexcept;
 
         ////////////////////////////////////////////////////////////
         /// \brief Move assignment
         ///
         ////////////////////////////////////////////////////////////
-        Response& operator=(Response&&) noexcept = default;
+        Response& operator=(Response&&) noexcept;
 
         ////////////////////////////////////////////////////////////
         /// \brief Get the value of a field
@@ -418,6 +418,10 @@ public:
     /// of `Time{}` means that the client will use the system default timeout
     /// (which is usually pretty long).
     ///
+    /// Nothing is sent if the URI, or the name or the value of a field,
+    /// contains a line break, as it could add fields of its own. The
+    /// status of the response is then `Response::Status::BadRequest`.
+    ///
     /// \param request      Request to send
     /// \param timeout      Maximum time to wait
     /// \param verifyServer Verify the server if using HTTPS
@@ -458,7 +462,7 @@ private:
 /// \li a method (what you want to do)
 /// \li a target URI (usually the name of the web page or file)
 /// \li one or more header fields (options that you can pass to the server)
-/// \li an optional body (for POST requests)
+/// \li an optional body (mostly for POST and PUT requests)
 ///
 /// `za::Http::Response` parse the response from the web server
 /// and provides getters to read them. The response contains:
@@ -476,7 +480,8 @@ private:
 /// za::Http http;
 ///
 /// // We'll work on https://www.zancle.org
-/// http.setHost("https://www.zancle.org");
+/// if (!http.setHost("https://www.zancle.org"))
+///     return;
 ///
 /// // Prepare a request to get the '/learn/' page
 /// za::Http::Request request("/learn/");
@@ -488,11 +493,11 @@ private:
 /// za::Http::Response::Status status = response.getStatus();
 /// if (status == za::Http::Response::Status::Ok)
 /// {
-///     std::cout << response.getBody() << '\n';
+///     za::printLn("{}", response.getBody());
 /// }
 /// else
 /// {
-///     std::cout << "Error " << status << '\n';
+///     za::printLn("Error {}", static_cast<int>(status));
 /// }
 /// \endcode
 ///

@@ -16,6 +16,8 @@
 
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Fabs.hpp"
+#include "Zancle/Math/MinMax.hpp"
+#include "Zancle/Math/MinMaxMacros.hpp"
 #include "Zancle/Math/SinCosLookup.hpp"
 
 #include "Zancle/Base/Assert.hpp"
@@ -72,13 +74,18 @@ Rect2f PieSliceShapeData::getGlobalBounds() const noexcept
     const auto transform = Transform::fromPositionScaleOriginRotation(position, scale, origin, rotation);
 
     const float sweepRad = sweepAngle.asRadians();
+    const float startRad = startAngle.asRadians();
+
+    // Must match `DrawableBatchImpl::add(const PieSliceShapeData&)`, which draws a full turn or more as a circle
+    const bool         fullTurn      = ZA_MATH_FABSF(sweepRad) >= za::tau;
+    const unsigned int arcPointCount = fullTurn ? za::max(3u, pointCount - 2u) : pointCount - 1u;
 
     // `arcAngleStep` can be negative (negative sweep); sampling via `startRad + i * arcAngleStep`
     // still walks the sector, just in the opposite direction.
-    const float startRad     = startAngle.asRadians();
-    const float arcAngleStep = ShapeUtils::computePieSliceArcAngleStep(sweepRad, pointCount);
+    const float arcAngleStep = fullTurn ? za::tau / static_cast<float>(arcPointCount)
+                                        : ShapeUtils::computePieSliceArcAngleStep(sweepRad, pointCount);
 
-    return priv::computePolygonBounds(pointCount,
+    return priv::computePolygonBounds(arcPointCount + 1u,
                                       [&](const unsigned int i) noexcept
     {
         if (i == 0u)
@@ -100,7 +107,7 @@ Vec2f PieSliceShapeData::getCentroid() const noexcept
         return hub;
 
     const float sweepRad = sweepAngle.asRadians();
-    const float absSweep = ZA_MATH_FABSF(sweepRad);
+    const float absSweep = ZA_MIN(ZA_MATH_FABSF(sweepRad), za::tau); // Larger sweeps are drawn as a full disk
     ZA_ASSERT(absSweep > 0.f);
 
     const float halfSwp = absSweep * 0.5f;

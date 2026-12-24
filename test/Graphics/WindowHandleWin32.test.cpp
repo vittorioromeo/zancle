@@ -4,6 +4,7 @@
 // Other 1st party headers
     #include "SystemUtil.hpp"
     #include "Tst/Tst.hpp"
+    #include "WindowUtil.hpp"
 
     #include "Zancle/Graphics/RenderWindow.hpp"
 
@@ -203,7 +204,7 @@ void runWindowTest(DWORD exStyle, bool withMenu)
 }
 } // anonymous namespace
 
-TEST_CASE("[Window] za::WindowHandle (Win32) - Parameterized")
+TEST_CASE("[Window] za::WindowHandle (Win32) - Parameterized" * tst::skip(skipDisplayTests))
 {
     auto windowContext = za::WindowContext::create().value();
 

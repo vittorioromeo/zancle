@@ -404,9 +404,11 @@ namespace
 namespace ToCharsLargeValuesTest // for unity builds
 {
 ////////////////////////////////////////////////////////////
-// `__extension__`: 128-bit integers are a GCC/Clang extension (avoids `-Wpedantic`)
+// `__extension__`: 128-bit integers are a GCC/Clang extension (avoids `-Wpedantic`), missing on 32-bit x86
+#ifdef __SIZEOF_INT128__
 __extension__ using I128 = __int128;
 __extension__ using U128 = unsigned __int128;
+#endif
 
 
 ////////////////////////////////////////////////////////////
@@ -471,8 +473,10 @@ TEST_CASE("[Base] toChars(double) at any magnitude")
     SECTION("128-bit integers are rejected at compile time")
     {
         STATIC_CHECK(ToCharsLargeValuesTest::CanFormat<unsigned long long>);
+#ifdef __SIZEOF_INT128__
         STATIC_CHECK(!ToCharsLargeValuesTest::CanFormat<ToCharsLargeValuesTest::U128>);
         STATIC_CHECK(!ToCharsLargeValuesTest::CanFormat<ToCharsLargeValuesTest::I128>);
+#endif
     }
 }
 

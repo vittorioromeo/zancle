@@ -92,17 +92,15 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Open a music source from an audio file
     ///
-    /// This function doesn't start playing the music (use `play`
-    /// to do so).
+    /// This function doesn't start playing the music (use
+    /// `za::Music::play` to do so).
     ///
     /// See the documentation of `za::InputSoundFile` for the list
     /// of supported formats.
     ///
     /// \warning Since the music is not loaded at once but rather
     /// streamed continuously, the file must remain accessible until
-    /// the `za::Music` object loads a new music or is destroyed
-    /// and until all active `za::Music` objects linked to this
-    /// `za::Music` instance are destroyed.
+    /// the returned reader is destroyed.
     ///
     /// \param filename Path of the music file to open
     ///
@@ -116,16 +114,16 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Open a music source from an audio file in memory
     ///
-    /// This function doesn't start playing the music (use `play`
-    /// to do so).
+    /// This function doesn't start playing the music (use
+    /// `za::Music::play` to do so).
     ///
     /// See the documentation of `za::InputSoundFile` for the list
     /// of supported formats.
     ///
     /// \warning Since the music is not loaded at once but rather streamed
     /// continuously, the `data` buffer must remain accessible until
-    /// the `za::Music` object loads a new music or is destroyed. That is,
-    /// you can't deallocate the buffer right after calling this function.
+    /// the returned reader is destroyed. That is, you can't deallocate
+    /// the buffer right after calling this function.
     ///
     /// \param data        Pointer to the file data in memory
     /// \param sizeInBytes Size of the data to load, in bytes
@@ -140,15 +138,15 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Open a music source from an audio file in a custom stream
     ///
-    /// This function doesn't start playing the music (use `play`
-    /// to do so).
+    /// This function doesn't start playing the music (use
+    /// `za::Music::play` to do so).
     ///
     /// See the documentation of `za::InputSoundFile` for the list
     /// of supported formats.
     ///
     /// \warning Since the music is not loaded at once but rather
     /// streamed continuously, the `stream` must remain accessible
-    /// until the `za::Music` object loads a new music or is destroyed.
+    /// until the returned reader is destroyed.
     ///
     /// \param stream Source stream to read from
     ///
@@ -242,7 +240,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \private
     ///
-    /// \brief Initialize the internal state after loading a new music
+    /// \brief Construct from an open sound file
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] explicit MusicReader(za::PassKey<MusicReader>&&, InputSoundFile&& file);

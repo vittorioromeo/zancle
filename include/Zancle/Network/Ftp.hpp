@@ -539,6 +539,11 @@ public:
     /// in `parameter`. If the server returns information, you
     /// can extract it from the response using `Response::getMessage()`.
     ///
+    /// Nothing is sent if the command or the parameter contains a line
+    /// break, as the server would take the rest for another command. The
+    /// status is then `Response::Status::ParametersUnknown`. This also
+    /// applies to the names and paths passed to the other functions.
+    ///
     /// \param command   Command to send
     /// \param parameter Command parameter
     ///
@@ -615,37 +620,41 @@ private:
 /// za::Ftp ftp;
 ///
 /// // Connect to the server
-/// za::Ftp::Response response = ftp.connect("ftp://ftp.myserver.com");
+/// const auto address = za::IpAddressUtils::resolve("ftp.myserver.com");
+/// if (!address.hasValue())
+///     return;
+///
+/// za::Ftp::Response response = ftp.connect(*address);
 /// if (response.isOk())
-///     std::cout << "Connected" << '\n';
+///     za::printLn("Connected");
 ///
 /// // Log in
 /// response = ftp.login("laurent", "dF6Zm89D");
 /// if (response.isOk())
-///     std::cout << "Logged in" << '\n';
+///     za::printLn("Logged in");
 ///
 /// // Print the working directory
-/// za::Ftp::DirectoryResponse directory = ftp.getWorkingDirectory();
+/// const za::Ftp::DirectoryResponse directory = ftp.getWorkingDirectory();
 /// if (directory.isOk())
-///     std::cout << "Working directory: " << directory.getDirectory() << '\n';
+///     za::printLn("Working directory: {}", directory.getDirectory().to<za::String>());
 ///
 /// // Create a new directory
 /// response = ftp.createDirectory("files");
 /// if (response.isOk())
-///     std::cout << "Created new directory" << '\n';
+///     za::printLn("Created new directory");
 ///
 /// // Upload a file to this new directory
 /// response = ftp.upload("local-path/file.txt", "files", za::Ftp::TransferMode::Ascii);
 /// if (response.isOk())
-///     std::cout << "File uploaded" << '\n';
+///     za::printLn("File uploaded");
 ///
 /// // Send specific commands (here: FEAT to list supported FTP features)
 /// response = ftp.sendCommand("FEAT");
 /// if (response.isOk())
-///     std::cout << "Feature list:\n" << response.getMessage() << '\n';
+///     za::printLn("Feature list:\n{}", response.getMessage());
 ///
 /// // Disconnect from the server (optional)
-/// ftp.disconnect();
+/// (void)ftp.disconnect();
 /// \endcode
 ///
 ////////////////////////////////////////////////////////////

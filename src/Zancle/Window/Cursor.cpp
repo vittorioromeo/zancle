@@ -10,9 +10,9 @@
 #include "Zancle/Window/SDLLayer.hpp"
 #include "Zancle/Window/WindowContext.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"

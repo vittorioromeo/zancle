@@ -117,6 +117,10 @@ public:
     /// registered only for read (via `add`), this extends the
     /// registration -- the socket will now fire on either.
     ///
+    /// A `za::TcpSocket` with a pending non-blocking `connect`
+    /// fires when the attempt ends, even if it failed: then,
+    /// `getRemoteAddress()` returns nothing.
+    ///
     /// The selector keeps a non-owning mutable reference to the
     /// socket (it is handed back to the caller via the ready
     /// lists, so the caller can call `send`/`receive` on it);
@@ -309,8 +313,10 @@ private:
 ///
 /// Usage example (accept + echo):
 /// \code
-/// auto listener = za::TcpListener::create(55001, /* blocking */ true).value();
-/// za::Vector<za::TcpSocket> clients;
+/// auto listener = za::TcpListener::create(55001, /* isBlocking */ true).value();
+///
+/// // Registered sockets must not move while they are watched, but a `za::Vector<za::TcpSocket>` moves them as it grows
+/// za::Vector<za::UniquePtr<za::TcpSocket>> clients;
 ///
 /// za::SocketSelector selector;
 /// (void)selector.add(listener);
@@ -320,24 +326,24 @@ private:
 ///     if (!selector.wait(za::milliseconds(100)))
 ///         continue;
 ///
+///     // Iterate only the ready sockets (O(M), not O(N))
+///     for (const za::SocketSelector::ReadyEntry& entry : selector.getReadyToReceive())
+///     {
+///         if (entry.socket == &listener)
+///             continue;
+///
+///         // ... receive / dispatch ...
+///     }
+///
 ///     // New connection?
 ///     if (selector.isReady(listener))
 ///     {
 ///         auto result = listener.accept();
 ///         if (result.status == za::Socket::Status::Done)
 ///         {
-///             auto& client = clients.emplaceBack(ZA_MOVE(result.socket));
-///             (void)selector.add(client);
+///             auto& client = clients.emplaceBack(za::makeUnique<za::TcpSocket>(ZA_MOVE(*result.socket)));
+///             (void)selector.add(*client);
 ///         }
-///     }
-///
-///     // Iterate only the ready clients (O(M), not O(N))
-///     for (const za::Socket* sock : selector.getReadyToReceive())
-///     {
-///         if (sock == &listener)
-///             continue;
-///
-///         // ... receive / dispatch ...
 ///     }
 /// }
 /// \endcode

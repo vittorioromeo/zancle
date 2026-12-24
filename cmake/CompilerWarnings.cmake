@@ -35,7 +35,6 @@ function(set_target_warnings target)
             /wd4068 # disable warnings about unknown pragmas (e.g. #pragma GCC)
             /wd4505 # disable warnings about unused functions that might be platform-specific
             /wd4800 # disable warnings regarding implicit conversions to bool
-            /wd4275 # disable warnings about exporting non DLL-interface classes
         )
     endif()
 
@@ -54,7 +53,6 @@ function(set_target_warnings target)
             -Wimplicit-fallthrough # warn when a missing break causes control flow to continue at the next case in a switch statement
             -Wnull-dereference # warn if a null dereference is detected
             -Wpedantic # warn if non-standard C++ is used
-            $<$<BOOL:${ZA_OS_ANDROID}>:-Wno-main> # allow main() to be called
 
             # C++-only diagnostics -- wrapped so GCC/Clang don't whine when
             # the same target compiles a C source (e.g. `cJSON.c`).

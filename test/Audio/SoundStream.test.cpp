@@ -9,12 +9,14 @@
 #include "Zancle/Audio/PlaybackDevice.hpp"
 #include "Zancle/Audio/SoundChannel.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Vec3.hpp"
+
+#include "Zancle/Concurrency/Thread.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Vec3.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
@@ -38,6 +40,26 @@ struct TestState
 };
 
 using TestSoundStream = za::SoundStream<TestState>;
+
+struct SeekTestState
+{
+    bool onGetData(za::Vector<za::I16>& outBuffer)
+    {
+        outBuffer.resize(4410);
+        return true;
+    }
+
+    void onSeek(za::Time)
+    {
+        // The audio thread also seeks, at any time
+        if (za::ThisThread::getId() == testThread)
+            playingInLastSeek = source != nullptr && source->isPlaying();
+    }
+
+    const za::priv::MiniaudioSoundSource*& source;
+    bool&                                  playingInLastSeek;
+    const za::ThreadId                     testThread = za::ThisThread::getId();
+};
 
 } // namespace
 
@@ -68,6 +90,36 @@ TEST_CASE("[Audio] za::SoundStream" * tst::skip(skipAudioDeviceTests))
         TestSoundStream testSoundStream(playbackDevice, za::ChannelMap{za::SoundChannel::Mono}, 44'100u);
         testSoundStream.setPlayingOffset(za::milliseconds(100));
         CHECK(testSoundStream.getPlayingOffset() == za::milliseconds(100));
+
+        // Rounded to the nearest frame, also at offsets that `float` seconds cannot represent
+        testSoundStream.setPlayingOffset(za::microseconds(600'000'021));
+        CHECK(testSoundStream.getPlayingOffset() == za::microseconds(600'000'022));
+        testSoundStream.setPlayingOffset(testSoundStream.getPlayingOffset());
+        CHECK(testSoundStream.getPlayingOffset() == za::microseconds(600'000'022));
+
+        testSoundStream.setPlayingOffset(za::microseconds(-1));
+        CHECK(testSoundStream.getPlayingOffset() == za::Time{});
+    }
+
+    SECTION("Stop pauses before it rewinds")
+    {
+        const za::priv::MiniaudioSoundSource* source = nullptr;
+        bool                                  playingInLastSeek{};
+
+        za::SoundStream<SeekTestState>
+            soundStream(playbackDevice, za::ChannelMap{za::SoundChannel::Mono}, 44'100u, source, playingInLastSeek);
+        source = &soundStream;
+
+        CHECK(soundStream.play());
+        CHECK(soundStream.isPlaying());
+
+        soundStream.setPlayingOffset(za::milliseconds(100));
+        CHECK(playingInLastSeek);
+
+        CHECK(soundStream.stop());
+        CHECK(!playingInLastSeek);
+        CHECK(!soundStream.isPlaying());
+        CHECK(soundStream.getPlayingOffset() == za::Time{});
     }
 
     SECTION("Set/get loop")

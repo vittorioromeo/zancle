@@ -5,12 +5,12 @@
 
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/IO/IO.hpp"
+#include "Zancle/IO/PathStreamOp.hpp"
+
 #include "Zancle/Err/FmtPath.hpp" // IWYU pragma: keep -- enables `fmtArg(Path, ...)` for the format test
 
 #include "Zancle/Fmt/FmtToString.hpp"
-
-#include "Zancle/IO/IO.hpp"
-#include "Zancle/IO/PathStreamOp.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
@@ -273,6 +273,17 @@ TEST_CASE("[System] za::Path")
         p /= za::Path("bar.txt");
         CHECK(p.getFilename() == za::Path("bar.txt"));
         CHECK(p.getParent() == za::Path("foo"));
+    }
+
+    SECTION("operator/= and operator+= accept the path itself")
+    {
+        za::Path p("foo");
+        p /= p;
+        CHECK(p == za::Path("foo") / za::Path("foo"));
+
+        za::Path q("foo");
+        q += q;
+        CHECK(q == za::Path("foofoo"));
     }
 
     SECTION("operator/ composes a new path")
@@ -621,6 +632,99 @@ TEST_CASE("[System] za::Path narrow strings are UTF-8")
         CHECK(joined.getFilename() == fromUtf32);
         CHECK(joined.getExtension() == za::Path{".txt"});
         CHECK(joined.getStem() == za::Path{U"é-ń-🐌"});
+    }
+}
+
+
+TEST_CASE("[System] za::Path that is not valid Unicode")
+{
+    // The invalid parts become U+FFFD, except in strings that have the native encoding
+#ifdef ZA_SYSTEM_WINDOWS
+    const za::Path     path{L"a\xD800-\xE9.p\xDC00g"}; // unpaired surrogates
+    const za::String   narrow{"a\xEF\xBF\xBD-\xC3\xA9.p\xEF\xBF\xBDg"};
+    const std::wstring wide{L"a\xD800-\xE9.p\xDC00g"};
+
+    CHECK(path.extensionIs(".p\xEF\xBF\xBDG"));
+#else
+    const za::Path     path{"a\xFF-\xC3\xA9.p\xFFg"}; // not UTF-8
+    const za::String   narrow{"a\xFF-\xC3\xA9.p\xFFg"};
+    const std::wstring wide{L"a\xFFFD-\xE9.p\xFFFDg"};
+
+    CHECK(path.extensionIs(".p\xFFG"));
+#endif
+
+    CHECK(path.to<za::String>() == narrow);
+    CHECK(path.to<std::string>() == std::string{narrow.data(), narrow.size()});
+    CHECK(path.to<std::u32string>() == std::u32string{U"a\uFFFD-é.p\uFFFDg"});
+    CHECK((path.to<std::wstring>() == wide));
+    CHECK(za::fmtToString("{}", path) == narrow);
+}
+
+
+TEST_CASE("[System] za::Path from text that is not valid Unicode")
+{
+    // Used to throw if the text has to be converted to the encoding of the OS. The invalid parts become U+FFFD
+    // (now, or in `to` if the text already has that encoding, and is thus kept as it is).
+    const std::u32string expected{U"a\uFFFD-\u00E9-\uFFFD.png"};
+
+    SECTION("UTF-8")
+    {
+        const za::Path path{"a\xE9-\xC3\xA9-\xF0\x9F\x90.png"}; // Latin-1 'é', UTF-8 'é', truncated sequence
+        CHECK(path.to<std::u32string>() == expected);
+        CHECK(path.extensionIs(".png"));
+
+#ifdef ZA_SYSTEM_WINDOWS
+        CHECK(path.to<std::string>() == "a\xEF\xBF\xBD-\xC3\xA9-\xEF\xBF\xBD.png");
+#else
+        CHECK(path.to<std::string>() == "a\xE9-\xC3\xA9-\xF0\x9F\x90.png");
+#endif
+    }
+
+    SECTION("Wide")
+    {
+        const za::Path path{L"a\xD800-\xE9-\xDC00.png"}; // unpaired surrogates
+        CHECK(path.to<std::u32string>() == expected);
+        CHECK(path.to<std::string>() == "a\xEF\xBF\xBD-\xC3\xA9-\xEF\xBF\xBD.png");
+        CHECK(path.extensionIs(".png"));
+
+        if constexpr (sizeof(wchar_t) == 4)
+        {
+            const wchar_t outOfRange[]{L'a', static_cast<wchar_t>(0x11'00'00), static_cast<wchar_t>(-1), L'\0'};
+            CHECK(za::Path{outOfRange}.to<std::u32string>() == std::u32string{U"a\uFFFD\uFFFD"});
+        }
+    }
+
+    SECTION("UTF-32")
+    {
+        const za::Path path{U"a\xD800-\xE9-\x110000.png"}; // surrogate, above U+10FFFF
+        CHECK(path.to<std::u32string>() == expected);
+        CHECK(path.to<std::string>() == "a\xEF\xBF\xBD-\xC3\xA9-\xEF\xBF\xBD.png");
+        CHECK(path.extensionIs(".png"));
+    }
+
+    SECTION("Valid wide text is converted exactly")
+    {
+        CHECK(za::Path{L"é-ń-🐌.txt"} == za::Path{U"é-ń-🐌.txt"});
+        CHECK(za::Path{L"é-ń-🐌.txt"}.to<std::u32string>() == std::u32string{U"é-ń-🐌.txt"});
+    }
+
+    SECTION("Empty text")
+    {
+        CHECK(za::Path{za::StringView{}}.empty());
+        CHECK(za::Path{std::wstring{}}.empty());
+        CHECK(za::Path{std::u32string{}}.empty());
+    }
+
+    SECTION("Files can have such names")
+    {
+        const za::Path path = za::testing::getTemporaryFilePath() + za::Path{"-\xE9.txt"};
+        REQUIRE(za::writeToFile(path, za::StringView{"contents"}));
+
+        za::String contents;
+        CHECK(za::readFromFile(path, contents));
+        CHECK(contents == "contents");
+
+        CHECK(path.removeFromDisk());
     }
 }
 

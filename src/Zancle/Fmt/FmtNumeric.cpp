@@ -157,12 +157,13 @@ FmtResult fmtArg(FmtSink& sink, const char& arg, const FmtSpec& spec)
 
     // Default ('\0') and explicit `:c` -> glyph. Matches `libfmt` /
     // `std::format`: passing a character literal to `{}` prints the
-    // character, not its code-point. The numeric tags fall through to
-    // the integer formatter (cast preserves signedness, like `libfmt`).
+    // character, not its code-point.
     if (spec.type == '\0' || spec.type == 'c')
         return sink.appendChar(arg);
 
-    return fmtArg<int>(sink, static_cast<int>(arg), spec);
+    // The numeric tags print the value of the byte, like `std::format`
+    // does, rather than one that depends on the signedness of `char`.
+    return fmtArg<unsigned char>(sink, static_cast<unsigned char>(arg), spec);
 }
 
 

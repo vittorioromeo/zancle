@@ -209,7 +209,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Swap the contents of this vertex buffer with those of another
     ///
-    /// \param right Instance to swap with
+    /// \param rhs Instance to swap with
     ///
     ////////////////////////////////////////////////////////////
     void swap(VertexBuffer& rhs) noexcept;

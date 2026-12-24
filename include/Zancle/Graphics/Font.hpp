@@ -190,8 +190,11 @@ public:
     /// \brief Retrieve a fill glyph and its matching outline glyph in one call
     ///
     /// Equivalent to two `getGlyph` calls (with `outlineThickness == 0`
-    /// and `outlineThickness != 0` respectively), but a single
-    /// dictionary lookup, which is faster when both halves are needed.
+    /// and `outlineThickness != 0` respectively), but the glyph table of
+    /// `characterSize` is looked up only once and nothing is copied.
+    ///
+    /// \warning The references point into the font's internal glyph cache:
+    /// any later glyph load can relocate its entries and invalidate them.
     ///
     /// \param codePoint        Unicode code point of the character to get
     /// \param characterSize    Reference character size
@@ -240,7 +243,7 @@ public:
     /// \param characterSize Reference character size
     /// \param bold          Retrieve the bold version or the regular one?
     ///
-    /// \return Kerning value for `first` and `second`, in pixels
+    /// \return Kerning value for `first` and `second`, in pixels (`0` if one of them is a line break or a tab)
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] float getKerning(char32_t first, char32_t second, unsigned int characterSize, bool bold) const;
@@ -364,8 +367,7 @@ private:
     // Member data
     ////////////////////////////////////////////////////////////
     struct Impl;
-    za::UniquePtr<Impl> m_impl; //!< Implementation details
-    // TODO P0: does this need address stability?
+    za::UniquePtr<Impl> m_impl; //!< Implementation details (not in place: `TextureAtlas` cannot be moved)
 
     ////////////////////////////////////////////////////////////
     // Lifetime tracking

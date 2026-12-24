@@ -4,9 +4,9 @@
 ////////////////////////////////////////////////////////////
 // Headers
 ////////////////////////////////////////////////////////////
-#include "Zancle/Vocabulary/Optional.hpp"
-
 #include "Zancle/Math/Fabs.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/AssertAndAssume.hpp"

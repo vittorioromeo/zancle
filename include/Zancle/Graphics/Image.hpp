@@ -10,10 +10,10 @@
 
 #include "Zancle/Graphics/Color.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
@@ -312,8 +312,8 @@ public:
     ///
     /// The output format is deduced from the file extension. The
     /// supported extensions are `.bmp`, `.png`, `.tga`, `.jpg`, and
-    /// `.qoi`. The destination file is overwritten if it already
-    /// exists.
+    /// `.qoi`, in upper or lower case. The destination file is
+    /// overwritten if it already exists.
     ///
     /// \param filename Path of the file to write
     ///
@@ -375,7 +375,7 @@ private:
 /// channels -- just like a `za::Color`.
 /// All the functions that return an array of pixels follow
 /// this rule, and all parameters that you pass to `za::Image`
-/// functions (such as `loadFromMemory`) must use this
+/// functions (such as `create`) must use this
 /// representation as well.
 ///
 /// A `za::Image` can be copied, but it is a heavy resource and

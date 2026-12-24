@@ -1815,10 +1815,7 @@ TEST_CASE("[Base] za::String assignment that fails to allocate leaves the string
 
     CHECK(threw == stopFailingAllocations());
     CHECK(s == (threw ? za::StringView{original} : longer.toStringView()));
-
-    #if defined(ZA_STATIC) || !defined(_WIN32)
-    CHECK(threw); // a Windows DLL keeps its own `operator new`
-    #endif
+    CHECK(threw);
 }
 
 #endif
@@ -1882,6 +1879,8 @@ TEST_CASE("[Base] String: capacities too large to store abort in all builds")
 
         [[maybe_unused]] const za::String s{"x", count};
     }));
+
+    CHECK(abortsProgram(+[] { za::String{"hello world"}.append(static_cast<za::SizeT>(-5), 'x'); }));
 }
 
 #endif

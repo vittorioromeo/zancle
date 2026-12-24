@@ -7,6 +7,7 @@
 #include "Zancle/Graphics/CogShapeData.hpp"
 #include "Zancle/Graphics/CrossShapeData.hpp"
 #include "Zancle/Graphics/CurvedArrowShapeData.hpp"
+#include "Zancle/Graphics/DrawableBatch.hpp"
 #include "Zancle/Graphics/EllipseShapeData.hpp"
 #include "Zancle/Graphics/HeartShapeData.hpp"
 #include "Zancle/Graphics/PieSliceShapeData.hpp"
@@ -17,6 +18,7 @@
 #include "Zancle/Graphics/ShapeUtils.hpp"
 #include "Zancle/Graphics/StarShapeData.hpp"
 #include "Zancle/Graphics/TrapezoidShapeData.hpp"
+#include "Zancle/Graphics/Vertex.hpp"
 
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
@@ -25,6 +27,8 @@
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/Fabs.hpp"
 #include "Zancle/Math/SinCosLookup.hpp"
+
+#include "Zancle/Base/SizeT.hpp"
 
 #include "Zancle/Trait/IsCopyAssignable.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
@@ -69,6 +73,55 @@ template <typename PointFn>
         return {};
 
     return {acc.x / (3.f * area2), acc.y / (3.f * area2)};
+}
+
+
+////////////////////////////////////////////////////////////
+// Whether all the triangles of a shape whose fill is drawn as a triangle fan have the same
+// orientation: the ones that are flipped cover space outside of the shape.
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool fillFanHasNoFlippedTriangles(const auto& shapeData)
+{
+    za::CPUDrawableBatch batch;
+    const auto           fill = batch.add(shapeData).fill;
+
+    bool anyPositive = false;
+    bool anyNegative = false;
+
+    for (za::SizeT i = 1u; i + 1u < fill.size(); ++i)
+    {
+        const float cross = (fill[i].position - fill[0u].position).cross(fill[i + 1u].position - fill[0u].position);
+
+        anyPositive = anyPositive || cross > 0.1f;
+        anyNegative = anyNegative || cross < -0.1f;
+    }
+
+    return anyPositive != anyNegative;
+}
+
+
+////////////////////////////////////////////////////////////
+// Whether an outline with a positive thickness is drawn on top of the fill (i.e. does not leave its bounds)
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool positiveOutlineStaysInsideFill(const auto& shapeData)
+{
+    za::CPUDrawableBatch batch;
+    const auto           geometry = batch.add(shapeData);
+
+    const auto fill    = geometry.fill.getGlobalBounds();
+    const auto outline = geometry.outline.getGlobalBounds();
+
+    return rectsApproxEqual(fill, outline);
+}
+
+
+////////////////////////////////////////////////////////////
+// Whether the global bounds of a shape are those of the vertices that are drawn
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool globalBoundsMatchFill(const auto& shapeData)
+{
+    za::CPUDrawableBatch batch;
+    return rectsApproxEqual(shapeData.getGlobalBounds(), batch.add(shapeData).fill.getGlobalBounds());
 }
 } // namespace
 
@@ -284,6 +337,32 @@ TEST_CASE("[Graphics] za::RoundedRectangleShapeData")
         const za::RoundedRectangleShapeData sd{.size = {40.f, 20.f}, .cornerRadius = 5.f};
         CHECK(sd.getCentroid() == Approx(za::Vec2f{20.f, 10.f}));
     }
+
+    SECTION("Corner radius beyond half of the smaller side is clamped to it")
+    {
+        const za::RoundedRectangleShapeData half{.size = {100.f, 20.f}, .cornerRadius = 10.f};
+        const za::RoundedRectangleShapeData over{.size = {100.f, 20.f}, .cornerRadius = 50.f};
+
+        CHECK(rectsApproxEqual(over.getGlobalBounds(), over.getLocalBounds()));
+
+        for (unsigned int i = 0u; i < 4u * over.cornerPointCount; ++i)
+            CHECK(za::ShapeUtils::computeRoundedRectanglePoint(i, over.size, over.cornerRadius, over.cornerPointCount) ==
+                  Approx(za::ShapeUtils::computeRoundedRectanglePoint(i, half.size, half.cornerRadius, half.cornerPointCount)));
+    }
+
+    SECTION("Outline with a corner radius of 0 is that of a rectangle")
+    {
+        const za::RectangleShapeData rectangle{.outlineThickness = -5.f, .size = {50.f, 30.f}};
+        const za::RoundedRectangleShapeData rounded{.outlineThickness = -5.f, .size = {50.f, 30.f}, .cornerRadius = 0.f};
+
+        za::CPUDrawableBatch batch0;
+        za::CPUDrawableBatch batch1;
+        const auto           expected = batch0.add(rectangle).outline;
+        const auto           outline  = batch1.add(rounded).outline;
+
+        for (unsigned int i = 0u; i < 4u * rounded.cornerPointCount; ++i)
+            CHECK(outline[i * 2u + 1u].position == Approx(expected[i / rounded.cornerPointCount * 2u + 1u].position));
+    }
 }
 
 TEST_CASE("[Graphics] za::StarShapeData")
@@ -307,10 +386,35 @@ TEST_CASE("[Graphics] za::StarShapeData")
         CHECK(gb.size.y <= 60.f + 1e-3f);
     }
 
+    SECTION("Global bounds contain inner points outside of the hull of the outer ones")
+    {
+        const auto makeStar = [](const unsigned int pointCount, const float innerRadius, const float degrees)
+        {
+            return za::StarShapeData{.rotation    = za::degrees(degrees),
+                                     .outerRadius = 100.f,
+                                     .innerRadius = innerRadius,
+                                     .pointCount  = pointCount};
+        };
+
+        CHECK(globalBoundsMatchFill(makeStar(2u, 50.f, 0.f)));
+        CHECK(globalBoundsMatchFill(makeStar(3u, 60.f, 0.f)));
+        CHECK(globalBoundsMatchFill(makeStar(4u, 90.f, 45.f)));
+        CHECK(globalBoundsMatchFill(makeStar(5u, 40.f, 30.f)));
+        CHECK(globalBoundsMatchFill(makeStar(5u, 150.f, 30.f)));
+        CHECK(globalBoundsMatchFill(makeStar(5u, 0.f, 30.f)));
+    }
+
     SECTION("Centroid: coincides with star center")
     {
         const za::StarShapeData sd{.outerRadius = 30.f, .innerRadius = 15.f, .pointCount = 5u};
         CHECK(sd.getCentroid() == Approx(za::Vec2f{30.f, 30.f}));
+    }
+
+    SECTION("Thin stars are filled without flipped triangles")
+    {
+        for (unsigned int pointCount = 2u; pointCount < 10u; ++pointCount)
+            CHECK(fillFanHasNoFlippedTriangles(
+                za::StarShapeData{.outerRadius = 100.f, .innerRadius = 5.f, .pointCount = pointCount}));
     }
 }
 
@@ -339,6 +443,23 @@ TEST_CASE("[Graphics] za::CogShapeData")
     {
         const za::CogShapeData sd{.outerRadius = 40.f, .innerRadius = 20.f, .toothCount = 8u};
         CHECK(sd.getCentroid() == Approx(za::Vec2f{40.f, 40.f}));
+    }
+
+#ifndef __FAST_MATH__ // the two calls may be rounded differently under `-ffast-math`
+    SECTION("Neighbouring teeth share their root point exactly")
+    {
+        for (unsigned int toothCount = 3u; toothCount < 20u; ++toothCount)
+            for (unsigned int i = 3u; i < 4u * toothCount; i += 4u)
+                CHECK(za::ShapeUtils::computeCogPoint(i, toothCount, 40.f, 20.f, 0.5f) ==
+                      za::ShapeUtils::computeCogPoint((i + 1u) % (4u * toothCount), toothCount, 40.f, 20.f, 0.5f));
+    }
+#endif
+
+    SECTION("Thin cogs are filled without flipped triangles")
+    {
+        for (unsigned int toothCount = 3u; toothCount < 10u; ++toothCount)
+            CHECK(fillFanHasNoFlippedTriangles(
+                za::CogShapeData{.outerRadius = 100.f, .innerRadius = 5.f, .toothCount = toothCount, .toothWidthRatio = 0.1f}));
     }
 }
 
@@ -424,6 +545,43 @@ TEST_CASE("[Graphics] za::PieSliceShapeData")
         CHECK(backward.hasVisibleGeometry());
         CHECK(rectsApproxEqual(forward.getLocalBounds(), backward.getLocalBounds()));
         CHECK(forward.getCentroid() == Approx(backward.getCentroid()));
+    }
+
+    SECTION("Slices beyond half a turn are filled without flipped triangles")
+    {
+        for (float start = 0.f; start < 360.f; start += 15.f)
+            for (float sweep = 195.f; sweep < 360.f; sweep += 15.f)
+                CHECK(fillFanHasNoFlippedTriangles(za::PieSliceShapeData{.radius     = 100.f,
+                                                                         .startAngle = za::degrees(start),
+                                                                         .sweepAngle = za::degrees(sweep),
+                                                                         .pointCount = 8u}));
+    }
+
+    SECTION("Positive outline is drawn on top of the fill for both sweep directions")
+    {
+        for (const float sweep : {90.f, -90.f, 250.f, -250.f})
+            CHECK(positiveOutlineStaysInsideFill(
+                za::PieSliceShapeData{.outlineThickness = 4.f, .radius = 50.f, .sweepAngle = za::degrees(sweep)}));
+    }
+
+    SECTION("Global bounds of sweeps of a full turn or more are those of the drawn circle")
+    {
+        for (const float sweep : {360.f, -360.f, 400.f, 1080.f, -1080.f})
+            for (const unsigned int pointCount : {3u, 4u, 5u, 8u, 30u})
+                CHECK(globalBoundsMatchFill(za::PieSliceShapeData{.rotation   = za::degrees(20.f),
+                                                                  .radius     = 100.f,
+                                                                  .startAngle = za::degrees(15.f),
+                                                                  .sweepAngle = za::degrees(sweep),
+                                                                  .pointCount = pointCount}));
+    }
+
+    SECTION("Centroid: sweeps beyond a full turn collapse to the hub")
+    {
+        for (const float sweep : {400.f, -450.f, 540.f, 720.f})
+        {
+            const za::PieSliceShapeData sd{.radius = 50.f, .startAngle = za::degrees(30.f), .sweepAngle = za::degrees(sweep)};
+            CHECK(sd.getCentroid() == Approx(za::Vec2f{50.f, 50.f}));
+        }
     }
 }
 
@@ -517,6 +675,38 @@ TEST_CASE("[Graphics] za::RingPieSliceShapeData")
         CHECK(rectsApproxEqual(forward.getLocalBounds(), backward.getLocalBounds()));
         CHECK(forward.getCentroid() == Approx(backward.getCentroid()));
     }
+
+    SECTION("Positive outline is drawn on top of the fill for both sweep directions")
+    {
+        for (const float sweep : {90.f, -90.f, 250.f, -250.f})
+            CHECK(positiveOutlineStaysInsideFill(
+                za::RingPieSliceShapeData{.outlineThickness = 4.f,
+                                          .outerRadius      = 50.f,
+                                          .innerRadius      = 30.f,
+                                          .sweepAngle       = za::degrees(sweep)}));
+    }
+
+    SECTION("Global bounds of sweeps of a full turn or more are those of the drawn ring")
+    {
+        for (const float sweep : {360.f, -360.f, 400.f, 1080.f, -1080.f})
+            for (const unsigned int pointCount : {3u, 4u, 5u, 8u, 30u})
+                CHECK(globalBoundsMatchFill(
+                    za::RingPieSliceShapeData{.rotation    = za::degrees(20.f),
+                                              .outerRadius = 100.f,
+                                              .innerRadius = 50.f,
+                                              .startAngle  = za::degrees(15.f),
+                                              .sweepAngle  = za::degrees(sweep),
+                                              .pointCount  = pointCount}));
+    }
+
+    SECTION("Centroid: sweeps beyond a full turn collapse to the ring center")
+    {
+        for (const float sweep : {400.f, -450.f, 540.f, 720.f})
+        {
+            const za::RingPieSliceShapeData sd{.outerRadius = 50.f, .innerRadius = 30.f, .sweepAngle = za::degrees(sweep)};
+            CHECK(sd.getCentroid() == Approx(za::Vec2f{50.f, 50.f}));
+        }
+    }
 }
 
 TEST_CASE("[Graphics] za::CurvedArrowShapeData")
@@ -580,6 +770,34 @@ TEST_CASE("[Graphics] za::CurvedArrowShapeData")
         CHECK(c.y >= lb.position.y - 1e-3f);
         CHECK(c.x <= lb.position.x + lb.size.x + 1e-3f);
         CHECK(c.y <= lb.position.y + lb.size.y + 1e-3f);
+    }
+
+    SECTION("Positive outline is drawn on top of the fill for both sweep directions")
+    {
+        for (const float sweep : {90.f, -90.f, 250.f, -250.f})
+            CHECK(positiveOutlineStaysInsideFill(
+                za::CurvedArrowShapeData{.outlineThickness = 4.f,
+                                         .outerRadius      = 50.f,
+                                         .innerRadius      = 30.f,
+                                         .sweepAngle       = za::degrees(sweep),
+                                         .headLength       = 20.f,
+                                         .headWidth        = 40.f}));
+    }
+
+    SECTION("Centroid: sweeps beyond a full turn do not depend on the number of turns")
+    {
+        const auto getCentroidForSweep = [](const float sweep)
+        {
+            return za::CurvedArrowShapeData{.outerRadius = 50.f,
+                                            .innerRadius = 30.f,
+                                            .sweepAngle  = za::degrees(sweep),
+                                            .headLength  = 20.f,
+                                            .headWidth   = 40.f}
+                .getCentroid();
+        };
+
+        CHECK(getCentroidForSweep(450.f) == Approx(getCentroidForSweep(810.f)));
+        CHECK(getCentroidForSweep(-450.f) == Approx(getCentroidForSweep(-810.f)));
     }
 }
 
@@ -729,6 +947,15 @@ TEST_CASE("[Graphics] za::ChevronShapeData")
         CHECK(sd.getCentroid() == Approx(za::Vec2f{40.f / 3.f, 15.f}));
     }
 
+    SECTION("Centroid: vanishing thickness approaches the middle of the chevron")
+    {
+        for (const float thickness : {0.f, 1e-6f, 1e-4f})
+        {
+            const za::ChevronShapeData sd{.size = {40.f, 30.f}, .thickness = thickness};
+            CHECK(za::fabs(sd.getCentroid().x - 20.f) < 1e-3f);
+        }
+    }
+
     SECTION("Centroid: agrees with the 6-vertex polygon shoelace for a thin chevron")
     {
         const za::ChevronShapeData sd{.size = {40.f, 30.f}, .thickness = 8.f};
@@ -774,6 +1001,69 @@ TEST_CASE("[Graphics] za::TrapezoidShapeData")
             return za::ShapeUtils::computeTrapezoidPoint(i, sd.topWidth, sd.bottomWidth, sd.height);
         });
         CHECK(sd.getCentroid() == Approx(reference));
+    }
+
+    SECTION("Outline of a trapezoid with a width of 0 has a single corner at the tip")
+    {
+        const za::TrapezoidShapeData triangle{.outlineThickness = 5.f, .topWidth = 0.f, .bottomWidth = 40.f, .height = 100.f};
+
+        za::CPUDrawableBatch batch;
+        const auto           outline = batch.add(triangle).outline;
+
+        // The two points of the top edge are both at {20, 0}, and the joint is on the axis of symmetry
+        CHECK(outline[1u].position == Approx(za::Vec2f{20.f, 20.f})); // clamped to the default miter limit
+        CHECK(outline[3u].position == Approx(za::Vec2f{20.f, 20.f}));
+    }
+}
+
+TEST_CASE("[Graphics] za::ShapeUtils::updateOutlineImpl")
+{
+    const auto checkOutline = [](const auto& points, const auto& expectedOuter)
+    {
+        constexpr za::SizeT pointCount = sizeof(points) / sizeof(points[0]);
+
+        za::Vertex outline[(pointCount + 1u) * 2u];
+        za::ShapeUtils::updateOutlineImpl(-1.f, [&](const za::SizeT i) { return points[i]; }, outline, pointCount, 4.f);
+
+        for (za::SizeT i = 0u; i <= pointCount; ++i)
+        {
+            CHECK(outline[i * 2u + 0u].position == points[i % pointCount]);
+            CHECK(outline[i * 2u + 1u].position == Approx(expectedOuter[i % pointCount]));
+        }
+    };
+
+    constexpr za::Vec2f a{0.f, 0.f};
+    constexpr za::Vec2f b{8.f, 0.f};
+    constexpr za::Vec2f c{8.f, 8.f};
+    constexpr za::Vec2f d{0.f, 8.f};
+
+    constexpr za::Vec2f outerA{-1.f, -1.f};
+    constexpr za::Vec2f outerB{9.f, -1.f};
+    constexpr za::Vec2f outerC{9.f, 9.f};
+    constexpr za::Vec2f outerD{-1.f, 9.f};
+
+    using Points = za::Vec2f[];
+
+    SECTION("Different points")
+    {
+        checkOutline(Points{a, b, c, d}, Points{outerA, outerB, outerC, outerD});
+    }
+
+    SECTION("Repeated points form a single corner")
+    {
+        checkOutline(Points{a, a, b, c, c, c, d}, Points{outerA, outerA, outerB, outerC, outerC, outerC, outerD});
+    }
+
+    SECTION("The last points repeat the first one")
+    {
+        checkOutline(Points{a, b, c, d, a}, Points{outerA, outerB, outerC, outerD, outerA});
+        checkOutline(Points{a, a, b, c, d, a, a}, Points{outerA, outerA, outerB, outerC, outerD, outerA, outerA});
+    }
+
+    SECTION("All points are the same")
+    {
+        checkOutline(Points{c, c, c}, Points{c, c, c});
+        checkOutline(Points{c, c, c, c, c}, Points{c, c, c, c, c});
     }
 }
 

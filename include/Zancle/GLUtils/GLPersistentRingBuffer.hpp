@@ -144,9 +144,9 @@ private:
     ///
     /// Invoked from `handleOverflow` once all in-flight markers
     /// have been reclaimed and the pending write still does not
-    /// fit. Computes a target capacity of `max(byteCount, writeCursor
-    /// + byteCount)` and defers to `GLPersistentBuffer::reserve`,
-    /// which applies its own geometric growth policy on top.
+    /// fit. Requests a capacity of `writeCursor + byteCount` from
+    /// `GLPersistentBuffer::reserve`, which applies its own geometric
+    /// growth policy on top.
     ///
     /// Any live bytes of the current commit cycle (`[0, writeCursor)`)
     /// are preserved across the remap by a server-side copy inside
@@ -164,10 +164,7 @@ private:
     ////////////////////////////////////////////////////////////
     [[gnu::cold, gnu::noinline]] void growInternalStorage(TBufferObject& obj, const za::SizeT byteCount)
     {
-        const auto currentCapacity = m_persistentBuffer.capacity();
-        const auto targetCapacity  = currentCapacity == 0u ? byteCount : m_writeCursor + byteCount;
-
-        m_persistentBuffer.reserve(obj, targetCapacity, /* preserveByteCount */ m_writeCursor);
+        m_persistentBuffer.reserve(obj, m_writeCursor + byteCount, /* preserveByteCount */ m_writeCursor);
     }
 
 
@@ -356,17 +353,24 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    /// \brief Insert a fence covering every write since the last commit
+    /// \brief Insert a fence covering the draw that was just submitted
     ///
-    /// Must be called *after* the draw call that consumes the writes has
-    /// been submitted, so the fence guards the draw. A no-op if nothing
-    /// has been written since the previous commit.
+    /// Must be called *after* the draw call that reads the buffer has
+    /// been submitted, so the fence guards the draw. Also required for a
+    /// draw that only reads already committed bytes again: the newest
+    /// marker is then moved to that draw. A no-op if the buffer is empty.
     ///
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] void commit()
     {
-        if (m_writeCursor == m_lastCommitCursor)
+        if (m_writeCursor == 0u)
             return;
+
+        if (m_writeCursor == m_lastCommitCursor && !m_markers.empty())
+        {
+            m_markers.back().fence = priv::makeFence();
+            return;
+        }
 
         m_markers.emplaceBack(m_writeCursor, priv::makeFence());
         m_lastCommitCursor = m_writeCursor;

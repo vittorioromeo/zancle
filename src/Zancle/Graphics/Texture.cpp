@@ -23,21 +23,21 @@
 #include "Zancle/Window/Window.hpp"
 #include "Zancle/Window/WindowContext.hpp"
 
-#include "Zancle/Err/Err.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Concurrency/Atomic.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
-
-#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
@@ -444,6 +444,9 @@ Image Texture::copyToImage() const
                              GL_RGBA,
                              GL_UNSIGNED_BYTE,
                              pixels.data()));
+
+        // Detach so the scratch framebuffer doesn't keep referencing the texture
+        glCheck(glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0u, 0));
     }
     else
     {
@@ -501,7 +504,10 @@ void Texture::update(const za::U8* pixels, Vec2u size, Vec2u dest)
     // in all contexts immediately (solves problems in multi-threaded apps)
     glCheck(glFlush());
 
-    // Intentionally not bumping `m_destructiveGeneration` here.
+    // Partial updates are deliberately not reported to in-flight batched draws:
+    // glyphs are added to an atlas while batched text samples it.
+    if (size == m_size)
+        ++m_destructiveGeneration;
 }
 
 
@@ -567,6 +573,10 @@ bool Texture::update(const Texture& texture, Vec2u dest)
             priv::errMsg("Cannot copy texture, failed to link texture to frame buffer");
             success = false;
         }
+
+        // Detach so the scratch framebuffers don't keep referencing the textures
+        glCheck(glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0u, 0));
+        glCheck(glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0u, 0));
     }
 
     // Make sure that the current texture binding will be preserved
@@ -581,6 +591,10 @@ bool Texture::update(const Texture& texture, Vec2u dest)
     // Force an OpenGL flush, so that the texture data will appear updated
     // in all contexts immediately (solves problems in multi-threaded apps)
     glCheck(glFlush());
+
+    if (texture.m_size == m_size)
+        ++m_destructiveGeneration;
+
     return success;
 }
 
@@ -650,6 +664,9 @@ bool Texture::update(const Window& window, Vec2u dest)
             priv::errMsg("Cannot copy texture, failed to link texture to frame buffer");
             success = false;
         }
+
+        // Detach so the scratch framebuffer doesn't keep referencing the texture
+        glCheck(glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0u, 0));
     }
 
     // Make sure that the current texture binding will be preserved
@@ -664,6 +681,9 @@ bool Texture::update(const Window& window, Vec2u dest)
     // Force an OpenGL flush, so that the texture will appear updated
     // in all contexts immediately (solves problems in multi-threaded apps)
     glCheck(glFlush());
+
+    if (window.getSize() == m_size)
+        ++m_destructiveGeneration;
 
     return success;
 }

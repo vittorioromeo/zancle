@@ -89,6 +89,13 @@ TEST_CASE("[System] za::Time")
             STATIC_CHECK(time.asMilliseconds() == 3'000'000'000);
         }
 
+        SECTION("Milliseconds round trip beyond the 32-bit millisecond range")
+        {
+            constexpr za::Time time = za::microseconds(2'592'000'000'000); // 30 days
+            STATIC_CHECK(za::milliseconds(time.asMilliseconds()) == time);
+            STATIC_CHECK(za::milliseconds(-time.asMilliseconds()) == -time);
+        }
+
         SECTION("Construct from microseconds")
         {
             constexpr za::Time time = za::microseconds(987'654);

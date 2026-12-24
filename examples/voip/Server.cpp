@@ -14,18 +14,18 @@
 #include "Zancle/Network/TcpListener.hpp"
 #include "Zancle/Network/TcpSocket.hpp"
 
-#include "Zancle/Scn/ScnStdin.hpp"
-
 #include "Zancle/Fmt/Fmt.hpp"
 #include "Zancle/Fmt/FmtNumeric.hpp"
+
+#include "Zancle/Scn/ScnStdin.hpp"
 
 #include "Zancle/Concurrency/Thread.hpp"
 
 #include "Zancle/String/String.hpp" // IWYU pragma: keep
 
-#include "Zancle/Chrono/Time.hpp"
-
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
@@ -118,7 +118,10 @@ public:
             if (acceptResult.status != za::Socket::Status::Done)
                 return;
             m_client = ZA_MOVE(acceptResult.socket);
-            za::printLn("Client connected: {}", za::IpAddressUtils::toString(m_client->getRemoteAddress().value()));
+
+            // The client can already be gone
+            if (const auto address = m_client->getRemoteAddress(); address.hasValue())
+                za::printLn("Client connected: {}", za::IpAddressUtils::toString(*address));
 
             play();
             receiveLoop();

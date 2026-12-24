@@ -16,10 +16,10 @@
 #include "Zancle/Base/SizeT.hpp"
 
 #ifdef SFEX_PROFILER_ENABLED
+    #include "Zancle/IO/IO.hpp"
+
     #include "Zancle/Fmt/Fmt.hpp"
     #include "Zancle/Fmt/FmtNumeric.hpp"
-
-    #include "Zancle/IO/IO.hpp"
 
     #include "Zancle/Chrono/Clock.hpp"
     #include "Zancle/Chrono/Time.hpp"

@@ -46,7 +46,10 @@ public:
     /// \param byte3 Fourth byte of the address
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] IpAddress(za::U8 byte0, za::U8 byte1, za::U8 byte2, za::U8 byte3);
+    [[nodiscard]] constexpr IpAddress(za::U8 byte0, za::U8 byte1, za::U8 byte2, za::U8 byte3) :
+        m_address(static_cast<za::U32>((byte0 << 24) | (byte1 << 16) | (byte2 << 8) | byte3))
+    {
+    }
 
     ////////////////////////////////////////////////////////////
     /// \brief Construct the address from a 32-bits integer
@@ -61,7 +64,9 @@ public:
     /// \see `toInteger`
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit IpAddress(za::U32 address);
+    [[nodiscard]] constexpr explicit IpAddress(za::U32 address) : m_address(address)
+    {
+    }
 
     ////////////////////////////////////////////////////////////
     /// \brief Get an integer representation of the address

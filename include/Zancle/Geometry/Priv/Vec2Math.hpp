@@ -222,7 +222,8 @@ constexpr Vec2<T> Vec2<T>::clampLength(const T minLength, const T maxLength) con
 
     const T currentLength = za::sqrt(currentLengthSquared);
 
-    if (currentLength < minLength)
+    // Compares the squares like the range check above: `currentLength` can round to exactly `minLength`
+    if (currentLengthSquared < minLengthSquared)
         return *this * (minLength / currentLength);
 
     // Must be currentLength > maxLength

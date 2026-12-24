@@ -7,8 +7,6 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Audio/AudioDeviceHandle.hpp"
 
-#include "Zancle/Audio/PlaybackDeviceHandle.hpp"
-
 #include "Zancle/Vocabulary/PassKey.hpp"
 
 #include "Zancle/Base/Memcmp.hpp"
@@ -41,20 +39,6 @@ const void* AudioDeviceHandle::getMADeviceInfo() const
 
 ////////////////////////////////////////////////////////////
 AudioDeviceHandle::AudioDeviceHandle(za::PassKey<AudioContext>&&, const void* maDeviceInfo) :
-    AudioDeviceHandle{maDeviceInfo}
-{
-}
-
-
-////////////////////////////////////////////////////////////
-AudioDeviceHandle::AudioDeviceHandle(za::PassKey<PlaybackDevice>&&, const void* maDeviceInfo) :
-    AudioDeviceHandle{maDeviceInfo}
-{
-}
-
-
-////////////////////////////////////////////////////////////
-AudioDeviceHandle::AudioDeviceHandle(za::PassKey<CaptureDevice>&&, const void* maDeviceInfo) :
     AudioDeviceHandle{maDeviceInfo}
 {
 }

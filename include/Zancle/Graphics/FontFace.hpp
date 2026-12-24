@@ -157,7 +157,7 @@ public:
     /// \param characterSize Reference character size, in pixels
     /// \param bold          Whether to query the bold version
     ///
-    /// \return Kerning offset, in pixels
+    /// \return Kerning offset, in pixels (`0` if one of the characters is a line break or a tab)
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] float getKerning(char32_t first, char32_t second, unsigned int characterSize, bool bold) const;

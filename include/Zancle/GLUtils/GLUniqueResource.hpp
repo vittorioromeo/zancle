@@ -37,7 +37,7 @@ namespace za
 /// \tparam TFuncs Policy class providing the four static functions
 ///                described above
 ///
-/// \see `GLBufferObject`, `GLVertexArrayObject`, `GLRenderBufferObject`
+/// \see `GLBufferObject`, `GLRenderBufferObject`
 ///
 ////////////////////////////////////////////////////////////
 template <typename TFuncs>
@@ -199,23 +199,6 @@ public:
 
 private:
     ////////////////////////////////////////////////////////////
-    /// \brief Default constructor: allocate a new OpenGL resource
-    ///
-    /// Calls `TFuncs::create` to allocate the underlying GL object and
-    /// asserts that a non-zero ID was returned. If allocation may fail
-    /// at run-time (e.g. due to a missing GL context), prefer
-    /// `tryCreateGLUniqueResource` which returns an `Optional` instead.
-    ///
-    ////////////////////////////////////////////////////////////
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-    [[nodiscard, gnu::always_inline, gnu::flatten]] explicit GLUniqueResource()
-    {
-        TFuncs::create(m_id);
-        ZA_ASSERT(m_id != 0u);
-    }
-
-
-    ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
     unsigned int m_id;
@@ -230,9 +213,6 @@ private:
 /// non-zero ID, wraps the result in a `T` instance and returns it
 /// inside an `Optional`. Returns `za::nullOpt` if the GL allocation
 /// failed (e.g. when no GL context is currently active).
-///
-/// Use this in place of the default constructor when you need to
-/// gracefully handle resource creation failures rather than asserting.
 ///
 /// \tparam T A type derived from `GLUniqueResource` that exposes a
 ///           `FuncsType` member alias to its policy class

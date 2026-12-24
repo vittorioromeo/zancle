@@ -12,15 +12,18 @@
 #include "Zancle/Network/Socket.hpp"
 #include "Zancle/Network/TcpSocket.hpp"
 
-#include "Zancle/Scn/Scn.hpp"
-#include "Zancle/Scn/ScnString.hpp"
-#include "Zancle/Scn/ScnStringSource.hpp"
+#include "Zancle/IO/IO.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Fmt/Fmt.hpp"
 #include "Zancle/Fmt/FmtToString.hpp"
 
-#include "Zancle/IO/IO.hpp"
+#include "Zancle/Scn/Scn.hpp"
+#include "Zancle/Scn/ScnString.hpp"
+#include "Zancle/Scn/ScnStringSource.hpp"
 
+#include "Zancle/String/FromChars.hpp"
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
 #include "Zancle/String/Utf8String.hpp"
@@ -34,29 +37,34 @@
 
 #include <map>
 
-#include <cctype>
-
 
 namespace
 {
 ////////////////////////////////////////////////////////////
+[[nodiscard, gnu::const]] char toLower(const char c)
+{
+    return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+}
+
+
+////////////////////////////////////////////////////////////
 [[nodiscard]] za::String toLower(za::String str)
 {
     for (char& c : str)
-        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        c = toLower(c);
 
     return str;
 }
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::const]] bool stringViewLowercaseEq(const za::StringView a, const za::StringView b)
+[[nodiscard, gnu::pure]] bool stringViewLowercaseEq(const za::StringView a, const za::StringView b)
 {
     if (a.size() != b.size())
         return false;
 
     for (za::SizeT i = 0; i < a.size(); ++i)
-        if (std::tolower(static_cast<int>(a[i])) != std::tolower(static_cast<int>(b[i])))
+        if (toLower(a[i]) != toLower(b[i]))
             return false;
 
     return true;
@@ -71,25 +79,48 @@ using FieldTable = std::map<za::String, za::String>; // Use an ordered map for p
 void parseFields(za::ScnStringSource& scanner, FieldTable& fields)
 {
     za::String line;
-    while (za::scnReadLine(scanner, line) && line.size() > 2)
+    while (za::scnReadLine(scanner, line) && !line.empty() && line != "\r")
     {
         const auto lineView = line.toStringView();
 
-        const auto pos = lineView.find(": ");
-        if (pos == za::String::nPos)
+        const auto pos = lineView.find(':');
+        if (pos == za::StringView::nPos)
             continue;
 
         // Extract the field name and its value
         const auto field = za::String{lineView.substrByPosLen(0, pos)};
-        auto       value = za::String{lineView.substrByPosLen(pos + 2)};
+        auto       value = lineView.substrByPosLen(pos + 1);
 
-        // Remove any trailing '\r' (CRLF line endings)
-        if (!value.empty() && (value.back() == '\r'))
-            value.erase(value.size() - 1);
+        // The whitespace around the value is optional and not a part of it (this includes the '\r' of CRLF line endings)
+        while (!value.empty() && za::scnIsWhitespace(value.front()))
+            value.removePrefix(1);
+
+        while (!value.empty() && za::scnIsWhitespace(value.back()))
+            value.removeSuffix(1);
 
         // Add the field
-        fields[toLower(field)] = value;
+        fields[toLower(field)] = za::String{value};
     }
+}
+
+
+////////////////////////////////////////////////////////////
+/// \brief Check if a part of the header contains a line break, which would let it add header lines of its own
+///
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool hasLineBreakInHeader(const FieldTable& fields, const za::String& uri)
+{
+    const auto hasLineBreak = [](const za::String& str)
+    { return str.toStringView().findFirstOf("\r\n") != za::StringView::nPos; };
+
+    if (hasLineBreak(uri))
+        return true;
+
+    for (const auto& [fieldKey, fieldValue] : fields)
+        if (hasLineBreak(fieldKey) || hasLineBreak(fieldValue))
+            return true;
+
+    return false;
 }
 
 
@@ -193,7 +224,11 @@ Http::Request::Request() : Http::Request::Request("/", Method::Get, "")
 
 
 ////////////////////////////////////////////////////////////
-Http::Request::~Request() = default;
+Http::Request::~Request()                                   = default;
+Http::Request::Request(const Request&)                      = default;
+Http::Request& Http::Request::operator=(const Request&)     = default;
+Http::Request::Request(Request&&) noexcept                  = default;
+Http::Request& Http::Request::operator=(Request&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
@@ -259,7 +294,11 @@ Http::Response::Response() = default;
 
 
 ////////////////////////////////////////////////////////////
-Http::Response::~Response() = default;
+Http::Response::~Response()                                    = default;
+Http::Response::Response(const Response&)                      = default;
+Http::Response& Http::Response::operator=(const Response&)     = default;
+Http::Response::Response(Response&&) noexcept                  = default;
+Http::Response& Http::Response::operator=(Response&&) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
@@ -306,54 +345,62 @@ void Http::Response::parse(const za::String& data)
 {
     za::ScnStringSource scanner{data.toStringView()};
 
-    // Extract the HTTP version from the first line
-    za::String version;
-    if (za::scnInto(scanner, version))
+    // Any number of interim responses (1xx) can precede the final one. After 101, the server uses another protocol.
+    int status = 0;
+    do
     {
-        const auto prefix = version.substrByPosLen(0u, 5u);
+        m_impl->fields.clear();
 
-        if ((version.size() >= 8) && (version[6] == '.') && (stringViewLowercaseEq(prefix, "http/")) &&
-            std::isdigit(version[5]) && std::isdigit(version[7]))
+        // Extract the HTTP version from the first line
+        za::String version;
+        if (za::scnInto(scanner, version))
         {
-            m_impl->majorVersion = static_cast<unsigned int>(version[5] - '0');
-            m_impl->minorVersion = static_cast<unsigned int>(version[7] - '0');
+            const auto prefix = version.substrByPosLen(0u, 5u);
+
+            if ((version.size() >= 8) && (version[6] == '.') && (stringViewLowercaseEq(prefix, "http/")) &&
+                priv::isDigit(version[5]) && priv::isDigit(version[7]))
+            {
+                m_impl->majorVersion = static_cast<unsigned int>(version[5] - '0');
+                m_impl->minorVersion = static_cast<unsigned int>(version[7] - '0');
+            }
+            else
+            {
+                // Invalid HTTP version
+                m_impl->status = Status::InvalidResponse;
+                return;
+            }
         }
-        else
+
+        // Extract the status code from the first line
+        if (!za::scnInto(scanner, status))
         {
-            // Invalid HTTP version
+            // Invalid status code
             m_impl->status = Status::InvalidResponse;
             return;
         }
-    }
 
-    // Extract the status code from the first line
-    int status = 0;
-    if (!za::scnInto(scanner, status))
-    {
-        // Invalid status code
-        m_impl->status = Status::InvalidResponse;
-        return;
-    }
+        m_impl->status = static_cast<Status>(status);
 
-    m_impl->status = static_cast<Status>(status);
+        // Ignore the end of the first line
+        za::scnSkipPast(scanner, '\n');
 
-    // Ignore the end of the first line
-    za::scnSkipPast(scanner, '\n');
-
-    // Parse the other lines, which contain fields, one by one
-    parseFields(scanner, m_impl->fields);
+        // Parse the other lines, which contain fields, one by one
+        parseFields(scanner, m_impl->fields);
+    } while (status >= 100 && status < 200 && status != 101);
 
     m_impl->body.clear();
 
-    // Determine whether the transfer is chunked
-    if (toLower(getField("transfer-encoding")) != "chunked")
+    // Determine whether the transfer is chunked, which is always the last encoding of the list
+    auto lastEncoding = getField("transfer-encoding").toStringView();
+    lastEncoding.removePrefix(lastEncoding.findLastOf(',') + 1); // `nPos + 1` is 0
+
+    while (!lastEncoding.empty() && za::scnIsWhitespace(lastEncoding.front()))
+        lastEncoding.removePrefix(1);
+
+    if (!stringViewLowercaseEq(lastEncoding, "chunked"))
     {
-        // Drain whatever remains of the source into the body, byte by byte.
-        while (auto c = scanner.peek())
-        {
-            m_impl->body.pushBack(*c);
-            scanner.consume();
-        }
+        // The body is whatever remains
+        m_impl->body = scanner.remaining();
     }
     else
     {
@@ -367,14 +414,9 @@ void Http::Response::parse(const za::String& data)
             za::scnSkipPast(scanner, '\n');
 
             // Copy the actual content data
-            for (za::SizeT i = 0u; i < length; ++i)
-            {
-                auto c = scanner.peek();
-                if (!c)
-                    break;
-                m_impl->body.pushBack(*c);
-                scanner.consume();
-            }
+            const auto chunk = scanner.remaining().substrByPosLen(0u, length);
+            m_impl->body.append(chunk);
+            scanner.advance(chunk.size());
         }
 
         // Drop the rest of the line (chunk-extension)
@@ -420,6 +462,7 @@ bool Http::setHost(const za::String& host, unsigned short port)
         // HTTP protocol
         m_impl->hostName = host.substrByPosLen(7u);
         m_impl->port     = (port != 0 ? port : 80);
+        m_impl->https    = false;
     }
     else if (stringViewLowercaseEq(host.substrByPosLen(0u, 8u), "https://"))
     {
@@ -433,6 +476,7 @@ bool Http::setHost(const za::String& host, unsigned short port)
         // Undefined protocol - use HTTP
         m_impl->hostName = host;
         m_impl->port     = (port != 0 ? port : 80);
+        m_impl->https    = false;
     }
 
     // Remove any trailing '/' from the host name
@@ -457,7 +501,11 @@ Http::Response Http::sendRequest(const Http::Request& request, Time timeout, con
         toSend.setField("User-Agent", "libzancle-network/3.x");
 
     if (!toSend.hasField("Host"))
-        toSend.setField("Host", m_impl->hostName);
+    {
+        // The port is a part of the value, unless it is the default one of the protocol (RFC 9110, 7.2)
+        const bool isDefaultPort = m_impl->port == (m_impl->https ? 443 : 80);
+        toSend.setField("Host", isDefaultPort ? m_impl->hostName : za::fmtToString("{}:{}", m_impl->hostName, m_impl->port));
+    }
 
     if (!toSend.hasField("Content-Length"))
         toSend.setField("Content-Length", za::fmtToString("{}", toSend.m_impl->body.size()));
@@ -470,6 +518,13 @@ Http::Response Http::sendRequest(const Http::Request& request, Time timeout, con
 
     // Prepare the response
     Response received;
+
+    if (hasLineBreakInHeader(toSend.m_impl->fields, toSend.m_impl->uri))
+    {
+        priv::errMsg("Failed to send HTTP request: its URI or one of its fields contains a line break");
+        received.m_impl->status = Response::Status::BadRequest;
+        return received;
+    }
 
     if (!m_impl->host.hasValue())
         return received;

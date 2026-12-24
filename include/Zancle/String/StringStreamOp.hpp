@@ -9,6 +9,8 @@
 #include "Zancle/String/Priv/IsWhitespace.hpp"
 #include "Zancle/String/String.hpp"
 
+#include "Zancle/Base/PtrDiffT.hpp"
+
 
 namespace za
 {
@@ -16,15 +18,16 @@ namespace za
 /// \brief Stream-insertion operator for `za::String`
 ///
 /// Writes the entire string to any stream-like type that exposes a
-/// `write(const char*, long)` member, mirroring the behavior of
-/// `std::ostream << std::string`.
+/// `write(const char*, za::PtrDiffT)` member. Like any `write`, it ignores
+/// the formatting state of the stream: unlike `std::ostream << std::string`,
+/// it does not pad to `std::setw`, which applies to the next value instead.
 ///
 ////////////////////////////////////////////////////////////
 template <typename StreamLike>
 StreamLike& operator<<(StreamLike& stream, const String& s)
-    requires(requires { stream.write(s.data(), static_cast<long>(s.size())); })
+    requires(requires { stream.write(s.data(), static_cast<za::PtrDiffT>(s.size())); })
 {
-    stream.write(s.data(), static_cast<long>(s.size()));
+    stream.write(s.data(), static_cast<za::PtrDiffT>(s.size()));
     return stream;
 }
 

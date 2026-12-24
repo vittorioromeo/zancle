@@ -13,12 +13,12 @@
 
 #include "Zancle/String/String.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Algorithm/Sort.hpp"
 
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"

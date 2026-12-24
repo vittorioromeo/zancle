@@ -2,6 +2,8 @@
 
 #include "Zancle/Vocabulary/Variant.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Base/IndexSequence.hpp"
 #include "Zancle/Base/InitializerList.hpp"
 #include "Zancle/Base/MakeIndexSequence.hpp"
@@ -164,6 +166,60 @@ struct DtorCounter
 
 
 ////////////////////////////////////////////////////////////
+// Clears its value when destroyed, so that copying from a destroyed object is noticed
+struct Scrubbed
+{
+    int value;
+
+    explicit Scrubbed(int v) : value{v}
+    {
+    }
+
+    Scrubbed(const Scrubbed&)            = default;
+    Scrubbed& operator=(const Scrubbed&) = default;
+
+    ~Scrubbed()
+    {
+        value = -1;
+    }
+};
+
+
+////////////////////////////////////////////////////////////
+struct ScrubbedOwner
+{
+    Scrubbed inner;
+};
+
+
+////////////////////////////////////////////////////////////
+struct TreeNode
+{
+    za::Variant<Scrubbed, za::Vector<TreeNode>> content;
+};
+
+
+////////////////////////////////////////////////////////////
+// Copyable, but not from an rvalue
+struct CopyOnly
+{
+    int value;
+
+    explicit CopyOnly(int v) : value{v}
+    {
+    }
+
+    CopyOnly(const CopyOnly& rhs) : value{rhs.value}
+    {
+    }
+
+    CopyOnly& operator=(const CopyOnly&) = default;
+
+    CopyOnly(CopyOnly&&) = delete;
+};
+
+
+////////////////////////////////////////////////////////////
 template <za::SizeT I>
 struct IndexedAlt
 {
@@ -195,6 +251,58 @@ template <za::SizeT N>
                 (IndexedVariant<N>{za::inPlaceIndex<Is>}.recursiveVisit([](const auto& alt) { return alt.value; }) == Is));
     }(za::MakeIndexSequence<N>{});
 }
+
+
+////////////////////////////////////////////////////////////
+struct WholeResult
+{
+    int whole;
+};
+
+
+////////////////////////////////////////////////////////////
+struct PreciseResult : WholeResult
+{
+    PreciseResult(WholeResult r) : WholeResult{r}
+    {
+    }
+
+    PreciseResult(int w, int f) : WholeResult{w}, fraction{f}
+    {
+    }
+
+    int fraction{0};
+};
+
+
+////////////////////////////////////////////////////////////
+// The common type of the results is `WholeResult`, which only the second alternative returns
+template <za::SizeT N>
+[[nodiscard]] int recursiveVisitFractionOfLast()
+{
+    const auto visitor = []<za::SizeT I>(const IndexedAlt<I>&)
+    {
+        if constexpr (I == 1)
+            return WholeResult{1};
+        else
+            return PreciseResult{1, 25};
+    };
+
+    return IndexedVariant<N>{za::inPlaceIndex<N - 1>}.recursiveVisit(visitor).fraction;
+}
+
+
+////////////////////////////////////////////////////////////
+struct PinnedResult
+{
+    explicit PinnedResult(za::SizeT v) : value(v)
+    {
+    }
+
+    PinnedResult(const PinnedResult&) = delete;
+
+    za::SizeT value;
+};
 
 
 ////////////////////////////////////////////////////////////
@@ -365,6 +473,41 @@ TEST_CASE("[Base] Base/Variant.hpp")
         CHECK(Tracker::dtor == 1);
         CHECK(v.is<OtherAlt>());
         CHECK(v.as<OtherAlt>().x == 7);
+    }
+
+    SECTION("Copying from inside the active alternative, across alternatives")
+    {
+        using namespace VariantTest;
+
+        za::Variant<ScrubbedOwner, Scrubbed> v{ScrubbedOwner{Scrubbed{42}}};
+        v = v.as<ScrubbedOwner>().inner;
+
+        REQUIRE(v.is<Scrubbed>());
+        CHECK(v.as<Scrubbed>().value == 42);
+
+        TreeNode node{za::Variant<Scrubbed, za::Vector<TreeNode>>{za::inPlaceIndex<1>}};
+        node.content.as<za::Vector<TreeNode>>().emplaceBack(za::Variant<Scrubbed, za::Vector<TreeNode>>{Scrubbed{43}});
+        node = node.content.as<za::Vector<TreeNode>>()[0];
+
+        REQUIRE(node.content.is<Scrubbed>());
+        CHECK(node.content.as<Scrubbed>().value == 43);
+    }
+
+    SECTION("Copying an alternative that cannot be moved")
+    {
+        using namespace VariantTest;
+        using V = za::Variant<int, CopyOnly>;
+
+        const CopyOnly source{42};
+        const V        other{source};
+
+        V v{1};
+        v = source;
+        CHECK(v.as<CopyOnly>().value == 42);
+
+        v = 2;
+        v = other;
+        CHECK(v.as<CopyOnly>().value == 42);
     }
 
     SECTION("Assignment across alternatives destroys the old value (trivial assignment, non-trivial destructor)")
@@ -544,6 +687,29 @@ TEST_CASE("[Base] Base/Variant.hpp")
         CHECK(recursiveVisitHitsEveryAlternative<16>());
         CHECK(recursiveVisitHitsEveryAlternative<20>());
         CHECK(recursiveVisitHitsEveryAlternative<21>());
+    }
+
+    SECTION("recursiveVisit converts a result to the first one's type only")
+    {
+        using namespace VariantTest;
+
+        // One count for each of the three recursive helpers
+        CHECK(recursiveVisitFractionOfLast<3>() == 25);
+        CHECK(recursiveVisitFractionOfLast<6>() == 25);
+        CHECK(recursiveVisitFractionOfLast<11>() == 25);
+    }
+
+    SECTION("recursiveVisit supports results that can neither be copied nor moved")
+    {
+        using namespace VariantTest;
+
+        const auto visitor = [](const auto& alt) { return PinnedResult{alt.value}; };
+
+        const PinnedResult r0 = IndexedVariant<3>{za::inPlaceIndex<2>}.recursiveVisit(visitor);
+        CHECK(r0.value == 2);
+
+        const PinnedResult r1 = IndexedVariant<11>{za::inPlaceIndex<10>}.recursiveVisit(visitor);
+        CHECK(r1.value == 10);
     }
 
     SECTION("Special members are only available if all alternatives support them")

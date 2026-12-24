@@ -33,17 +33,13 @@ struct ZA_GRAPHICS_API TransformableMixin
     ////////////////////////////////////////////////////////////
     /// \brief Scale the object
     ///
-    /// This function multiplies the current scale of the object,
-    /// unlike `setScale` which overwrites it.
-    /// Thus, it is equivalent to the following code:
+    /// This function multiplies the current scale of the object.
+    /// It is equivalent to the following code:
     /// \code
-    /// za::Vec2f scale = object.scale;
-    /// object.scale = scale.x * factor.x, scale.y * factor.y;
+    /// object.scale = {object.scale.x * factor.x, object.scale.y * factor.y};
     /// \endcode
     ///
     /// \param factor Scale factors
-    ///
-    /// \see `setScale`
     ///
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] constexpr void scaleBy(this auto& self, const Vec2f factor)

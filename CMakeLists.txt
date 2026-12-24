@@ -20,7 +20,7 @@ cmake_policy(SET CMP0168 NEW)
 
 # determine whether to create a debug or release build
 zancle_set_option(CMAKE_BUILD_TYPE Release STRING "Choose the type of build (Debug or Release)")
-zancle_set_option(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" STRING "The minimal iOS version that will be able to run the built binaries. Cannot be lower than 13.0")
+zancle_set_option(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" STRING "The minimal macOS version that will be able to run the built binaries. Cannot be lower than 13.0")
 
 # project name
 project(Zancle VERSION 3.1.0)
@@ -31,6 +31,11 @@ set(VERSION_IS_RELEASE OFF)
 # Platform + compiler detection
 include(cmake/Config.cmake)
 
+# The program and `zancle-imgui` would each get their own copy of Dear ImGui, and clang-cl rejects some exported classes.
+if(ZA_OS_WINDOWS AND BUILD_SHARED_LIBS)
+    message(FATAL_ERROR "Zancle cannot be built as DLLs: on Windows it is only available as static libraries. Set BUILD_SHARED_LIBS to OFF.")
+endif()
+
 # we use the paths from the cmake GNUInstallDirs module as defaults
 # you can override these if you like
 # https://cmake.org/cmake/help/latest/module/GNUInstallDirs.html
@@ -39,13 +44,11 @@ include(GNUInstallDirs)
 # define the path of our additional CMake modules
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake/Modules/")
 
+# Zancle has no C++20 modules: do not preprocess every source an extra time to look for them.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 # Find Threads once; consumers link `Threads::Threads` as needed.
 find_package(Threads REQUIRED)
-
-# disable static libraries on Android
-if(ZA_OS_ANDROID)
-    set(BUILD_SHARED_LIBS ON)
-endif()
 
 
 # INTERFACE target carrying all build-time toggles; PUBLIC-linked by every
@@ -53,7 +56,7 @@ endif()
 add_library(zancle-build-options INTERFACE)
 target_compile_features(zancle-build-options INTERFACE cxx_std_23)
 
-# Math wrappers (`za::sqrt`, ...) are inline and `gnu::const`: without this flag, e.g. `za::sqrt`
+# Math wrappers (`za::sqrt`, ...) are inline and `gnu::const`: without this flag, e.g. `za::sqrt` on GCC
 # compiles to a compare, a branch, and a libm call (only to set `errno`) instead of a lone `sqrtss`.
 if(ZA_COMPILER_GCC OR ZA_COMPILER_CLANG)
     target_compile_options(zancle-build-options INTERFACE -fno-math-errno)
@@ -92,49 +95,16 @@ zancle_set_option(ZA_BUILD_NETWORK ON BOOL "ON to build Zancle's Network module.
 # add an option for making OpenGL errors fatal
 zancle_set_option(ZA_FATAL_OPENGL_ERRORS OFF BOOL "ON to make Zancle OpenGL errors fatal, OFF to simply warn about them")
 
-if(ZA_BUILD_WINDOW)
-    # add an option for choosing the OpenGL implementation
-    zancle_set_option(ZA_OPENGL_ES ${ZA_OPENGL_ES_DEFAULT} BOOL "ON to use an OpenGL ES implementation, OFF to use a desktop OpenGL implementation")
-
-    # add an option for choosing whether to use the DRM windowing backend
-    if(ZA_OS_LINUX)
-        zancle_set_option(ZA_USE_DRM OFF BOOL "ON to use DRM windowing backend")
-    endif()
-endif()
+# add an option for choosing the OpenGL implementation
+zancle_set_option(ZA_OPENGL_ES ${ZA_OPENGL_ES_DEFAULT} BOOL "ON to use an OpenGL ES implementation, OFF to use a desktop OpenGL implementation")
 
 # macOS specific options
-if(ZA_OS_MACOS OR ZA_OS_IOS)
+if(ZA_OS_MACOS)
     # add an option to build frameworks instead of dylibs (release only)
     zancle_set_option(ZA_BUILD_FRAMEWORKS OFF BOOL "ON to build Zancle as frameworks libraries (release only), OFF to build according to BUILD_SHARED_LIBS")
 endif()
 
-# Android options
-if(ZA_OS_ANDROID)
-    zancle_set_option(ZA_ANDROID_USE_SUSPEND_AWARE_CLOCK OFF BOOL "ON to base za::Clock on CLOCK_BOOTTIME, which keeps advancing while the device is suspended, OFF to use CLOCK_MONOTONIC")
-
-    # avoid missing libraries when building Zancle for Android with NDK r19c and later
-    list(PREPEND CMAKE_FIND_ROOT_PATH "${PROJECT_SOURCE_DIR}")
-
-    # install everything in $NDK/sources/ because this path is appended by the NDK (convenient)
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_ANDROID_NDK}/sources/third_party/zancle)
-
-    # we install libs in a subdirectory named after the ABI
-    set(CMAKE_INSTALL_LIBDIR "${CMAKE_INSTALL_LIBDIR}/${CMAKE_ANDROID_ARCH_ABI}")
-endif()
-
-# Derived configuration (install dirs, force-build chains, system-deps default)
-# Install directories
-# For miscellaneous files
-if(ZA_OS_WINDOWS OR ZA_OS_IOS)
-    set(DEFAULT_INSTALL_MISC_DIR .)
-elseif(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    set(DEFAULT_INSTALL_MISC_DIR share/Zancle)
-elseif(ZA_OS_MACOS)
-    set(DEFAULT_INSTALL_MISC_DIR /usr/local/share/Zancle)
-elseif(ZA_OS_ANDROID)
-    set(DEFAULT_INSTALL_MISC_DIR ${CMAKE_ANDROID_NDK}/sources/third_party/zancle)
-endif()
-
+# Derived configuration (force-build chains, system-deps default)
 # force building zancle-window, if zancle-graphics module is built
 if(ZA_BUILD_GRAPHICS AND NOT ZA_BUILD_WINDOW)
     message(WARNING "You're trying to build Zancle's Graphics module without the Window module. Forcing building of the Window module as a dependency.")
@@ -148,7 +118,7 @@ if(ZA_BUILD_IMGUI AND NOT ZA_BUILD_GRAPHICS)
 endif()
 
 # use bundled dependencies by default on these systems and system dependencies by default on all others (maintains old behavior)
-if(ZA_OS_WINDOWS OR ZA_OS_LINUX OR ZA_OS_MACOS OR ZA_OS_IOS OR ZA_OS_ANDROID OR ZA_OS_EMSCRIPTEN)
+if(ZA_OS_WINDOWS OR ZA_OS_LINUX OR ZA_OS_MACOS OR ZA_OS_EMSCRIPTEN)
     set(ZA_USE_SYSTEM_DEPS_DEFAULT OFF)
 else()
     set(ZA_USE_SYSTEM_DEPS_DEFAULT ON)
@@ -169,11 +139,6 @@ endif()
 # define an option for choosing between static and dynamic C runtime (Windows only)
 if(ZA_OS_WINDOWS)
     zancle_set_option(ZA_USE_STATIC_STD_LIBS OFF BOOL "ON to statically link to the standard libraries, OFF to use them as DLLs")
-
-    # the following combination of flags is not valid
-    if(BUILD_SHARED_LIBS AND ZA_USE_STATIC_STD_LIBS)
-        message(FATAL_ERROR "BUILD_SHARED_LIBS and ZA_USE_STATIC_STD_LIBS cannot be used together")
-    endif()
 
     zancle_set_option(ZA_USE_MESA3D OFF BOOL "ON to use the Mesa 3D graphics library for rendering, OFF to use the system provided library for rendering")
 
@@ -238,46 +203,13 @@ if(ZA_ENABLE_HARDENING_FLAGS AND NOT MSVC)
     )
 endif()
 
-# Output directory + IDE folders + pkg-config install
-# set the output directory for Zancle DLLs and executables
+# Output directory + IDE folders
+# set the output directory for executables
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
 
 # enable project folders
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMake")
-
-# on Linux and BSD-like OS, install pkg-config files by default
-set(ZA_INSTALL_PKGCONFIG_DEFAULT OFF)
-
-if(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    set(ZA_INSTALL_PKGCONFIG_DEFAULT ON)
-endif()
-
-zancle_set_option(ZA_INSTALL_PKGCONFIG_FILES ${ZA_INSTALL_PKGCONFIG_DEFAULT} BOOL "ON to automatically install pkg-config files so other projects can find Zancle")
-
-if(ZA_INSTALL_PKGCONFIG_FILES)
-    # account for CMAKE_INSTALL_LIBDIR potentially being an absolute path
-    file(RELATIVE_PATH ZA_RELATIVE_INSTALL_LIBDIR ${CMAKE_INSTALL_PREFIX} ${CMAKE_INSTALL_FULL_LIBDIR})
-
-    # set pkgconfig install directory
-    # this could be e.g. macports on mac or msys2 on windows etc.
-    set(ZA_PKGCONFIG_DIR "${ZA_RELATIVE_INSTALL_LIBDIR}/pkgconfig")
-
-    if(ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-        set(ZA_PKGCONFIG_DIR "libdata/pkgconfig")
-    endif()
-
-    zancle_set_option(ZA_PKGCONFIG_INSTALL_DIR "${ZA_PKGCONFIG_DIR}" PATH "Install directory for Zancle's pkg-config .pc files")
-
-    if(ZA_BUILD_AUDIO AND ZA_BUILD_NETWORK AND ZA_BUILD_GRAPHICS AND ZA_BUILD_WINDOW)
-        configure_file(
-            "tools/pkg-config/zancle-all.pc.in"
-            "tools/pkg-config/zancle-all.pc"
-            @ONLY)
-        install(FILES "${CMAKE_CURRENT_BINARY_DIR}/tools/pkg-config/zancle-all.pc"
-            DESTINATION "${ZA_PKGCONFIG_INSTALL_DIR}")
-    endif()
-endif()
 
 # Sanity checks
 if(ZA_ENABLE_PCH AND BUILD_SHARED_LIBS)
@@ -296,21 +228,12 @@ target_compile_definitions(zancle-build-options INTERFACE
     $<$<BOOL:${ZA_ENABLE_STACK_TRACES}>:ZA_ENABLE_STACK_TRACES>
     $<$<BOOL:${ZA_ENABLE_LIFETIME_TRACKING}>:ZA_ENABLE_LIFETIME_TRACKING>
     $<$<BOOL:${ZA_ENABLE_PCH}>:ZA_ENABLE_PCH>
-    $<$<BOOL:${ZA_BUILD_GLUTILS}>:ZA_BUILD_GLUTILS>
     $<$<BOOL:${ZA_BUILD_WINDOW}>:ZA_BUILD_WINDOW>
-    $<$<BOOL:${ZA_BUILD_GRAPHICS}>:ZA_BUILD_GRAPHICS>
-    $<$<BOOL:${ZA_BUILD_IMGUI}>:ZA_BUILD_IMGUI>
-    $<$<BOOL:${ZA_BUILD_AUDIO}>:ZA_BUILD_AUDIO>
-    $<$<BOOL:${ZA_BUILD_NETWORK}>:ZA_BUILD_NETWORK>
     $<$<BOOL:${ZA_OPENGL_ES}>:ZA_OPENGL_ES>
-    $<$<BOOL:${ZA_USE_DRM}>:ZA_USE_DRM>
-    $<$<BOOL:${ZA_ANDROID_USE_SUSPEND_AWARE_CLOCK}>:ZA_ANDROID_USE_SUSPEND_AWARE_CLOCK>
-    $<$<BOOL:${ZA_BUILD_EXAMPLES}>:ZA_BUILD_EXAMPLES>
-    $<$<BOOL:${ZA_BUILD_TEST_SUITE}>:ZA_BUILD_TEST_SUITE>
 )
 
-# Utility modules aggregated into `zancle-system`. Ordered bottom-up by level
-# (Base = 0). Read by the install helper and the framework branch.
+# Utility modules aggregated into `zancle-system`. Read by the install helper
+# and the framework branch.
 set(UTILITY_MODULES
     Base
     Trait
@@ -473,7 +396,7 @@ endif()
 
 # add an option for building the examples
 zancle_set_option(ZA_BUILD_EXAMPLES OFF BOOL "ON to build the Zancle examples, OFF to ignore them")
-if(ZA_BUILD_EXAMPLES AND NOT ZA_OS_ANDROID)
+if(ZA_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
@@ -492,7 +415,7 @@ if(ZA_BUILD_TEST_SUITE)
     endif()
 endif()
 
-zancle_set_option(CLANG_FORMAT_EXECUTABLE clang-format STRING "Override clang-format executable, requires version 17")
+zancle_set_option(CLANG_FORMAT_EXECUTABLE clang-format STRING "Override clang-format executable, requires minimum version 17")
 add_custom_target(format
     COMMAND ${CMAKE_COMMAND} -DCLANG_FORMAT_EXECUTABLE=${CLANG_FORMAT_EXECUTABLE} -P ./cmake/Format.cmake
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR} VERBATIM)

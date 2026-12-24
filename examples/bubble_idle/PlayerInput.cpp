@@ -18,16 +18,16 @@
 #include "Zancle/Window/Keyboard.hpp"
 #include "Zancle/Window/Mouse.hpp"
 
-#include "Zancle/Algorithm/Erase.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Algorithm/Erase.hpp"
 
 #include "Zancle/Math/Lround.hpp"
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/SizeT.hpp"
 
@@ -205,7 +205,7 @@ void handleGameLoopScrollInput(Main& main, const float deltaTimeMs, const za::Ve
         {
             const float scrollMult = keyDown(za::Keyboard::Key::LShift) ? 200.f : 100.f;
 
-            if (!ImGui::GetIO().WantCaptureMouse)
+            if (e8->wheel == za::Mouse::Wheel::Vertical && !ImGui::GetIO().WantCaptureMouse)
                 playerInputState.scroll += e8->delta * scrollMult;
         }
 #pragma GCC diagnostic pop

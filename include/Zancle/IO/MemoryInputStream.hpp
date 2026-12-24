@@ -87,9 +87,9 @@ private:
 ///
 /// Usage example:
 /// \code
-/// void process(InputStream& stream);
+/// void process(za::InputStream& stream);
 ///
-/// MemoryInputStream stream(thePtr, theSize);
+/// za::MemoryInputStream stream(thePtr, theSize);
 /// process(stream);
 /// \endcode
 ///

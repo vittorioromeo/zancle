@@ -8,10 +8,10 @@
 #include "Zancle/Graphics/Transform.hpp"
 #include "Zancle/Graphics/View.hpp"
 
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/ToChars.hpp"
-
-#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/Math/Fabs.hpp"
 

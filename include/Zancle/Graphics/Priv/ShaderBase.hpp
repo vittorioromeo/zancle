@@ -427,6 +427,11 @@ public:
     /// It is important to note that `texture` must remain alive as long
     /// as the shader uses it, no copy is made internally.
     ///
+    /// Assigning another texture to `texture` afterwards is fine: the
+    /// shader samples the new one from the next draw call on. As for every
+    /// change of a uniform, call `RenderTarget::flush()` before if earlier
+    /// draw calls with this shader must still use the old one.
+    ///
     /// To use the texture of the object being drawn, which cannot be
     /// known in advance, you can pass the special value
     /// `za::Shader::CurrentTexture`:
@@ -634,11 +639,20 @@ private:
     ////////////////////////////////////////////////////////////
     /// \brief Bind all the textures used by the shader
     ///
-    /// This function each texture to a different unit, and
+    /// This function binds each texture to a different unit, and
     /// updates the corresponding variables in the shader accordingly.
     ///
     ////////////////////////////////////////////////////////////
     void bindTextures() const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Renew `m_bindId` if a texture uniform was assigned to or updated since the last call
+    ///
+    /// The `za::Texture` object is still the same one, but its OpenGL texture
+    /// can be another one, which has to be bound.
+    ///
+    ////////////////////////////////////////////////////////////
+    void renewBindIdIfTexturesChanged() const;
 
     ////////////////////////////////////////////////////////////
     /// \brief RAII object to save and restore the program
@@ -657,7 +671,9 @@ private:
 
     mutable za::U32 m_uniformGeneration{0}; //!< Bumped on every uniform mutation (autobatch invalidation)
 
-    mutable za::U32 m_textureBindingsGeneration{0}; //!< Bumped on every texture uniform (re)assignment (draw-path rebind)
+    // Tells a `RenderTarget` whether the shader it bound last is this one, with the same texture uniforms.
+    // The GL name of the program cannot: drivers hand out the name of a deleted program again.
+    mutable za::U64 m_bindId; //!< Never reused, renewed whenever a texture uniform or its texture changes
 
     // Shadows of the last uploaded built-in uniform values, used by
     // `RenderTarget` to skip redundant uploads. Uniform values are stored in
@@ -668,6 +684,7 @@ private:
     mutable za::Array<float, 3> m_lastUploadedMVPRow0{};        //!< Last uploaded `za_u_mvpRow0` value
     mutable za::Array<float, 3> m_lastUploadedMVPRow1{};        //!< Last uploaded `za_u_mvpRow1` value
     mutable za::Array<float, 2> m_lastUploadedInvTextureSize{}; //!< Last uploaded `za_u_invTextureSize` value
+    mutable unsigned int        m_lastUploadContextId{0u}; //!< GL context that uploaded the values above, `0` if none
 
     bool m_hasBuiltInUniformMVPRow0;        //!< Whether the shader has the built-in `za_u_mvpRow0` uniform
     bool m_hasBuiltInUniformMVPRow1;        //!< Whether the shader has the built-in `za_u_mvpRow1` uniform
@@ -749,6 +766,12 @@ private:
 /// The special `Shader::CurrentTexture` argument maps the
 /// given \p sampler2D uniform to the current texture of the
 /// object being drawn (which cannot be known in advance).
+///
+/// Load a shader with uniforms once for each window that draws with it. Every
+/// window has its own OpenGL context, and some drivers (e.g. Mesa) do not show
+/// a uniform that was set in one context to another context that already used
+/// the shader. Mesa may even ignore it if the second context sets the uniform
+/// to that same value. The view and the texture are not affected.
 ///
 /// To apply a shader to a drawable, you must pass it as an
 /// additional parameter to the `RenderWindow::draw` function:

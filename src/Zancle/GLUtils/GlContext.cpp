@@ -17,7 +17,10 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Concurrency/Atomic.hpp"
+
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Strstr.hpp"
 
 
@@ -28,7 +31,12 @@ thread_local constinit struct
 {
     unsigned int         id{0u};
     za::priv::GlContext* ptr{nullptr};
+    za::U64              stateId{0u};
 } activeGlContext;
+
+
+////////////////////////////////////////////////////////////
+constinit za::Atomic<za::U64> nextStateId{1u}; // `0` means that no context is current
 
 
 ////////////////////////////////////////////////////////////
@@ -75,6 +83,13 @@ GlContext* GlContext::getActiveThreadLocalGlContextPtr() noexcept
 unsigned int GlContext::getActiveThreadLocalGlContextId() noexcept
 {
     return activeGlContext.id;
+}
+
+
+////////////////////////////////////////////////////////////
+za::U64 GlContext::getActiveThreadLocalGlContextStateId() noexcept
+{
+    return activeGlContext.stateId;
 }
 
 
@@ -132,6 +147,15 @@ bool GlContext::setActiveThreadLocalGlContext(GlContext& glContext, const bool a
         activeGlContext.ptr = active ? &glContext : sharedGlContextPtr;
     }
 
+    // The address of a thread-local variable differs between the threads that exist at the same time
+    if (active && glContext.m_lastThread != &activeGlContext)
+    {
+        glContext.m_lastThread = &activeGlContext;
+        glContext.m_stateId    = nextStateId.fetchAddRelaxed(1u);
+    }
+
+    activeGlContext.stateId = active ? glContext.m_stateId : 0u;
+
     return true;
 }
 
@@ -177,6 +201,20 @@ const ContextSettings& GlContext::getSettings() const
 unsigned int GlContext::getId() const
 {
     return m_id;
+}
+
+
+////////////////////////////////////////////////////////////
+unsigned int GlContext::getActiveRenderTargetId() const
+{
+    return m_activeRenderTargetId;
+}
+
+
+////////////////////////////////////////////////////////////
+void GlContext::setActiveRenderTargetId(const unsigned int renderTargetId)
+{
+    m_activeRenderTargetId = renderTargetId;
 }
 
 
@@ -235,10 +273,9 @@ bool GlContext::initialize(const GlContext& sharedGlContext, const ContextSettin
     if (flags & GL_CONTEXT_FLAG_DEBUG_BIT)
         m_settings.attributeFlags |= ContextSettings::Attribute::Debug;
 
+    #ifndef ZA_OPENGL_ES // OpenGL ES has no profiles
     if ((m_settings.majorVersion == 3) && (m_settings.minorVersion == 1))
     {
-        // OpenGL ES likely hits this path
-
         m_settings.attributeFlags |= ContextSettings::Attribute::Core;
 
         if (auto glGetStringiFunc = reinterpret_cast<glGetStringiFuncType>(sharedGlContext.getFunction("glGetStr"
@@ -268,6 +305,7 @@ bool GlContext::initialize(const GlContext& sharedGlContext, const ContextSettin
         if (profile & GL_CONTEXT_CORE_PROFILE_BIT)
             m_settings.attributeFlags |= ContextSettings::Attribute::Core;
     }
+    #endif
 
 #endif
 

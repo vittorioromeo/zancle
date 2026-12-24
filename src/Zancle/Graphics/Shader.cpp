@@ -10,6 +10,7 @@
 #include "Zancle/GLUtils/GLCheck.hpp"
 #include "Zancle/GLUtils/GLSharedContextGuard.hpp"
 #include "Zancle/GLUtils/GLUtils.hpp"
+#include "Zancle/GLUtils/GlContext.hpp"
 #include "Zancle/GLUtils/Glad.hpp"
 
 #include "Zancle/Graphics/DefaultShader.hpp"
@@ -18,12 +19,15 @@
 #include "Zancle/Graphics/ShaderUtils.hpp"
 #include "Zancle/Graphics/Texture.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/InputStream.hpp"
+#include "Zancle/IO/InputStreamUtils.hpp"
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
+
+#include "Zancle/Err/Err.hpp"
+
+#include "Zancle/Concurrency/Atomic.hpp"
 
 #include "Zancle/String/StringView.hpp"
 
@@ -35,6 +39,7 @@
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Exchange.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -45,6 +50,11 @@ using GLhandle = GLuint;
 
 namespace
 {
+////////////////////////////////////////////////////////////
+// Thread-safe generator of `Shader::m_bindId` values
+constinit za::Atomic<za::U64> nextBindId{1u}; // start at 1, zero is "no shader"
+
+
 ////////////////////////////////////////////////////////////
 // Retrieve the maximum number of texture units available
 [[nodiscard]] za::SizeT getMaxTextureUnits()
@@ -73,10 +83,8 @@ struct [[nodiscard]] BufferSlice
 
 
 ////////////////////////////////////////////////////////////
-// Read the contents of a file and append them (followed by a null terminator)
-// to `buffer`, returning the slice of `buffer` that holds the new contents.
-// The returned slice EXCLUDES the trailing null terminator: its length flows
-// into `glShaderSource`, and NUL is outside the GLSL source character set.
+// Read the contents of a file and append them to `buffer`, returning the slice
+// of `buffer` that holds the new contents.
 [[nodiscard]] za::Optional<BufferSlice> appendFileContentsToVector(const za::Path& filename, za::Vector<char>& buffer)
 {
     const za::SizeT bufferSizeBeforeRead = buffer.size();
@@ -84,8 +92,7 @@ struct [[nodiscard]] BufferSlice
     if (!za::appendFromFile(filename, buffer))
         return za::nullOpt;
 
-    buffer.pushBack('\0');
-    return za::makeOptional<BufferSlice>(bufferSizeBeforeRead, buffer.size() - bufferSizeBeforeRead - 1u);
+    return za::makeOptional<BufferSlice>(bufferSizeBeforeRead, buffer.size() - bufferSizeBeforeRead);
 }
 
 
@@ -102,29 +109,18 @@ struct [[nodiscard]] BufferSlice
         return za::nullOpt;
 
     const za::SizeT bufferSizeBeforeRead = buffer.size();
-    buffer.reserve(bufferSizeBeforeRead + *size + 1u);
+    buffer.reserve(bufferSizeBeforeRead + *size);
     buffer.unsafeSetSize(bufferSizeBeforeRead + *size);
 
-    // `InputStream::read` may legally return fewer bytes than requested
-    // ("up to `size`" contract) -- keep reading until all `*size` bytes are
-    // accumulated. `nullOpt` (I/O error) or `0` (premature end) is a failure.
-    za::SizeT totalRead = 0u;
-    while (totalRead < *size)
+    const za::Optional<za::SizeT> readSize = za::priv::readFully(stream, buffer.data() + bufferSizeBeforeRead, *size);
+    if (!readSize.hasValue() || *readSize != *size)
     {
-        const za::Optional<za::SizeT> read = stream.read(buffer.data() + bufferSizeBeforeRead + totalRead, *size - totalRead);
-
-        if (!read.hasValue() || *read == 0u)
-        {
-            // Roll back the size grow so `buffer` is left as the caller saw it.
-            buffer.unsafeSetSize(bufferSizeBeforeRead);
-            return za::nullOpt;
-        }
-
-        totalRead += *read;
+        // Roll back the size grow so `buffer` is left as the caller saw it.
+        buffer.unsafeSetSize(bufferSizeBeforeRead);
+        return za::nullOpt;
     }
 
-    buffer.pushBack('\0');
-    return za::makeOptional<BufferSlice>(bufferSizeBeforeRead, buffer.size() - bufferSizeBeforeRead - 1u);
+    return za::makeOptional<BufferSlice>(bufferSizeBeforeRead, *size);
 }
 
 
@@ -270,8 +266,9 @@ void printLinesWithNumbers(za::StringView text)
 // `currentProgramCacheValue` in sync with GL. `UniformBinder` reads from
 // the cache instead of querying `GL_CURRENT_PROGRAM`.
 //
-// The cache is tagged with the GL context id that produced it. On read, if
-// the active context id differs from the tag we fall back to a one-time query
+// The cache is tagged with the state id of the GL context that produced it. On
+// read, if the active state id differs from the tag (another context is active,
+// or another thread used this one in between) we fall back to a one-time query
 // and re-tag.
 //
 // Stale-cache risks the tag does NOT cover:
@@ -279,8 +276,8 @@ void printLinesWithNumbers(za::StringView text)
 // * Raw user `glUseProgram` -- caller must follow with `resetGLStates()`, same contract as every other Zancle state cache.
 // * Program-handle reuse after deletion -- handled below by clearing the cache in `destroyProgramIfNeeded`.
 //
-thread_local unsigned int currentProgramCacheValue     = 0u;
-thread_local unsigned int currentProgramCacheContextId = 0u;
+thread_local unsigned int currentProgramCacheValue   = 0u;
+thread_local za::U64      currentProgramCacheStateId = 0u;
 
 
 ////////////////////////////////////////////////////////////
@@ -288,26 +285,37 @@ void useProgram(const unsigned int program)
 {
     glCheck(glUseProgram(program));
 
-    currentProgramCacheValue     = program;
-    currentProgramCacheContextId = za::GraphicsContext::getActiveThreadLocalGlContextId();
+    currentProgramCacheValue   = program;
+    currentProgramCacheStateId = za::priv::GlContext::getActiveThreadLocalGlContextStateId();
 }
 
 
 ////////////////////////////////////////////////////////////
 [[nodiscard]] unsigned int readCurrentProgramOrQuery()
 {
-    const unsigned int activeContextId = za::GraphicsContext::getActiveThreadLocalGlContextId();
+    const za::U64 activeStateId = za::priv::GlContext::getActiveThreadLocalGlContextStateId();
 
-    if (currentProgramCacheContextId == activeContextId)
+    if (currentProgramCacheStateId == activeStateId)
         return currentProgramCacheValue;
 
-    // Cache was tagged for a different context -- the value is meaningless
-    // for the current one. Fall back to a one-shot query and re-tag.
+    // The cached value says nothing about the active context. Fall back to a
+    // one-shot query and re-tag.
     unsigned int current = 0u;
     glCheck(glGetIntegerv(GL_CURRENT_PROGRAM, reinterpret_cast<GLint*>(&current)));
 
-    currentProgramCacheValue     = current;
-    currentProgramCacheContextId = activeContextId;
+    // A deleted program stays current, but it is gone as soon as another one replaces it: do not let the
+    // caller restore it. Another context may have been active when `destroyProgramIfNeeded` deleted it.
+    if (current != 0u)
+    {
+        GLint isDeleted = GL_FALSE;
+        glCheck(glGetProgramiv(current, GL_DELETE_STATUS, &isDeleted));
+
+        if (isDeleted == GL_TRUE)
+            current = 0u;
+    }
+
+    currentProgramCacheValue   = current;
+    currentProgramCacheStateId = activeStateId;
 
     return current;
 }
@@ -367,15 +375,21 @@ namespace za
 ////////////////////////////////////////////////////////////
 struct Shader::Impl
 {
+    struct TextureUniform
+    {
+        const Texture* texture;
+        unsigned int   cacheId; //!< `Texture::m_cacheId` when the `m_bindId` of the shader was renewed last
+    };
+
     unsigned int shaderProgram; //!< OpenGL identifier for the program
 
     // NOLINTNEXTLINE(cppcoreguidelines-use-default-member-init, modernize-use-default-member-init)
-    int currentTexture; //!< Location of the current texture in the shader
+    mutable int currentTexture; //!< Location of the current texture in the shader (`-1` if none), never in `textures` too
 
     // Plain unsynchronized map: `za::Shader` is single-thread-affine. The program object is a
     // shared GL resource, but the map is CPU-side bookkeeping mutated by `setUniform(loc, Texture&)`
     // and read by `bindTextures()`. Sharing a Shader across threads would race on this container.
-    mutable ankerl::unordered_dense::map<int, const Texture*> textures; //!< Texture variables in the shader, mapped to their location
+    mutable ankerl::unordered_dense::map<int, TextureUniform> textures; //!< Texture variables in the shader, mapped to their location
 
     explicit Impl(unsigned int theShaderProgram) : shaderProgram{theShaderProgram}, currentTexture{-1}
     {
@@ -458,7 +472,27 @@ Shader::Shader(Shader&& source) noexcept = default;
 
 
 ////////////////////////////////////////////////////////////
-Shader& Shader::operator=(Shader&& rhs) noexcept = default;
+Shader& Shader::operator=(Shader&& rhs) noexcept
+{
+    if (&rhs == this)
+        return *this;
+
+    m_impl                            = ZA_MOVE(rhs.m_impl);
+    m_bindId                          = rhs.m_bindId;
+    m_lastUploadedMVPRow0             = rhs.m_lastUploadedMVPRow0;
+    m_lastUploadedMVPRow1             = rhs.m_lastUploadedMVPRow1;
+    m_lastUploadedInvTextureSize      = rhs.m_lastUploadedInvTextureSize;
+    m_lastUploadContextId             = rhs.m_lastUploadContextId;
+    m_hasBuiltInUniformMVPRow0        = rhs.m_hasBuiltInUniformMVPRow0;
+    m_hasBuiltInUniformMVPRow1        = rhs.m_hasBuiltInUniformMVPRow1;
+    m_hasBuiltInUniformInvTextureSize = rhs.m_hasBuiltInUniformInvTextureSize;
+
+    // The generations are not copied: a pending batch that uses either shader must notice the change
+    ++m_uniformGeneration;
+    ++rhs.m_uniformGeneration;
+
+    return *this;
+}
 
 
 ////////////////////////////////////////////////////////////
@@ -744,7 +778,7 @@ void Shader::setUniform(UniformLocation location, const Glsl::Mat4& matrix) cons
 bool Shader::setUniform(UniformLocation location, const Texture& texture) const
 {
     ++m_uniformGeneration;
-    ++m_textureBindingsGeneration;
+    m_bindId = nextBindId.fetchAddRelaxed(1u);
 
     ZA_ASSERT(m_impl->shaderProgram);
     ZA_ASSERT(GraphicsContext::hasActiveThreadLocalGlContext());
@@ -754,7 +788,7 @@ bool Shader::setUniform(UniformLocation location, const Texture& texture) const
     if (auto* const it = m_impl->textures.find(location.m_value); it != m_impl->textures.end())
     {
         // Location already used, just replace the texture
-        it->second = &texture;
+        it->second = {&texture, texture.m_cacheId};
         return true;
     }
 
@@ -767,7 +801,11 @@ bool Shader::setUniform(UniformLocation location, const Texture& texture) const
         return false;
     }
 
-    m_impl->textures[location.m_value] = &texture;
+    m_impl->textures[location.m_value] = {&texture, texture.m_cacheId};
+
+    if (m_impl->currentTexture == location.m_value)
+        m_impl->currentTexture = -1;
+
     return true;
 }
 
@@ -776,12 +814,12 @@ bool Shader::setUniform(UniformLocation location, const Texture& texture) const
 void Shader::setUniform(UniformLocation location, CurrentTextureType)
 {
     ++m_uniformGeneration;
-    ++m_textureBindingsGeneration;
+    m_bindId = nextBindId.fetchAddRelaxed(1u);
 
     ZA_ASSERT(m_impl->shaderProgram);
     ZA_ASSERT(GraphicsContext::hasActiveThreadLocalGlContext());
 
-    // Find the location of the variable in the shader
+    m_impl->textures.erase(location.m_value);
     m_impl->currentTexture = location.m_value;
 }
 
@@ -898,12 +936,8 @@ bool Shader::isGeometryAvailable()
 // query here, `glUniform*` on a newly linked program would silently no-op.
 // See: https://github.com/emscripten-core/emscripten/issues/26672
 Shader::Shader(za::PassKey<Shader>&&, unsigned int shaderProgram) :
-    m_impl(
-        [&]
-{
-    ZA_ASSERT(shaderProgram != 0);
-    return shaderProgram;
-}()),
+    m_impl(shaderProgram),
+    m_bindId(nextBindId.fetchAddRelaxed(1u)),
     m_hasBuiltInUniformMVPRow0(checkBuiltInUniform(shaderProgram, "za_u_mvpRow0", 0)),
     m_hasBuiltInUniformMVPRow1(checkBuiltInUniform(shaderProgram, "za_u_mvpRow1", 1)),
     m_hasBuiltInUniformInvTextureSize(checkBuiltInUniform(shaderProgram, "za_u_invTextureSize", 3))
@@ -1042,7 +1076,7 @@ void Shader::bindTextures() const
         glCheck(glUniform1i(it->first, index));
         glCheck(glActiveTexture(GL_TEXTURE0 + static_cast<GLenum>(index)));
 
-        it->second->bind();
+        it->second.texture->bind();
         ++it;
     }
 
@@ -1052,6 +1086,23 @@ void Shader::bindTextures() const
     // Bind the special `CurrentTexture` sampler to texture unit 0, if set
     if (m_impl->currentTexture != -1)
         glCheck(glUniform1i(m_impl->currentTexture, 0));
+}
+
+
+////////////////////////////////////////////////////////////
+void Shader::renewBindIdIfTexturesChanged() const
+{
+    bool changed = false;
+
+    for (auto& [location, uniform] : m_impl->textures)
+        if (uniform.cacheId != uniform.texture->m_cacheId)
+        {
+            uniform.cacheId = uniform.texture->m_cacheId;
+            changed         = true;
+        }
+
+    if (changed)
+        m_bindId = nextBindId.fetchAddRelaxed(1u);
 }
 
 } // namespace za

@@ -32,9 +32,10 @@
 
 #include "Zancle/Audio/SoundFileReaderMp3.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/InputStream.hpp"
+#include "Zancle/IO/InputStreamUtils.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
 
@@ -49,7 +50,7 @@ namespace
 [[nodiscard]] za::SizeT readCallback(void* ptr, za::SizeT size, void* data)
 {
     auto* stream = static_cast<za::InputStream*>(data);
-    return stream->read(ptr, size).valueOr(static_cast<za::SizeT>(-1));
+    return za::priv::readFully(*stream, ptr, size).valueOr(static_cast<za::SizeT>(-1));
 }
 
 
@@ -89,7 +90,7 @@ bool SoundFileReaderMp3::check(InputStream& stream)
 {
     za::U8 header[10];
 
-    if (za::Optional readResult = stream.read(header, sizeof(header));
+    if (za::Optional readResult = readFully(stream, header, sizeof(header));
         !readResult.hasValue() || *readResult != sizeof(header))
         return false;
 

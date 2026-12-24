@@ -12,12 +12,7 @@ if(WIN32)
     else()
         message(FATAL_ERROR "Unsupported architecture")
     endif()
-elseif(ANDROID)
-    set(ZA_OS_ANDROID 1)
-    set(ZA_OS_UNIX 1)
-elseif(IOS)
-    set(ZA_OS_IOS 1)
-elseif(APPLE)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin") # not `APPLE`, which includes iOS
     set(ZA_OS_MACOS 1)
 elseif(EMSCRIPTEN)
     message(STATUS "Detected Emscripten")
@@ -49,8 +44,6 @@ elseif(EMSCRIPTEN)
         $<$<CONFIG:RelWithDebInfo>:${ZA_EMSCRIPTEN_TARGET_COMPILE_OPTIONS_RELWITHDEBINFO}>
 
         -pthread     # Enable threading support
-
-        --shell-file=${CMAKE_SOURCE_DIR}/emscripten/shell.html
     )
 
     # -sEXCEPTION_STACK_TRACES=1 # Exceptions will contain stack traces and uncaught exceptions will display stack traces
@@ -108,7 +101,7 @@ elseif(EMSCRIPTEN)
         -sPTHREAD_POOL_SIZE_STRICT=0        # Allow thread pool to grow indefinitely
 
         # Raise `Error.stackTraceLimit` so Zancle's `printStackTrace` shows full chains
-        --pre-js=${CMAKE_SOURCE_DIR}/emscripten/pre.js
+        --pre-js=${PROJECT_SOURCE_DIR}/emscripten/pre.js
 
         -Wno-limited-postlink-optimizations # warning: running limited binaryen optimizations because DWARF info requested (or indirectly required)
         -Wno-pthreads-mem-growth            # warning: -pthread + ALLOW_MEMORY_GROWTH may run non-wasm code slowly, see https://github.com/WebAssembly/design/issues/1271
@@ -130,12 +123,11 @@ elseif(EMSCRIPTEN)
 
         --emrun                             # Add native support for `emrun` (I/O capture)
 
-        --shell-file=${CMAKE_SOURCE_DIR}/emscripten/shell.html
+        --shell-file=${PROJECT_SOURCE_DIR}/emscripten/shell.html
     )
 
 elseif(LINUX)
     set(ZA_OS_LINUX 1)
-    set(ZA_OS_UNIX 1)
 elseif(BSD)
     if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD" OR CMAKE_SYSTEM_NAME STREQUAL "kFreeBSD")
         set(ZA_OS_FREEBSD 1)
@@ -153,10 +145,10 @@ else()
 endif()
 
 # Default for the ZA_OPENGL_ES build option (the option itself is declared in
-# the top-level CMakeLists.txt under ZA_BUILD_WINDOW so the user can still
-# override it via -DZA_OPENGL_ES=ON/OFF on the cmake command line).
+# the top-level CMakeLists.txt so the user can still override it via
+# -DZA_OPENGL_ES=ON/OFF on the cmake command line).
 if(NOT DEFINED ZA_OPENGL_ES_DEFAULT)
-    if(ZA_OS_ANDROID OR ZA_OS_IOS OR ZA_OS_EMSCRIPTEN)
+    if(ZA_OS_EMSCRIPTEN)
         set(ZA_OPENGL_ES_DEFAULT ON)
     else()
         set(ZA_OPENGL_ES_DEFAULT OFF)
@@ -175,13 +167,8 @@ if(MSVC)
     endif()
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(ZA_COMPILER_CLANG 1)
-
-    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" "-v" OUTPUT_VARIABLE CLANG_COMPILER_VERSION ERROR_VARIABLE CLANG_COMPILER_VERSION)
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     set(ZA_COMPILER_GCC 1)
-
-    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" "-v" OUTPUT_VARIABLE GCC_COMPILER_VERSION ERROR_VARIABLE GCC_COMPILER_VERSION)
-    string(REGEX MATCHALL ".*(tdm[64]*-[1-9]).*" ZA_COMPILER_GCC_TDM "${GCC_COMPILER_VERSION}")
 else()
     message(WARNING "Unrecognized compiler: ${CMAKE_CXX_COMPILER_ID}. Use at your own risk.")
 endif()

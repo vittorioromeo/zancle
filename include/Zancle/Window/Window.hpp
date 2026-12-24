@@ -189,10 +189,7 @@ public:
     ///        impl
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit Window(za::PassKey<Window>&&,
-                                  WindowBase&&    windowBase,
-                                  const Settings& windowSettings,
-                                  unsigned int    bitsPerPixel);
+    [[nodiscard]] explicit Window(za::PassKey<Window>&&, WindowBase&& windowBase, const Settings& windowSettings);
 
 protected:
     [[nodiscard]] bool isMovedFrom() const;

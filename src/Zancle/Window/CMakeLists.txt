@@ -12,6 +12,11 @@ set(SDL_EXAMPLES OFF)
 
 set(SDL_CCACHE ON)
 
+# Users of the static libraries link SDL too, the shared zancle-window contains it
+if(NOT BUILD_SHARED_LIBS)
+    set(SDL_INSTALL ON)
+endif()
+
 set(SDL_AUDIO OFF)
 set(SDL_CAMERA OFF)
 set(SDL_DIALOG OFF)
@@ -28,17 +33,30 @@ set(SDL_SENSOR OFF)
 set(SDL_STORAGE OFF)
 set(SDL_TRAY OFF)
 
-if(EXISTS "${PROJECT_SOURCE_DIR}/../SDL/CMakeLists.txt")
-    message(STATUS "Found local SDL dependency. Adding it from ../SDL.")
-    add_subdirectory("${PROJECT_SOURCE_DIR}/../SDL" sdl SYSTEM)
-else()
+# The environment variable of the same name is the default, so that it can be set once for all build folders
+set(ZA_SDL_SOURCE_DIR "$ENV{ZA_SDL_SOURCE_DIR}" CACHE PATH "Folder with the SDL sources to build, empty to download the version that Zancle is tested with")
+if(ZA_SDL_SOURCE_DIR)
+    file(TO_CMAKE_PATH "${ZA_SDL_SOURCE_DIR}" CPM_sdl_SOURCE)
+endif()
+
+block(PROPAGATE sdl_SOURCE_DIR sdl_ADDED)
+    # This SDL can only do what Zancle needs. Install it to a folder of its own, where it does not replace a complete
+    # one and other programs do not find it.
+    set(CMAKE_INSTALL_LIBDIR "${CMAKE_INSTALL_LIBDIR}/zancle")
+    set(CMAKE_INSTALL_INCLUDEDIR "${CMAKE_INSTALL_LIBDIR}/include")
+    set(SDL_INSTALL_CMAKEDIR_ROOT "${CMAKE_INSTALL_LIBDIR}/cmake/SDL3")
+    set(CMAKE_POLICY_DEFAULT_CMP0126 NEW) # SDL would replace the variable above by its default
+
     CPMAddPackage(
         NAME sdl
         GITHUB_REPOSITORY vittorioromeo/SDL
         GIT_TAG 6b010e2856c98ab6743d9dc6244cffd987151c32
         SYSTEM TRUE
     )
-endif()
+endblock()
+
+get_directory_property(sdl_version DIRECTORY "${sdl_SOURCE_DIR}" DEFINITION SDL3_VERSION)
+message(STATUS "Using SDL ${sdl_version} from ${sdl_SOURCE_DIR}")
 
 if (TARGET SDL3-static)
     get_property(sdl3_include_dirs TARGET SDL3-static PROPERTY INTERFACE_INCLUDE_DIRECTORIES)
@@ -46,6 +64,11 @@ if (TARGET SDL3-static)
     target_compile_options(SDL3-static PRIVATE "-w" "-pthread")
     set_target_properties(SDL3-static PROPERTIES UNITY_BUILD OFF)
     target_link_libraries(SDL3-static PRIVATE Threads::Threads)
+
+    # Debug and Release can be installed to the same folder, as for the other bundled libraries
+    if(sdl_ADDED)
+        set_target_properties(SDL3-static PROPERTIES DEBUG_POSTFIX d)
+    endif()
 
     # Linked into the shared zancle-window
     if(BUILD_SHARED_LIBS)
@@ -67,29 +90,7 @@ endif()
 if(ZA_OS_WINDOWS)
     set(PLATFORM_SRC
         ${SRCROOT}/Win32/Utils.hpp
-        ${SRCROOT}/Win32/Win32ImplUnity.cpp
-    )
-elseif(ZA_OS_IOS)
-    enable_language(OBJCXX)
-    set(PLATFORM_SRC
-        ${SRCROOT}/iOS/SensorImpl.mm
-        ${SRCROOT}/iOS/SensorImpl.hpp
-        ${SRCROOT}/iOS/ObjCType.hpp
-        ${SRCROOT}/iOS/SFAppDelegate.hpp
-        ${SRCROOT}/iOS/SFAppDelegate.mm
-        ${SRCROOT}/iOS/SFView.hpp
-        ${SRCROOT}/iOS/SFView.mm
-        ${SRCROOT}/iOS/SFViewController.hpp
-        ${SRCROOT}/iOS/SFViewController.mm
-        ${SRCROOT}/iOS/SFMain.hpp
-        ${SRCROOT}/iOS/SFMain.mm
-    )
-elseif(ZA_OS_ANDROID)
-    set(PLATFORM_SRC
-        ${SRCROOT}/Android/SensorImpl.cpp
-        ${SRCROOT}/Android/SensorImpl.hpp
-        ${SRCROOT}/EGL/EGLContext.cpp
-        ${SRCROOT}/EGL/EGLContext.hpp
+        ${SRCROOT}/Win32/Utils.cpp
     )
 endif()
 
@@ -98,18 +99,16 @@ zancle_add_library(Window
                  SOURCES ${SRC} ${PLATFORM_SRC}
                  DEPENDENCIES "Dependencies.cmake.in")
 
-# DRM libraries
-if(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    if(ZA_USE_DRM)
-        find_package(DRM REQUIRED)
-        find_package(GBM REQUIRED)
-        target_link_libraries(zancle-window PRIVATE DRM::DRM GBM::GBM)
-    endif()
+# The installed zancle-window can only refer to SDL if that is installed too. It is not if zancle-window is a shared
+# library, which contains it, or if a parent project added SDL without installing it.
+get_directory_property(is_sdl_installed DIRECTORY "${sdl_SOURCE_DIR}" DEFINITION SDL_INSTALL)
+if(is_sdl_installed)
+    set(sdl_library SDL3::SDL3)
+else()
+    set(sdl_library $<BUILD_INTERFACE:SDL3::SDL3>)
 endif()
 
-
-# SDL3
-target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE $<BUILD_INTERFACE:SDL3::SDL3> Zancle::GLUtils)
+target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE ${sdl_library} Zancle::GLUtils)
 
 
 target_link_libraries(zancle-window PRIVATE $<BUILD_INTERFACE:zancle-glad-headers>)
@@ -126,36 +125,8 @@ target_include_directories(zancle-window SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/e
 # GL backend comes from cmake/PlatformLibs.cmake.
 target_link_libraries(zancle-window PRIVATE ${ZA_GL_BACKEND_LIBS})
 
-if(ZA_OS_WINDOWS AND NOT ZA_COMPILER_MSVC)
-    include(CheckIncludeFileCXX)
-    check_include_file_cxx(dinput.h DINPUT_H_FOUND)
-    if(NOT DINPUT_H_FOUND)
-        target_include_directories(zancle-window SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/extlibs/headers/mingw")
-    endif()
-endif()
-
-if(ZA_OS_LINUX)
-    find_package(UDev REQUIRED)
-    target_link_libraries(zancle-window PRIVATE UDev::UDev dl)
-elseif(ZA_OS_WINDOWS)
+if(ZA_OS_WINDOWS)
     target_link_libraries(zancle-window PRIVATE ${ZA_WINDOWS_GL_LIBS})
-elseif(ZA_OS_FREEBSD)
-    target_link_libraries(zancle-window PRIVATE usbhid)
 elseif(ZA_OS_MACOS)
     target_link_libraries(zancle-window PRIVATE ${ZA_APPLE_FRAMEWORK_LIBS})
-elseif(ZA_OS_IOS)
-    target_link_libraries(zancle-window PUBLIC ${ZA_APPLE_FRAMEWORK_LIBS})
-elseif(ZA_OS_ANDROID)
-    target_link_libraries(zancle-window PRIVATE android)
-endif()
-
-# on some platforms (e.g. Raspberry Pi 3 armhf), GCC requires linking libatomic to use <atomic> features
-# that aren't supported by native CPU instructions (64-bit atomic operations on 32-bit architecture)
-if(ZA_COMPILER_GCC)
-    include(CheckCXXSourceCompiles)
-    check_cxx_source_compiles("#include <atomic>
-        int main(){std::atomic_ullong x(1); return x.fetch_add(1);}" ATOMIC_TEST)
-    if(NOT ATOMIC_TEST)
-        target_link_libraries(zancle-window PRIVATE atomic)
-    endif()
 endif()

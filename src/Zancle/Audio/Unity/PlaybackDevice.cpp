@@ -12,10 +12,10 @@
 #include "Zancle/Audio/PlaybackDeviceHandle.hpp"
 #include "Zancle/Audio/Priv/MiniaudioUtils.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Vec3.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Math/Clamp.hpp"
 
@@ -158,7 +158,7 @@ PlaybackDevice::~PlaybackDevice() = default;
 {
     ma_engine* engine = &m_impl->maEngine;
 
-    // Set master volume, position, velocity, cone and world up vec
+    // Set master volume, position, direction, velocity, cone and world up vec
     if (const ma_result result = ma_device_set_master_volume(ma_engine_get_device(engine), listener.volume);
         result != MA_SUCCESS)
     {
@@ -167,6 +167,7 @@ PlaybackDevice::~PlaybackDevice() = default;
     }
 
     ma_engine_listener_set_position(engine, 0, listener.position.x, listener.position.y, listener.position.z);
+    ma_engine_listener_set_direction(engine, 0, listener.direction.x, listener.direction.y, listener.direction.z);
     ma_engine_listener_set_velocity(engine, 0, listener.velocity.x, listener.velocity.y, listener.velocity.z);
 
     ma_engine_listener_set_cone(engine,

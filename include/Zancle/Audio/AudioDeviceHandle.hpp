@@ -137,22 +137,6 @@ public:
     ////////////////////////////////////////////////////////////
     [[nodiscard]] explicit AudioDeviceHandle(za::PassKey<AudioContext>&&, const void* maDeviceInfo);
 
-    ////////////////////////////////////////////////////////////
-    /// \private
-    ///
-    /// \brief Create a device handle from miniaudio device info (passkey)
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit AudioDeviceHandle(za::PassKey<PlaybackDevice>&&, const void* maDeviceInfo);
-
-    ////////////////////////////////////////////////////////////
-    /// \private
-    ///
-    /// \brief Create a device handle from miniaudio device info (passkey)
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit AudioDeviceHandle(za::PassKey<CaptureDevice>&&, const void* maDeviceInfo);
-
 private:
     struct Impl;
     za::InPlacePImpl<Impl, 1792> m_impl; //!< Implementation details

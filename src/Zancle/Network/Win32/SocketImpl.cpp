@@ -7,36 +7,51 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Network/SocketImpl.hpp"
 
+#include "Zancle/Concurrency/Thread.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
+
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/WindowsHeader.hpp"
 
+// clang-format off
 #include <winsock2.h>
+#include <mswsock.h> // does not include `winsock2.h`, which it needs
 #include <ws2tcpip.h>
+// clang-format on
 
 
 namespace
 {
 ////////////////////////////////////////////////////////////
-// Windows needs some initialization and cleanup to get
-// sockets working properly... so let's create a class that will
-// do it automatically
+// Windows needs some initialization to get sockets working.
+// Every function that needs it and can be the first one that
+// is used calls this: static objects can already use sockets
+// before the ones of this file are initialized. For the same
+// reason there is no cleanup, they can also use them until
+// the end.
 ////////////////////////////////////////////////////////////
-struct SocketInitializer
+void ensureWinsockStarted()
 {
-    SocketInitializer()
-    {
-        WSADATA init;
-        WSAStartup(MAKEWORD(2, 2), &init);
-    }
+    WSADATA init;
 
-    ~SocketInitializer()
-    {
-        WSACleanup();
-    }
-} globalInitializer;
+    [[maybe_unused]] static const int result = WSAStartup(MAKEWORD(2, 2), &init);
+}
+
+
+////////////////////////////////////////////////////////////
+// Unlike `getpeername`, this is false during a non-blocking connection attempt
+[[nodiscard]] bool isConnected(SOCKET handle)
+{
+    DWORD seconds = 0;
+    int   length  = sizeof(seconds);
+    getsockopt(handle, SOL_SOCKET, SO_CONNECT_TIME, reinterpret_cast<char*>(&seconds), &length);
+
+    return seconds != 0xFF'FF'FF'FF;
+}
 } // namespace
 
 
@@ -140,13 +155,6 @@ za::U32 SocketImpl::inaddrAny()
 
 
 ////////////////////////////////////////////////////////////
-za::U32 SocketImpl::inaddrLoopback()
-{
-    return INADDR_LOOPBACK;
-}
-
-
-////////////////////////////////////////////////////////////
 SocketHandle SocketImpl::accept(SocketHandle handle, SockAddrIn& address, AddrLength& length)
 {
     return ::accept(handle, reinterpret_cast<sockaddr*>(&*address.m_impl), &length);
@@ -224,20 +232,32 @@ NetworkShort SocketImpl::hostToNetwork(NetworkShort hostshort)
 
 
 ////////////////////////////////////////////////////////////
-int SocketImpl::select(SocketHandle handle, long long timeoutUs)
+bool SocketImpl::waitForConnection(SocketHandle handle, long long timeoutUs)
 {
-    // Setup the selector
-    fd_set selector;
-    FD_ZERO(&selector);
-    FD_SET(handle, &selector);
+    // A successful attempt makes the socket writable, a failed one is only reported in the exception set
+    fd_set writeSet;
+    FD_ZERO(&writeSet);
+    FD_SET(handle, &writeSet);
+
+    fd_set exceptSet = writeSet;
 
     // Setup the timeout
     timeval time{};
     time.tv_sec  = static_cast<long>(timeoutUs / 1'000'000);
     time.tv_usec = static_cast<int>(timeoutUs % 1'000'000);
 
-    // Wait for something to write on our socket (which means that the connection request has returned)
-    return ::select(static_cast<int>(handle + 1), nullptr, &selector, nullptr, &time);
+    if (::select(0, nullptr, &writeSet, &exceptSet, &time) <= 0)
+        return false;
+
+    if (!FD_ISSET(handle, &exceptSet))
+        return true;
+
+    int error  = 0;
+    int length = sizeof(error);
+    if (getsockopt(handle, SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&error), &length) != -1)
+        WSASetLastError(error);
+
+    return false;
 }
 
 
@@ -267,6 +287,7 @@ SocketImpl::Ipv4StringBuffer SocketImpl::addrToString(za::U32 netLong)
 ////////////////////////////////////////////////////////////
 SocketHandle SocketImpl::tcpSocket()
 {
+    ensureWinsockStarted();
     return ::socket(PF_INET, SOCK_STREAM, 0);
 }
 
@@ -274,6 +295,7 @@ SocketHandle SocketImpl::tcpSocket()
 ////////////////////////////////////////////////////////////
 SocketHandle SocketImpl::udpSocket()
 {
+    ensureWinsockStarted();
     return ::socket(PF_INET, SOCK_DGRAM, 0);
 }
 
@@ -283,18 +305,6 @@ bool SocketImpl::disableNagle(SocketHandle handle)
 {
     int yes = 1;
     return setsockopt(handle, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<char*>(&yes), sizeof(yes)) != -1;
-}
-
-
-////////////////////////////////////////////////////////////
-bool SocketImpl::disableSigpipe([[maybe_unused]] SocketHandle handle)
-{
-#ifdef ZA_SYSTEM_MACOS
-    int yes = 1;
-    return setsockopt(handle, SOL_SOCKET, SO_NOSIGPIPE, reinterpret_cast<char*>(&yes), sizeof(yes)) != -1;
-#else
-    return true;
-#endif
 }
 
 
@@ -337,6 +347,8 @@ NetworkSSizeT SocketImpl::recvFrom(SocketHandle handle, char* buf, SocketImpl::S
 ////////////////////////////////////////////////////////////
 za::Optional<NetworkLong> SocketImpl::convertToHostname(const char* address)
 {
+    ensureWinsockStarted();
+
     addrinfo hints{}; // Zero-initialize
     hints.ai_family = AF_INET;
 
@@ -394,16 +406,35 @@ void SocketImpl::fdSet(SocketHandle handle, FDSet& fdSet)
 ////////////////////////////////////////////////////////////
 int SocketImpl::select(int nfds, FDSet* readfds, FDSet* writefds, FDSet* exceptfds, long long timeoutUs)
 {
+    auto& readSet   = *static_cast<fd_set*>(readfds->asPtr());
+    auto& writeSet  = *static_cast<fd_set*>(writefds->asPtr());
+    auto& exceptSet = *static_cast<fd_set*>(exceptfds->asPtr());
+
+    // Without any socket, Winsock fails at once instead of waiting
+    if (timeoutUs > 0 && readSet.fd_count == 0 && writeSet.fd_count == 0)
+    {
+        ThisThread::sleepFor(microseconds(timeoutUs));
+        return 0;
+    }
+
+    // Winsock reports a failed connection attempt only in the exception set, the other systems report it as writable.
+    // Leave the connected sockets out: this set also reports urgent data, which nobody reads.
+    for (u_int i = 0; i < writeSet.fd_count; ++i)
+        if (!isConnected(writeSet.fd_array[i]))
+            FD_SET(writeSet.fd_array[i], &exceptSet);
+
     // Setup the timeout
     timeval time{};
     time.tv_sec  = static_cast<long>(timeoutUs / 1'000'000);
     time.tv_usec = static_cast<int>(timeoutUs % 1'000'000);
 
-    return ::select(nfds,
-                    static_cast<fd_set*>(readfds->asPtr()),
-                    static_cast<fd_set*>(writefds->asPtr()),
-                    static_cast<fd_set*>(exceptfds->asPtr()),
-                    timeoutUs == 0ll ? nullptr : &time);
+    const int result = ::select(nfds, &readSet, &writeSet, &exceptSet, timeoutUs == 0ll ? nullptr : &time);
+
+    if (result > 0)
+        for (u_int i = 0; i < exceptSet.fd_count; ++i)
+            FD_SET(exceptSet.fd_array[i], &writeSet);
+
+    return result;
 }
 
 

@@ -14,13 +14,13 @@
 #include "Tst/Tst.hpp"
 #include "WindowUtil.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/IO/FileInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/String/String.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/Trait/IsCopyAssignable.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
@@ -63,7 +63,7 @@ TEST_CASE("[Graphics] za::Font" * tst::skip(skipDisplayTests))
                 const auto& glyph = font.getGlyph(0x45, 16, false, /* outlineThickness */ 0.f);
                 CHECK(glyph.advance == 9);
                 CHECK(glyph.bounds == za::Rect2f({0, -12}, {8, 12}));
-                CHECK(glyph.textureRect == za::Rect2f({2, 2}, {8, 12}));
+                CHECK(glyph.textureRect == za::Rect2f({6, 2}, {8, 12}));
                 CHECK(font.hasGlyph(0x41));
                 CHECK(font.hasGlyph(0xC0));
                 CHECK(font.getKerning(0x41, 0x42, 12, false) == -1);
@@ -98,7 +98,7 @@ TEST_CASE("[Graphics] za::Font" * tst::skip(skipDisplayTests))
             const auto& glyph = font.getGlyph(0x45, 16, false, /* outlineThickness */ 0.f);
             CHECK(glyph.advance == 9);
             CHECK(glyph.bounds == za::Rect2f({0, -12}, {8, 12}));
-            CHECK(glyph.textureRect == za::Rect2f({2, 2}, {8, 12}));
+            CHECK(glyph.textureRect == za::Rect2f({6, 2}, {8, 12}));
             CHECK(font.hasGlyph(0x41));
             CHECK(font.hasGlyph(0xC0));
             CHECK(font.getKerning(0x41, 0x42, 12, false) == -1);
@@ -123,7 +123,7 @@ TEST_CASE("[Graphics] za::Font" * tst::skip(skipDisplayTests))
         const auto& glyph = font.getGlyph(0x45, 16, false, /* outlineThickness */ 0.f);
         CHECK(glyph.advance == 9);
         CHECK(glyph.bounds == za::Rect2f({0, -12}, {8, 12}));
-        CHECK(glyph.textureRect == za::Rect2f({2, 2}, {8, 12}));
+        CHECK(glyph.textureRect == za::Rect2f({6, 2}, {8, 12}));
         CHECK(font.hasGlyph(0x41));
         CHECK(font.hasGlyph(0xC0));
         CHECK(font.getKerning(0x41, 0x42, 12, false) == -1);

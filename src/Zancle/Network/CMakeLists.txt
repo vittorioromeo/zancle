@@ -27,8 +27,6 @@ endif()
 
 # use a block to scope option variables we have to set
 block()
-    include(FetchContent)
-
     set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
     set(BUILD_SHARED_LIBS OFF)
     set(ENABLE_TESTING OFF)
@@ -37,18 +35,34 @@ block()
     set(MBEDTLS_FATAL_WARNINGS OFF)
     set(GEN_FILES OFF)
 
-    # TODO P0: change to use CPM
-    FetchContent_Declare(MbedTLS
-        URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.5/mbedtls-3.6.5.tar.bz2
+    set(mbedtls_version 3.6.5)
+    set(mbedtls_patch_script ${PROJECT_SOURCE_DIR}/tools/mbedtls/PatchMbedTLS.cmake)
+
+    # The cache contains the patched files, so another script needs another folder
+    file(SHA256 ${mbedtls_patch_script} mbedtls_patch_hash)
+    string(SUBSTRING ${mbedtls_patch_hash} 0 8 mbedtls_patch_hash)
+    set(mbedtls_cache_key ${mbedtls_version}-${mbedtls_patch_hash})
+
+    # A failed download of an archive leaves an empty folder in the cache, which CPM takes for the package next time
+    set(mbedtls_cache_dir "${CPM_SOURCE_CACHE}/mbedtls/${mbedtls_cache_key}")
+    if(CPM_SOURCE_CACHE AND EXISTS "${mbedtls_cache_dir}" AND NOT EXISTS "${mbedtls_cache_dir}/CMakeLists.txt")
+        file(REMOVE_RECURSE "${mbedtls_cache_dir}")
+    endif()
+
+    CPMAddPackage(
+        NAME mbedtls
+        CUSTOM_CACHE_KEY ${mbedtls_cache_key}
+        URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-${mbedtls_version}/mbedtls-${mbedtls_version}.tar.bz2
         URL_HASH SHA256=4a11f1777bb95bf4ad96721cac945a26e04bf19f57d905f241fe77ebeddf46d8
         DOWNLOAD_NO_PROGRESS ON
+        SYSTEM TRUE
         # patch out parts we don't want of the MbedTLS CMake configuration and write to configuration files
         # - disable building 3rdparty targets
         # - add CMAKE_DEBUG_POSTFIX
         # - configure mbedtls_config.h
         # - provide threading_alt.h
-        PATCH_COMMAND ${CMAKE_COMMAND} -DMBEDTLS_DIR=${FETCHCONTENT_BASE_DIR}/mbedtls-src -P ${PROJECT_SOURCE_DIR}/tools/mbedtls/PatchMbedTLS.cmake)
-    FetchContent_MakeAvailable(MbedTLS)
+        PATCH_COMMAND ${CMAKE_COMMAND} -DMBEDTLS_DIR=. -P ${mbedtls_patch_script}
+    )
 endblock()
 
 zancle_tame_thirdparty(TARGETS mbedtls mbedcrypto mbedx509)

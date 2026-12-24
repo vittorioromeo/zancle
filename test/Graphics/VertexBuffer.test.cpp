@@ -5,6 +5,7 @@
 // Other 1st party headers
 #include "GraphicsUtil.hpp"
 #include "Tst/Tst.hpp"
+#include "WindowUtil.hpp"
 
 #include "Zancle/Graphics/PrimitiveType.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
@@ -18,8 +19,7 @@
 #include "Zancle/Trait/IsNothrowSwappable.hpp"
 
 
-// Skip these tests with [.display] because they produce flakey failures in CI when using xvfb-run
-TEST_CASE("[Graphics] za::VertexBuffer", "[.display]")
+TEST_CASE("[Graphics] za::VertexBuffer" * tst::skip(skipDisplayTests))
 {
     [[maybe_unused]] auto& graphicsContext = TST_CASE_SHARED(za::GraphicsContext::create().value());
 

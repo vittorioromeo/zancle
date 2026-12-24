@@ -6,10 +6,10 @@
 #include "Zancle/Concurrency/Thread.hpp"
 #include "Zancle/Concurrency/ThreadPool.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -92,7 +92,7 @@ void nest(za::ThreadPool& pool, za::ParallelForSlots& slots, const int depth, za
 
 ////////////////////////////////////////////////////////////
 // Deterministic pseudo-random sequence (no shared state between threads)
-[[nodiscard]] za::SizeT nextRandom(za::SizeT& state)
+[[nodiscard]] za::SizeT nextRandom(za::U64& state)
 {
     state = state * 6'364'136'223'846'793'005ull + 1'442'695'040'888'963'407ull;
     return static_cast<za::SizeT>(state >> 33u);
@@ -474,7 +474,7 @@ TEST_CASE("[Base] ParallelFor.hpp - stress")
         for (za::SizeT t = 0u; t < 4u; ++t)
             callers.emplaceBack([&, t]
             {
-                za::SizeT rng = t + 1u;
+                za::U64 rng = t + 1u;
 
                 for (int round = 0; round < 300; ++round)
                 {

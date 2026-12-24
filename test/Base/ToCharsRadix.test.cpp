@@ -193,9 +193,10 @@ namespace
 namespace ToCharsRadixShiftTest // for unity builds
 {
 ////////////////////////////////////////////////////////////
-// `__extension__`: 128-bit integers are a GCC/Clang extension (avoids `-Wpedantic`)
-__extension__ using I128 = __int128;
+// `__extension__`: 128-bit integers are a GCC/Clang extension (avoids `-Wpedantic`), missing on 32-bit x86
+#ifdef __SIZEOF_INT128__
 __extension__ using U128 = unsigned __int128;
+#endif
 
 
 ////////////////////////////////////////////////////////////
@@ -242,6 +243,8 @@ TEST_CASE("[Base] toCharsRadix widest values and buffer limits")
     {
         STATIC_CHECK(ToCharsRadixShiftTest::CanFormatRadix<za::U64>);
         STATIC_CHECK(!ToCharsRadixShiftTest::CanFormatRadix<bool>);
+#ifdef __SIZEOF_INT128__
         STATIC_CHECK(!ToCharsRadixShiftTest::CanFormatRadix<ToCharsRadixShiftTest::U128>);
+#endif
     }
 }

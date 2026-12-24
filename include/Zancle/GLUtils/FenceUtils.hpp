@@ -22,28 +22,14 @@ namespace za::priv
 ///
 /// Requires a current GL context with `GL_ARB_sync` (core in GL 3.2+ / ES 3.0+).
 ///
-/// The caller owns the returned handle and must eventually release it via
-/// `deleteFenceIfNeeded`, `tryWaitOnFence` (on success), or `waitOnFence`
-/// (on success). Leaking a fence leaks a driver-side sync object.
+/// The returned object owns the driver-side sync object and releases it when
+/// it is destroyed; `tryWaitOnFence` (on success), `waitOnFence` and
+/// `GLFenceSync::reset` release it earlier.
 ///
 /// \return A non-null owning fence object. Aborts on failure.
 ///
 ////////////////////////////////////////////////////////////
 [[nodiscard]] ZA_GLUTILS_API GLFenceSync makeFence(); // NOLINT(readability-redundant-declaration)
-
-////////////////////////////////////////////////////////////
-/// \brief Destroy a fence and null out the caller's handle
-///
-/// If `fence` is null, this is a no-op. Otherwise the underlying sync object
-/// is released via `glDeleteSync` and `fence` is set to `nullptr`, so the
-/// same handle can be safely passed again.
-///
-/// Safe to call regardless of whether the fence has been signaled.
-///
-/// \param fence Handle to destroy; nulled on return.
-///
-////////////////////////////////////////////////////////////
-ZA_GLUTILS_API void deleteFenceIfNeeded(GLFenceSync& fence) noexcept;
 
 ////////////////////////////////////////////////////////////
 /// \brief Non-blocking poll of a GPU fence

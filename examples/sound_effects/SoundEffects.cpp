@@ -32,29 +32,27 @@
 #include "Zancle/Window/Keyboard.hpp"
 #include "Zancle/Window/Mouse.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/IO/IO.hpp"
+#include "Zancle/IO/Path.hpp"
+
 #include "Zancle/Err/FmtPath.hpp"
 
 #include "Zancle/Fmt/Fmt.hpp"
 #include "Zancle/Fmt/FmtNumeric.hpp"
 
-#include "Zancle/IO/IO.hpp"
-#include "Zancle/IO/Path.hpp"
-
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/ToString.hpp"
 #include "Zancle/String/Utf8String.hpp"
-
-#include "Zancle/Chrono/Clock.hpp"
-#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Container/Array.hpp"
 #include "Zancle/Container/InPlaceVector.hpp"
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
@@ -65,6 +63,8 @@
 #include "Zancle/Math/Pow.hpp"
 #include "Zancle/Math/Sin.hpp"
 #include "Zancle/Math/Tan.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/IntTypes.hpp"
@@ -78,15 +78,6 @@ namespace
 {
 constexpr auto windowWidth  = 800u;
 constexpr auto windowHeight = 600u;
-
-za::Path resourcesDir()
-{
-#ifdef ZA_SYSTEM_IOS
-    return "";
-#else
-    return "resources";
-#endif
-}
 
 
 ////////////////////////////////////////////////////////////
@@ -1123,10 +1114,10 @@ int main()
     auto windowView = computeAspectRatioAwareView(window.getSize().toVec2f(), windowSize);
 
     // Load the application font and pass it to the Effect class
-    const auto font = za::Font::openFromFile(resourcesDir() / "tuffy.ttf").value();
+    const auto font = za::Font::openFromFile("resources/tuffy.ttf").value();
 
     // Exit early if music file not found
-    const auto musicPath = resourcesDir() / "doodle_pop.ogg";
+    const za::Path musicPath = "resources/doodle_pop.ogg";
     if (!musicPath.exists())
     {
         za::printErrLn("Music file '{}' not found, aborting", musicPath);
@@ -1186,7 +1177,7 @@ int main()
     effects[current]->start(getCurrentPlaybackDevice(), musicReader);
 
     // Create the messages background
-    const auto textBackgroundTexture = za::Texture::loadFromFile(resourcesDir() / "text-background.png").value();
+    const auto textBackgroundTexture = za::Texture::loadFromFile("resources/text-background.png").value();
 
     // Create the description text
     za::Text description(font,

@@ -111,8 +111,18 @@ TEST_CASE("[Graphics] za::ConvexShape")
         convex.setPoint(0, {-100'000.f, 0.f});
         convex.setPoint(1, {100'000.f, 0.f});
         convex.setPoint(2, {100'000.f, 0.000001f});
-        CHECK(convex.getGeometricCenter().x == tst::Approx(100'000. / 3.).margin(1e-2));
+        CHECK(convex.getGeometricCenter().x == tst::Approx(100'000. / 3.).margin(2e-2)); // 5 times the precision of `float`
         CHECK(convex.getGeometricCenter().y == tst::Approx(0).margin(1e-5));
+    }
+
+    SECTION("Geometric center for points far away from the origin")
+    {
+        za::ConvexShape convex{{.pointCount = 4u}};
+        convex.setPoint(0, {10'000.f, 20'000.f});
+        convex.setPoint(1, {10'010.f, 20'000.f});
+        convex.setPoint(2, {10'010.f, 20'010.f});
+        convex.setPoint(3, {10'000.f, 20'010.f});
+        CHECK(convex.getGeometricCenter() == Approx(za::Vec2f(10'005.f, 20'005.f)));
     }
 
     SECTION("Geometric center for aligned points")

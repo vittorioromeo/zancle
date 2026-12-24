@@ -266,20 +266,56 @@ private:
 
 
     ////////////////////////////////////////////////////////////
+    // For code instantiated once per alternative: inlining `destroyCurrent`, which has a branch per alternative,
+    // into each instance would make compile time and code size quadratic
+    [[gnu::noinline]] void destroyCurrentOutOfLine() noexcept
+    {
+        destroyCurrent();
+    }
+
+
+    ////////////////////////////////////////////////////////////
+    // Destroys the active alternative and makes alternative `I` a copy of `x`. `x` may live inside the
+    // active alternative (e.g. in a vector held by it), so it is copied to the stack before destroying that.
+    template <SizeT I, typename T>
+    [[gnu::always_inline]] void replaceWithCopy(T& x)
+    {
+        using Type = ZA_VARIANT_NTH_TYPE(I);
+
+        if constexpr (isMoveConstructible<Type>)
+        {
+            Type copy(x);
+            destroyCurrentOutOfLine();
+            ZA_PLACEMENT_NEW(m_buffer) Type(static_cast<Type&&>(copy));
+        }
+        else // cannot be moved into place after being copied
+        {
+            destroyCurrentOutOfLine();
+            ZA_PLACEMENT_NEW(m_buffer) Type(x);
+        }
+
+        m_index = static_cast<DiscriminatorType>(I);
+    }
+
+
+    ////////////////////////////////////////////////////////////
     // Each of the three recursive helpers below is a single static function
     // template that perfect-forwards `self`. `bufferAs` is itself a
     // deducing-this template, so `static_cast<Self&&>(self).bufferAs<T>()`
     // propagates the cvref onto the returned reference automatically. The
     // unchecked `bufferAs` is used as the index was just compared.
+    // Statements, not `?:`, which would convert every result to the common
+    // type of all of them before `R`.
     ////////////////////////////////////////////////////////////
     template <SizeT I, typename R, typename Self, typename Visitor>
     [[nodiscard, gnu::always_inline]] static R recursiveVisitImpl(Self&& self, Visitor&& visitor)
     {
         if constexpr (I < sizeof...(Alternatives) - 1)
         {
-            return (self.m_index == I)
-                       ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I)>())
-                       : recursiveVisitImpl<I + 1, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
+            if (self.m_index == I)
+                return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I)>());
+
+            return recursiveVisitImpl<I + 1, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
         }
         else
         {
@@ -290,8 +326,8 @@ private:
 
     ////////////////////////////////////////////////////////////
     // The chunked helpers below only unroll a chunk when at least one
-    // alternative remains after it, as the recursive call in the chunk's
-    // last branch is always instantiated. Otherwise, they fall back to the
+    // alternative remains after it, as the recursive call at the end of the
+    // chunk is always instantiated. Otherwise, they fall back to the
     // next smaller helper.
     ////////////////////////////////////////////////////////////
     template <SizeT I, typename R, typename Self, typename Visitor>
@@ -300,12 +336,12 @@ private:
         if constexpr (I + 5 < sizeof...(Alternatives))
         {
             // clang-format off
-            return (self.m_index == I + 0) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 0)>()) :
-                   (self.m_index == I + 1) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 1)>()) :
-                   (self.m_index == I + 2) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 2)>()) :
-                   (self.m_index == I + 3) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 3)>()) :
-                   (self.m_index == I + 4) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 4)>()) :
-                   recursiveVisitImplOpt5<I + 5, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
+            if (self.m_index == I + 0) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 0)>());
+            if (self.m_index == I + 1) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 1)>());
+            if (self.m_index == I + 2) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 2)>());
+            if (self.m_index == I + 3) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 3)>());
+            if (self.m_index == I + 4) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 4)>());
+            return recursiveVisitImplOpt5<I + 5, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
             // clang-format on
         }
         else
@@ -322,17 +358,17 @@ private:
         if constexpr (I + 10 < sizeof...(Alternatives))
         {
             // clang-format off
-            return (self.m_index == I + 0) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 0)>()) :
-                   (self.m_index == I + 1) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 1)>()) :
-                   (self.m_index == I + 2) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 2)>()) :
-                   (self.m_index == I + 3) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 3)>()) :
-                   (self.m_index == I + 4) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 4)>()) :
-                   (self.m_index == I + 5) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 5)>()) :
-                   (self.m_index == I + 6) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 6)>()) :
-                   (self.m_index == I + 7) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 7)>()) :
-                   (self.m_index == I + 8) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 8)>()) :
-                   (self.m_index == I + 9) ? visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 9)>()) :
-                   recursiveVisitImplOpt10<I + 10, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
+            if (self.m_index == I + 0) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 0)>());
+            if (self.m_index == I + 1) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 1)>());
+            if (self.m_index == I + 2) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 2)>());
+            if (self.m_index == I + 3) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 3)>());
+            if (self.m_index == I + 4) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 4)>());
+            if (self.m_index == I + 5) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 5)>());
+            if (self.m_index == I + 6) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 6)>());
+            if (self.m_index == I + 7) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 7)>());
+            if (self.m_index == I + 8) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 8)>());
+            if (self.m_index == I + 9) return visitor(static_cast<Self&&>(self).template bufferAs<ZA_VARIANT_NTH_TYPE(I + 9)>());
+            return recursiveVisitImplOpt10<I + 10, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
             // clang-format on
         }
         else
@@ -461,14 +497,7 @@ public:
             return *this;
         }
 
-        destroyCurrent();
-
-        ZA_VARIANT_DO_WITH_CURRENT_INDEX_OBJ(rhs,
-                                             I,
-                                             (ZA_PLACEMENT_NEW(m_buffer) ZA_VARIANT_NTH_TYPE(I)(
-                                                 rhs.template bufferAs<ZA_VARIANT_NTH_TYPE(I)>())));
-        m_index = rhs.m_index;
-
+        ZA_VARIANT_DO_WITH_CURRENT_INDEX_OBJ(rhs, I, replaceWithCopy<I>(rhs.template bufferAs<ZA_VARIANT_NTH_TYPE(I)>()));
         return *this;
     }
 
@@ -479,6 +508,12 @@ public:
     = default;
 
 
+    ////////////////////////////////////////////////////////////
+    /// \brief Move assignment
+    ///
+    /// `rhs` must not live inside the current value, as that is destroyed
+    /// first: when moving from there, move into a local first.
+    ///
     ////////////////////////////////////////////////////////////
     [[gnu::always_inline]] Variant& operator=(Variant&& rhs) noexcept
         requires(!triviallyMoveAssignable && moveAssignable)
@@ -520,6 +555,10 @@ public:
     /// Destroys the current value and reconstructs the variant to hold a
     /// new alternative selected by exact type match (after removing cvref).
     ///
+    /// An lvalue `x` may live inside the current value (e.g. a member of the
+    /// active alternative), so changing the alternative copies `x` to the
+    /// stack first. When moving from there, move into a local first.
+    ///
     ////////////////////////////////////////////////////////////
     template <typename T>
     [[gnu::always_inline]] Variant& operator=(T&& x)
@@ -530,17 +569,19 @@ public:
         if (m_index == indexOf<Type>)
         {
             // Same alternative already active: delegate to the alternative's assignment.
-            // Also the only aliasing-safe branch when `x` binds to the currently-held value
-            // (e.g. `v = v.as<Type>()`); a destroy-then-construct sequence would read from
-            // destroyed storage.
+            // Also handles `x` being the currently-held value itself (e.g. `v = v.as<Type>()`).
             bufferAs<Type>() = static_cast<T&&>(x);
-            return *this;
         }
-
-        destroyCurrent();
-
-        ZA_PLACEMENT_NEW(m_buffer) Type(static_cast<T&&>(x));
-        m_index = indexOf<Type>;
+        else if constexpr (ZA_IS_RVALUE_REFERENCE(T&&))
+        {
+            destroyCurrent();
+            ZA_PLACEMENT_NEW(m_buffer) Type(static_cast<T&&>(x));
+            m_index = indexOf<Type>;
+        }
+        else
+        {
+            replaceWithCopy<indexOf<Type>>(x);
+        }
 
         return *this;
     }
@@ -620,8 +661,9 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Visit the active alternative via tail-call recursive dispatch
     ///
-    /// Generally faster for small alternative counts. Return type is deduced
-    /// from the visitor's call on the first alternative.
+    /// Generally faster for small alternative counts.
+    /// The result type is that of the call on the first alternative; if it is
+    /// a reference, every call's result must bind to it without a temporary.
     ///
     ////////////////////////////////////////////////////////////
     template <typename Self,
@@ -629,6 +671,10 @@ public:
               typename R = decltype(declVal<Visitor&&>()(declVal<priv::LikeT<Self, ZA_VARIANT_NTH_TYPE(0)>>()))>
     [[nodiscard, gnu::always_inline, gnu::flatten]] R recursiveVisit(this Self&& self, Visitor&& visitor)
     {
+        if constexpr (ZA_IS_REFERENCE(R)) // a temporary result would die before it is returned
+            static_assert((... && isInvocableR<Visitor&, R, priv::LikeT<Self, Alternatives>>),
+                          "every visitor result must bind to the reference result type without a temporary");
+
         if constexpr (sizeof...(Alternatives) >= 10)
             return recursiveVisitImplOpt10<0, R>(static_cast<Self&&>(self), static_cast<Visitor&&>(visitor));
         else if constexpr (sizeof...(Alternatives) >= 5)

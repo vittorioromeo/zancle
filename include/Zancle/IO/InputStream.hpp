@@ -31,6 +31,9 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Read up to `size` bytes into `data`, advancing the reading position
     ///
+    /// Fewer than `size` bytes may be read at any time (e.g. one decompressed
+    /// block), but 0 only at the end of the stream.
+    ///
     /// \return Number of bytes actually read, or `za::nullOpt` on error
     ///
     ////////////////////////////////////////////////////////////
@@ -84,15 +87,15 @@ public:
 ///
 ///     ZipStream(const std::string& archive);
 ///
-///     [[nodiscard]] bool open(const Path& filename);
+///     [[nodiscard]] bool open(const za::Path& filename);
 ///
-///     [[nodiscard]] za::Optional<za::SizeT> read(void* data, za::SizeT size);
+///     [[nodiscard]] za::Optional<za::SizeT> read(void* data, za::SizeT size) override;
 ///
-///     [[nodiscard]] za::Optional<za::SizeT> seek(za::SizeT position);
+///     [[nodiscard]] za::Optional<za::SizeT> seek(za::SizeT position) override;
 ///
-///     [[nodiscard]] za::Optional<za::SizeT> tell();
+///     [[nodiscard]] za::Optional<za::SizeT> tell() override;
 ///
-///     za::Optional<za::SizeT> getSize();
+///     [[nodiscard]] za::Optional<za::SizeT> getSize() override;
 ///
 /// private:
 ///
@@ -100,28 +103,25 @@ public:
 /// };
 ///
 /// // now you can load textures...
-/// ZipStream stream("resources.zip");
+/// ZipStream textureStream("resources.zip");
 ///
-/// if (!stream.open("images/img.png"))
+/// if (!textureStream.open("images/img.png"))
 /// {
 ///     // Handle error...
 /// }
 ///
-/// const auto texture = za::Texture::loadFromStream(stream).value();
+/// const auto texture = za::Texture::loadFromStream(textureStream).value();
 ///
-/// // musics...
-/// za::Music music;
-/// ZipStream stream("resources.zip");
+/// // musics (the stream must outlive the reader)...
+/// ZipStream musicStream("resources.zip");
 ///
-/// if (!stream.open("musics/msc.ogg"))
+/// if (!musicStream.open("musics/msc.ogg"))
 /// {
 ///     // Handle error...
 /// }
 ///
-/// if (!music.openFromStream(stream))
-/// {
-///     // Handle error...
-/// }
+/// auto      musicReader = za::MusicReader::openFromStream(musicStream).value();
+/// za::Music music(playbackDevice, musicReader);
 ///
 /// // etc.
 /// \endcode

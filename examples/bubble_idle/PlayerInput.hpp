@@ -1,8 +1,8 @@
 #pragma once
 
-#include "Zancle/Container/Vector.hpp"
-
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

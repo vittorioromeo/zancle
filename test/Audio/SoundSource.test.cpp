@@ -8,10 +8,10 @@
 #include "Zancle/Audio/Sound.hpp"
 #include "Zancle/Audio/SoundBuffer.hpp"
 
-#include "Zancle/IO/Path.hpp"
-
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Vec3.hpp"
+
+#include "Zancle/IO/Path.hpp"
 
 #include "Zancle/Base/Limits.hpp"
 

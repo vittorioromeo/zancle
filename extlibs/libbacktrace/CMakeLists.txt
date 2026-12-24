@@ -172,6 +172,7 @@ set_target_properties(zancle-libbacktrace PROPERTIES
     C_STANDARD 11
     POSITION_INDEPENDENT_CODE ON
     UNITY_BUILD OFF
+    DEBUG_POSTFIX -d
 )
 
 # Silence libbacktrace's own warnings; upstream uses -Wall -Wextra and we

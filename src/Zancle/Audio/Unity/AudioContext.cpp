@@ -89,7 +89,7 @@ void maLogCallback(void*, ma_uint32 level, const char* message)
         if (backendList == nullptr)
             za::priv::errMsg("No audio playback devices available on the system");
 
-        // Clean up the context if we didn't find any devices (TODO P1: why?)
+        // Clean up the context if we didn't find any devices, as the next backend list initializes it again
         ma_context_uninit(&maContext);
     }
 
@@ -116,7 +116,6 @@ za::Vector<THandle> getAvailableDeviceHandles(za::PassKey<za::AudioContext>&& pa
     ma_device_info* maDeviceInfosPtr{};
     ma_uint32       maDeviceInfoCount{};
 
-    // Get the Capture devices
     if (const ma_result result = fMAContextGetDevices(&maContext, &maDeviceInfosPtr, &maDeviceInfoCount);
         result != MA_SUCCESS)
     {

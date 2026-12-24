@@ -10,9 +10,11 @@
 #include "Zancle/Audio/SoundChannel.hpp"
 #include "Zancle/Audio/SoundFileReader.hpp"
 
+#include "Zancle/IO/InputStream.hpp"
+
 #include "Zancle/Err/Err.hpp"
 
-#include "Zancle/IO/InputStream.hpp"
+#include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
@@ -156,7 +158,8 @@ za::Optional<SoundFileReader::Info> SoundFileReaderOgg::open(InputStream& stream
     {
         case 0:
             priv::errMsg("No channels in Vorbis file");
-            break;
+            result.reset();
+            return result;
         case 1:
             info.channelMap = {SoundChannel::Mono};
             break;
@@ -205,8 +208,8 @@ za::Optional<SoundFileReader::Info> SoundFileReaderOgg::open(InputStream& stream
             break;
         default:
             priv::errMsg("Vorbis files with more than 8 channels not supported");
-            ZA_ASSERT(false);
-            break;
+            result.reset();
+            return result;
     }
 
     // We must keep the channel count for the seek function
@@ -236,7 +239,7 @@ za::U64 SoundFileReaderOgg::read(za::I16* samples, za::U64 maxCount)
     za::U64 count = 0;
     while (count < maxCount)
     {
-        const int bytesToRead = static_cast<int>(maxCount - count) * static_cast<int>(sizeof(za::I16));
+        const int bytesToRead = static_cast<int>(za::min((maxCount - count) * sizeof(za::I16), za::U64{1u << 30u}));
         const long bytesRead = ov_read(&m_impl->vorbis, reinterpret_cast<char*>(samples), bytesToRead, ZA_IS_BIG_ENDIAN, 2, 1, nullptr);
         if (bytesRead > 0)
         {
@@ -244,9 +247,10 @@ za::U64 SoundFileReaderOgg::read(za::I16* samples, za::U64 maxCount)
             count += static_cast<za::U64>(samplesRead);
             samples += samplesRead;
         }
-        else
+        else if (bytesRead != OV_HOLE || count != 0 || ov_pcm_tell(&m_impl->vorbis) != 0)
         {
-            // error or end of file
+            // Error, end of file, or a gap in the data. Only a gap before the first sample is skipped, as in a recorded
+            // radio stream: behind a later one, the position in the file no longer matches the number of samples read.
             break;
         }
     }

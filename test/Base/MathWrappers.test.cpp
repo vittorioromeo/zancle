@@ -127,8 +127,8 @@ TEMPLATE_TEST_CASE("[Base] Math wrappers", "", float, double, long double)
         CHECK(za::lround(opaque(T{-2.5})) == -3L);
         CHECK(za::llround(opaque(T{-2.5})) == -3LL);
         CHECK(za::llround(opaque(T{8'589'934'592})) == 8'589'934'592LL); // 2^33, beyond a 32-bit `long`
-        CHECK(za::trunc(opaque(T{-1.7})) == T{-1});                      // toward zero
-        CHECK(za::trunc(opaque(T{2.9})) == T{2});
+        CHECK(za::trunc(opaque(static_cast<T>(-1.7))) == T{-1});         // toward zero
+        CHECK(za::trunc(opaque(static_cast<T>(2.9))) == T{2});
         CHECK(za::fmod(opaque(T{-7}), opaque(T{3})) == T{-1});
     }
 

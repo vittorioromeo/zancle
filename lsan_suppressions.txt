@@ -2,6 +2,8 @@ leak:libdbus
 leak:libGLX
 leak:libEGL
 leak:libvulkan
+# SDL frees its data of a thread only if SDL started the thread, or if the thread calls `SDL_CleanupTLS`
+leak:SDL_SetTLS
 leak:swrast_dri.so
 leak:iris_dri.so
 leak:radeonsi_dri.so

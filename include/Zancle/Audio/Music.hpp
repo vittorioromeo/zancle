@@ -161,8 +161,8 @@ public:
     /// safely called at any point after a stream is opened, and will be applied to a playing sound
     /// without affecting the current playing offset.
     ///
-    /// \warning Setting the loop points while the stream's status is `Paused`
-    /// will set its status to Stopped. The playing offset will be unaffected.
+    /// A length that reaches past the end of the music is shortened. An offset past the end or a length of zero
+    /// resets the loop to the whole music.
     ///
     /// \param timePoints The definition of the loop. Can be any time points within the sound's length
     ///
@@ -190,10 +190,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Change the current playing position of the music
     ///
-    /// The playing position can be changed when the music is
-    /// either paused or playing. Changing the playing position
-    /// when the music is stopped has no effect, since playing
-    /// it would reset the position.
+    /// The playing position can be changed at any time. If the
+    /// music is not playing, `resume()` starts from the new
+    /// position, while `play()` starts from its own argument (the
+    /// beginning by default).
     ///
     /// \param playingOffset New playing position, from the beginning of the music
     ///

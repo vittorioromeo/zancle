@@ -46,8 +46,8 @@ struct ZA_AUDIO_API Listener
     ////////////////////////////////////////////////////////////
     struct [[nodiscard]] Cone
     {
-        Angle innerAngle;  //!< Inner cone half-angle (full gain inside)
-        Angle outerAngle;  //!< Outer cone half-angle (gain reaches `outerGain` here)
+        Angle innerAngle;  //!< Inner cone angle, from edge to edge (full gain inside)
+        Angle outerAngle;  //!< Outer cone angle, from edge to edge (gain reaches `outerGain` here)
         float outerGain{}; //!< Gain applied outside the outer angle (in `[0, 1]`)
 
         ////////////////////////////////////////////////////////////

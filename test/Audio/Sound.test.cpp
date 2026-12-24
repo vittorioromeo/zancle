@@ -8,16 +8,26 @@
 #include "SystemUtil.hpp"
 #include "Tst/Tst.hpp"
 
+#include "Zancle/Audio/ChannelMap.hpp"
+#include "Zancle/Audio/EffectProcessor.hpp"
 #include "Zancle/Audio/SoundBuffer.hpp"
-
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
+#include "Zancle/Audio/SoundChannel.hpp"
 
 #include "Zancle/IO/Path.hpp"
 
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
+
+#include "Zancle/Concurrency/Atomic.hpp"
+#include "Zancle/Concurrency/Thread.hpp"
+
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 
 #include "Zancle/Trait/HasVirtualDestructor.hpp"
@@ -125,6 +135,55 @@ TEST_CASE("[Audio] za::Sound" * tst::skip(skipAudioDeviceTests))
 
         CHECK(&soundA.getBuffer() == &soundBufferA);
         CHECK(&soundB.getBuffer() == &soundBufferB);
+    }
+
+    SECTION("Sounds are played to the end")
+    {
+        for (const unsigned int frameCount : {30u, 1000u, 5003u})
+        {
+            const za::Vector<za::I16> samples(frameCount, za::I16{10'000});
+
+            const auto buffer = za::SoundBuffer::loadFromSamples(samples.data(),
+                                                                 samples.size(),
+                                                                 za::ChannelMap{za::SoundChannel::Mono},
+                                                                 playbackDevice.getSampleRate())
+                                    .value();
+
+            za::Atomic<unsigned int> playedFrameCount{0u};
+
+            za::Sound sound(playbackDevice, buffer);
+            sound.setSpatializationEnabled(false);
+
+            // Counts the frames of the sound, and makes no noise
+            CHECK(sound.setEffectProcessor(
+                [&playedFrameCount](const float*  inputFrames,
+                                    unsigned int& inputFrameCount,
+                                    float*        outputFrames,
+                                    unsigned int& outputFrameCount,
+                                    unsigned int  frameChannelCount)
+            {
+                for (unsigned int i = 0u; inputFrames != nullptr && i < inputFrameCount; ++i)
+                    if (inputFrames[i * frameChannelCount] != 0.f)
+                        playedFrameCount.fetchAddSeqCst(1u);
+
+                for (unsigned int i = 0u; i < outputFrameCount * frameChannelCount; ++i)
+                    outputFrames[i] = 0.f;
+            }));
+
+            for (unsigned int playCount = 1u; playCount <= 2u; ++playCount)
+            {
+                CHECK(sound.play());
+
+                const za::Clock clock;
+                while (sound.isPlaying() && clock.getElapsedTime() < za::seconds(5))
+                    za::ThisThread::sleepFor(za::milliseconds(1));
+
+                CHECK(!sound.isPlaying());
+
+                // The resampler of miniaudio always holds one frame back
+                CHECK(playedFrameCount.loadSeqCst() + 1u == playCount * frameCount);
+            }
+        }
     }
 
 #if defined(ZA_ENABLE_LIFETIME_TRACKING)

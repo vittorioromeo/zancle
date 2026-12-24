@@ -13,16 +13,16 @@
 #include "Zancle/Audio/SoundFileFactory.hpp"
 #include "Zancle/Audio/SoundFileReader.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/InputStream.hpp"
 #include "Zancle/IO/MemoryInputStream.hpp"
 #include "Zancle/IO/Path.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
@@ -56,8 +56,8 @@ struct SoundBuffer::Impl
         samples.reserve(theSampleCount);
         samples.unsafeSetSize(theSampleCount);
 
-        duration = seconds(static_cast<float>(theSampleCount) / static_cast<float>(sampleRate) /
-                           static_cast<float>(channelMap.getSize()));
+        const za::U64 frameCount = theSampleCount / channelMap.getSize();
+        duration                 = microseconds(static_cast<za::I64>(frameCount * 1'000'000u / sampleRate));
     }
 
     ////////////////////////////////////////////////////////////
@@ -150,7 +150,10 @@ za::Optional<SoundBuffer> SoundBuffer::loadFromStream(InputStream& stream)
     buf.emplace(za::PassKey<SoundBuffer>{}, sampleCount, info->channelMap, info->sampleRate);
 
     if (reader->read(buf->m_impl->samples.data(), sampleCount) != info->sampleCount)
+    {
+        priv::errMsg("Failed to load sound buffer (the data ends early or is corrupted)");
         buf.reset();
+    }
 
     return buf;
 }

@@ -43,21 +43,9 @@ using ErrSinkFn = void (*)(void* ctx, const char* data, za::SizeT size);
 
 ////////////////////////////////////////////////////////////
 /// \brief Install a custom error sink. `nullptr` restores the default
-/// (writes to `stderr`). Used by Android (logcat) and tests.
+/// (writes to `stderr`). Used by tests.
 ////////////////////////////////////////////////////////////
 ZA_SYSTEM_API void setErrSink(ErrSinkFn fn, void* ctx);
-
-
-////////////////////////////////////////////////////////////
-/// \brief Out-of-line emission helper. Called by `errMsg` / `~ErrMsgScope`.
-///
-/// Acquires the err mutex, prepends the "[[ZANCLE ERROR]]: " prefix, and
-/// writes through the installed sink. When `trailing == true` it also
-/// emits a stack trace + trailing newline. Stderr is always flushed at
-/// the end of the call so partial messages remain visible if the process
-/// crashes before the next emission.
-////////////////////////////////////////////////////////////
-ZA_SYSTEM_API void emitErr(const char* data, za::SizeT size, bool trailing);
 
 
 ////////////////////////////////////////////////////////////
@@ -73,8 +61,8 @@ ZA_SYSTEM_API void emitErr(const char* data, za::SizeT size, bool trailing);
 ///
 /// `za::String` is intentionally not exposed in this header. The
 /// member buffer is stored opaquely via `InPlacePImpl`; format and
-/// append operations route through `fmtImpl` / `append`, both
-/// defined in `Err.cpp` where the full `String` type is available.
+/// append operations route through `append`, defined in `Err.cpp`
+/// where the full `String` type is available.
 ////////////////////////////////////////////////////////////
 class ZA_SYSTEM_API ErrMsgScope
 {
@@ -121,8 +109,8 @@ public:
     void disableTrailing() noexcept;
 
 private:
-    // Buffer-sized for the layout of `za::String` (3 pointers/sizes on
-    // x86_64 = 24 bytes; rounded up for headroom and 32-bit safety).
+    // The prefix and the message. Buffer-sized for the layout of `za::String` (3 pointers/sizes
+    // on x86_64 = 24 bytes; rounded up for headroom and 32-bit safety).
     za::InPlacePImpl<za::String, 32> m_buf;
     bool                             m_trailing{true};
 };

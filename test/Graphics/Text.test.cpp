@@ -11,22 +11,29 @@
 
 #include "Zancle/Graphics/Color.hpp"
 #include "Zancle/Graphics/Font.hpp"
+#include "Zancle/Graphics/Glyph.hpp"
+#include "Zancle/Graphics/Image.hpp"
+#include "Zancle/Graphics/RenderTexture.hpp"
 #include "Zancle/Graphics/TextData.hpp"
 #include "Zancle/Graphics/TextUtils.hpp"
-
-#include "Zancle/Lifetime/LifetimeDependee.hpp"
-
-#include "Zancle/IO/Path.hpp"
-
-#include "Zancle/String/Utf8String.hpp"
+#include "Zancle/Graphics/Texture.hpp"
+#include "Zancle/Graphics/TextureAtlas.hpp"
+#include "Zancle/Graphics/Vertex.hpp"
 
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
 
+#include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Lifetime/LifetimeDependee.hpp"
+
+#include "Zancle/String/Utf8String.hpp"
+
 #include "Zancle/Vocabulary/Optional.hpp"
 
 #include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include "Zancle/Trait/IsConstructible.hpp"
 #include "Zancle/Trait/IsCopyAssignable.hpp"
@@ -200,6 +207,19 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
         CHECK(text.getOutlineThickness() == 3.14f);
     }
 
+    SECTION("getFillVerticesStartIndex()")
+    {
+        za::Text text(font, {.string = "abc", .characterSize = 30u, .outlineThickness = 2.f});
+        CHECK(text.getFillVerticesStartIndex() == 12u);
+        CHECK(text.getVertices().size() == 24u);
+
+        text.setString("ab");
+        CHECK(text.getFillVerticesStartIndex() == 8u);
+
+        text.setOutlineThickness(0.f);
+        CHECK(text.getFillVerticesStartIndex() == 0u);
+    }
+
     SECTION("findCharacterPos()")
     {
         za::Text text(font, {.string = "\tabcdefghijklmnopqrstuvwxyz \n", .characterSize = 30u});
@@ -214,9 +234,49 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
         CHECK(text.findCharacterPos(1000) == za::Vec2f{120, 277});
     }
 
+    SECTION("Every line starts at the same position")
+    {
+        for (const char* const string : {"o\no", "t\nt", "*\n*"})
+        {
+            const za::Text text(font, {.string = string, .characterSize = 30u});
+
+            CHECK(text.findCharacterPos(0).x == 0.f);
+            CHECK(text.findCharacterPos(2).x == 0.f);
+
+            const auto vertices = text.getVertices();
+            CHECK(vertices[4].position.x == vertices[0].position.x);
+        }
+    }
+
     SECTION("TextUtils helpers")
     {
         using za::TextUtils::precomputeTextQuadCount;
+
+        SECTION("addGlyphQuad")
+        {
+            za::Vertex vertices[8];
+            za::SizeT  index = 0u;
+
+            const za::Glyph glyph{.advance     = 9.f,
+                                  .bounds      = {{1.f, -8.f}, {6.f, 8.f}},
+                                  .textureRect = {{20.f, 30.f}, {6.f, 8.f}}};
+
+            // The glyph and its transparent border
+            za::TextUtils::addGlyphQuad(vertices, index, {100.f, 50.f}, za::Color::White, glyph, /* italicShear */ 0.f);
+            CHECK(index == 4u);
+            CHECK(vertices[0].position == za::Vec2f{100.f, 41.f});
+            CHECK(vertices[0].texCoords == za::Vec2f{19.f, 29.f});
+            CHECK(vertices[3].position == za::Vec2f{108.f, 51.f});
+            CHECK(vertices[3].texCoords == za::Vec2f{27.f, 39.f});
+
+            // A glyph without pixels covers nothing, its quad is still emitted
+            const za::Glyph emptyGlyph{.advance = 9.f, .bounds = {}, .textureRect = {}};
+            za::TextUtils::addGlyphQuad(vertices, index, {100.f, 50.f}, za::Color::White, emptyGlyph, /* italicShear */ 0.f);
+            CHECK(index == 8u);
+
+            for (za::SizeT i = 4u; i < 8u; ++i)
+                CHECK(vertices[i].position == za::Vec2f{100.f, 50.f});
+        }
 
         SECTION("precomputeTextQuadCount with no styles")
         {
@@ -256,6 +316,12 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
 
             // Trailing newline (line ends empty) -> only one underline (for the "A" line)
             CHECK(precomputeTextQuadCount("A\n", true, false) == 2u);
+
+            // An empty first line has no underline
+            CHECK(precomputeTextQuadCount("\n", true, false) == 0u);
+            CHECK(precomputeTextQuadCount("\n\n", true, false) == 0u);
+            CHECK(precomputeTextQuadCount("\nA", true, false) == 2u);
+            CHECK(precomputeTextQuadCount("\r\nA", true, false) == 2u);
         }
 
         SECTION("precomputeTextQuadCount with strikethrough")
@@ -288,6 +354,47 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
                   6u);
         }
 
+        SECTION("The layout emits as many quads as precomputed")
+        {
+            const auto checkQuadCount = [&](const char* const string, const bool underlined, const bool strikeThrough)
+            {
+                const za::TextData td{.string           = string,
+                                      .characterSize    = 18u,
+                                      .outlineThickness = 1.f,
+                                      .underlined       = underlined,
+                                      .strikeThrough    = strikeThrough};
+
+                za::SizeT fillQuads    = 0u;
+                za::SizeT outlineQuads = 0u;
+
+                const auto countLine = [&](za::SizeT&, float, float, float, float, float, const bool isOutline)
+                { ++(isOutline ? outlineQuads : fillQuads); };
+
+                const auto countGlyph = [&](za::SizeT&, za::Vec2f, const za::Glyph&, float, const bool isOutline)
+                { ++(isOutline ? outlineQuads : fillQuads); };
+
+                za::TextUtils::createTextGeometryAndGetBounds</* CalculateBounds */ false>(
+                    /* outlineVertexCount */ 0u,
+                    font,
+                    td.string,
+                    za::TextUtils::makeTextLayoutInputs(td),
+                    countLine,
+                    countGlyph);
+
+                CHECK(fillQuads == precomputeTextQuadCount(td));
+                CHECK(outlineQuads == fillQuads);
+            };
+
+            for (const char* const string :
+                 {"A", "\n", "\n\n", "\nA", "\r\nA", "A\n\nB\n", " ", "\n \n", "\r", "\tA\r\n"})
+            {
+                checkQuadCount(string, false, false);
+                checkQuadCount(string, true, false);
+                checkQuadCount(string, false, true);
+                checkQuadCount(string, true, true);
+            }
+        }
+
         SECTION("precomputeTextLocalBounds")
         {
             // Empty string -> empty rect (early return)
@@ -297,6 +404,38 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
             const za::TextData td{.string = "Test", .characterSize = 18u};
             const za::Text     text(font, td);
             CHECK(za::TextUtils::precomputeTextLocalBounds(font, td) == text.getLocalBounds());
+        }
+
+        SECTION("precomputeTextLocalBounds contains the outline of italic text")
+        {
+            const za::TextData td{.string = "I", .characterSize = 60u, .outlineThickness = 20.f, .italic = true};
+            const za::Rect2f   bounds = za::TextUtils::precomputeTextLocalBounds(font, td);
+
+            const auto ignoreLine = [](auto&&...) {};
+
+            const auto checkGlyph =
+                [&](za::SizeT&, const za::Vec2f position, const za::Glyph& glyph, const float italicShear, const bool isOutline)
+            {
+                if (!isOutline)
+                    return;
+
+                const za::Vec2f topLeft     = glyph.bounds.position;
+                const za::Vec2f bottomRight = glyph.bounds.position + glyph.bounds.size;
+
+                // The outline is rasterized to whole pixels, which can add up to one on each side
+                CHECK(position.x + topLeft.x - italicShear * bottomRight.y >= bounds.position.x - 1.f);
+                CHECK(position.x + bottomRight.x - italicShear * topLeft.y <= bounds.position.x + bounds.size.x + 1.f);
+                CHECK(position.y + topLeft.y >= bounds.position.y - 1.f);
+                CHECK(position.y + bottomRight.y <= bounds.position.y + bounds.size.y + 1.f);
+            };
+
+            za::TextUtils::createTextGeometryAndGetBounds</* CalculateBounds */ false>(
+                /* outlineVertexCount */ 0u,
+                font,
+                td.string,
+                za::TextUtils::makeTextLayoutInputs(td),
+                ignoreLine,
+                checkGlyph);
         }
 
         SECTION("precomputeTextGlobalBounds")
@@ -388,6 +527,60 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
             text.rotation = za::degrees(180);
             CHECK(text.getLocalBounds() == za::Rect2f({1, 5}, {33, 13}));
             CHECK(text.getGlobalBounds() == Approx(za::Rect2f({66, 182}, {33, 13})));
+        }
+    }
+
+    SECTION("Underlines and strike-through lines are visible")
+    {
+        auto rt = za::RenderTexture::create({80u, 40u}).value();
+
+        // The text has only spaces in the middle, so that whatever is drawn there is a line
+        const auto countRedPixelsInTheMiddle =
+            [&](const za::Font& theFont, const bool underlined, const bool strikeThrough, const unsigned int characterSize = 24u)
+        {
+            rt.clear(za::Color::Black);
+            rt.draw(theFont,
+                    za::TextData{.string        = "I          I",
+                                 .characterSize = characterSize,
+                                 .fillColor     = za::Color::Red,
+                                 .underlined    = underlined,
+                                 .strikeThrough = strikeThrough});
+            rt.display();
+
+            const auto image = rt.getTexture().copyToImage();
+
+            unsigned int count = 0u;
+            for (unsigned int y = 0u; y < image.getSize().y; ++y)
+                if (image.getPixel({characterSize * 5u / 4u, y}) == za::Color::Red)
+                    ++count;
+
+            return count;
+        };
+
+        const auto checkLines = [&](const za::Font& theFont)
+        {
+            CHECK(countRedPixelsInTheMiddle(theFont, false, false) == 0u);
+            CHECK(countRedPixelsInTheMiddle(theFont, true, false) == 1u);
+            CHECK(countRedPixelsInTheMiddle(theFont, false, true) == 1u);
+            CHECK(countRedPixelsInTheMiddle(theFont, true, true) == 2u);
+
+            // The lines of this font are thinner than half a pixel here
+            CHECK(countRedPixelsInTheMiddle(theFont, false, false, 12u) == 0u);
+            CHECK(countRedPixelsInTheMiddle(theFont, true, false, 12u) == 1u);
+            CHECK(countRedPixelsInTheMiddle(theFont, false, true, 12u) == 1u);
+        };
+
+        SECTION("Atlas of the font")
+        {
+            checkLines(za::Font::openFromFile("tuffy.ttf").value());
+        }
+
+        SECTION("Shared atlas with images")
+        {
+            auto atlas = za::TextureAtlas(za::Texture::create({256u, 256u}, {.smooth = true}).value());
+            CHECK(atlas.add(za::Image::create({16u, 16u}, za::Color::Blue).value()).hasValue());
+
+            checkLines(za::Font::openFromFile("tuffy.ttf", &atlas).value());
         }
     }
 

@@ -87,6 +87,10 @@ public:
     /// `CaptureDevice` at a time. The capture device must
     /// outlive the recorder.
     ///
+    /// A recorder that was started must be stopped with `stop()`
+    /// before it can be started again, on any device. This also
+    /// applies if the capture has ended by itself.
+    ///
     /// \param captureDevice Capture device to record from
     /// \param sampleRate    Desired capture rate, in number of samples per second
     ///
@@ -103,6 +107,10 @@ public:
     /// Has no effect if no capture is currently running. After
     /// this call, no more `onProcessSamples` invocations will
     /// happen for the previously bound capture device.
+    ///
+    /// `onStop` is also called if the capture device has already
+    /// stopped by itself, for example because it was unplugged,
+    /// so what was recorded until then is not lost.
     ///
     /// \return `true` on success, `false` on failure
     ///
@@ -153,6 +161,10 @@ protected:
     ///
     /// \param samples     Pointer to the new chunk of recorded samples
     /// \param sampleCount Number of samples pointed to by `samples`
+    ///
+    /// Returning `false` ends the capture: no more samples are
+    /// delivered. `stop()` must still be called to stop the
+    /// capture device and to run `onStop`.
     ///
     /// \return `true` to continue the capture, or `false` to stop it
     ///
@@ -251,7 +263,7 @@ private:
 ///     [[nodiscard]] bool onProcessSamples(const za::I16* samples, za::SizeT sampleCount) override
 ///     {
 ///         // Do something with the new chunk of samples (store them, send them, etc.)
-///         return true; // return false to stop the capture
+///         return true; // return false to end the capture (`stop()` must still be called)
 ///     }
 ///
 ///     bool onStop(za::CaptureDevice& /*captureDevice*/) override // optional

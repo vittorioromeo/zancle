@@ -243,6 +243,8 @@ private:
     ////////////////////////////////////////////////////////////
     /// \brief Try to stop the underlying miniaudio capture device
     ///
+    /// Has no effect if the device has already stopped by itself.
+    ///
     /// \return `true` on success, `false` on failure
     ///
     ////////////////////////////////////////////////////////////

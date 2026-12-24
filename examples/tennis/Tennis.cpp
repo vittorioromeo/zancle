@@ -26,39 +26,23 @@
 #include "Zancle/Window/EventUtils.hpp"
 #include "Zancle/Window/Keyboard.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/Utf8String.hpp"
 
-#include "Zancle/Chrono/Clock.hpp"
-#include "Zancle/Chrono/Time.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-
 #include "Zancle/Random/FastNonCryptoRng.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Chrono/Clock.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/Cos.hpp"
 #include "Zancle/Math/Fabs.hpp"
 
-#ifdef ZA_SYSTEM_IOS
-    #include "Zancle/Main.hpp"
-#endif
-
-namespace
-{
-za::Path resourcesDir()
-{
-#ifdef ZA_SYSTEM_IOS
-    return "";
-#else
-    return "resources";
-#endif
-}
-} // namespace
+#include "Zancle/Vocabulary/Optional.hpp"
 
 
 ////////////////////////////////////////////////////////////
@@ -95,11 +79,11 @@ int main()
     za::PlaybackDevice playbackDevice{za::AudioContext::getDefaultPlaybackDeviceHandle().value()};
 
     // Load the sounds used in the game
-    const auto ballSoundBuffer = za::SoundBuffer::loadFromFile(resourcesDir() / "ball.wav").value();
+    const auto ballSoundBuffer = za::SoundBuffer::loadFromFile("resources/ball.wav").value();
     za::Sound  ballSound(playbackDevice, ballSoundBuffer);
 
     // Create the Zancle logo texture (the asset is the actual Zancle logo image):
-    const auto zancleLogoTexture = za::Texture::loadFromFile(resourcesDir() / "zancle_logo.png").value();
+    const auto zancleLogoTexture = za::Texture::loadFromFile("resources/zancle_logo.png").value();
 
     // Create the left paddle
     za::RectangleShape leftPaddle{
@@ -121,24 +105,20 @@ int main()
                           .radius           = ballRadius - 3.f}};
 
     // Open the text font
-    const auto font = za::Font::openFromFile(resourcesDir() / "tuffy.ttf").value();
+    const auto font = za::Font::openFromFile("resources/tuffy.ttf").value();
 
     // Initialize the pause message
     TextEffectWiggle wiggleTextEffect(10.f, 1.75f);
     za::Text         pauseMessage(font,
                                   {
-                                      .position = {170.f, 200.f},
-#ifdef ZA_SYSTEM_IOS
-                              .string = "Welcome to Zancle Tennis!\nTouch the screen to start the game.",
-#else
-                              .string = "Welcome to Zancle Tennis!\n\nPress space to start the game.",
-#endif
-                              .characterSize = 40u,
+                                      .position      = {170.f, 200.f},
+                                      .string        = "Welcome to Zancle Tennis!\n\nPress space to start the game.",
+                                      .characterSize = 40u,
 
-                              .fillColor        = za::Color::White,
-                              .outlineColor     = za::Color::Black,
-                              .outlineThickness = 2.f,
-                          });
+                                      .fillColor        = za::Color::White,
+                                      .outlineColor     = za::Color::Black,
+                                      .outlineThickness = 2.f,
+                                  });
 
     // Define game constants
     constexpr float paddleSpeed = 400.f;
@@ -227,11 +207,7 @@ int main()
             // Move the ball
             ball.position += za::Vec2f::fromAngle(ballSpeed * deltaTime, ballAngle);
 
-#ifdef ZA_SYSTEM_IOS
-            const za::String inputString = "Touch the screen to restart.";
-#else
             const za::String inputString = "Press space to restart or\nescape to exit.";
-#endif
 
             // Check collisions between the ball and the screen
             if (ball.position.x - ballRadius < 0.f)

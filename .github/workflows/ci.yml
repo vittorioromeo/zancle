@@ -13,6 +13,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  levelization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check that no module includes one of the same or a higher level
+        run: python3 scripts/check_levelization.py
+
   build:
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
@@ -35,6 +45,7 @@ jobs:
           - vrdev_clang_egl_no_time_trace
           - vrdev_clang_egl_rel_no_time_trace
           - vrdev_clang_libcpp_no_time_trace
+          - vrdev_clang_sanitizer_no_time_trace
 
     defaults:
       run:
@@ -78,12 +89,12 @@ jobs:
       # Dependencies are fetched from GitHub at configure time, which fails
       # now and then (e.g. HTTP 618 from the release assets host). Caching
       # CPM's sources leaves fewer fetches to fail, and the retry below covers
-      # the rest (MbedTLS is a plain FetchContent download, not cached here).
+      # the rest.
       - name: Cache CPM sources
         uses: actions/cache@v6
         with:
           path: ${{ env.CPM_SOURCE_CACHE }}
-          key: cpm-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt') }}
+          key: cpm-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt', 'tools/**/*.cmake') }}
           restore-keys: cpm-
 
       - name: Configure
@@ -113,10 +124,110 @@ jobs:
           mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
           # Skip the Wayland/KMSDRM probes entirely -- there's no GPU here.
           export SDL_VIDEODRIVER=x11
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" \
+          # Otherwise UBSan only prints what it finds, and the test passes.
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+          # Without `-noreset`, the X server restarts whenever its last client
+          # disconnects, and refuses the connection of the next test meanwhile.
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -noreset" \
             ctest --test-dir build_${{ matrix.preset }} \
                   --output-on-failure \
                   --no-tests=error \
                   --parallel "$(nproc)" \
                   --timeout 600 \
                   --repeat until-pass:2
+
+      # Another project must be able to use what `cmake --install` creates. Only
+      # with GCC: the other presets have flags that the project would need too.
+      - name: Test the installed package
+        if: matrix.preset == 'vrdev_gcc' || matrix.preset == 'vrdev_gcc_rel'
+        run: |
+          set -euo pipefail
+          export XDG_RUNTIME_DIR="/tmp/xdg-runtime-$$"
+          mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+          mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+          export SDL_VIDEODRIVER=x11
+
+          test_install() { # <build folder of Zancle>
+            build_type="$(sed -n 's/^CMAKE_BUILD_TYPE:.*=//p' "$1/CMakeCache.txt")"
+            cmake --install "$1" --prefix "$PWD/$1/install"
+            cmake -S test/install -B "$1/test_install" -G Ninja -DCMAKE_BUILD_TYPE="$build_type" \
+                  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_PREFIX_PATH="$PWD/$1/install"
+            cmake --build "$1/test_install"
+            xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -noreset" \
+              ctest --test-dir "$1/test_install" --output-on-failure --no-tests=error
+          }
+
+          test_install build_${{ matrix.preset }}
+
+          if [ "${{ matrix.preset }}" = vrdev_gcc ]; then
+            # Without the test suite, which turns hidden symbols off
+            cmake --preset vrdev_gcc -B build_shared -DBUILD_SHARED_LIBS=ON -DZA_BUILD_TEST_SUITE=OFF -DZA_BUILD_EXAMPLES=OFF
+            cmake --build build_shared --parallel
+            test_install build_shared
+          fi
+
+  windows:
+    name: vrdev_clang_cl
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CPM_SOURCE_CACHE: C:/cpm-source-cache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # clang-cl finds the C++ library and the Windows SDK by itself, and CMake
+      # finds the other LLVM tools beside it: no developer prompt is needed.
+      - name: Add Visual Studio's clang-cl to PATH
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -prerelease -products * -requires Microsoft.VisualStudio.Component.VC.Llvm.Clang -property installationPath
+          if (-not $vs) { throw "No Visual Studio with clang-cl" }
+          "$vs\VC\Tools\Llvm\x64\bin" >> $env:GITHUB_PATH
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: vrdev_clang_cl
+          max-size: 500M
+
+      - name: Cache CPM sources
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CPM_SOURCE_CACHE }}
+          key: cpm-windows-${{ hashFiles('cmake/CPM.cmake', '**/CMakeLists.txt', 'tools/**/*.cmake') }}
+          restore-keys: cpm-windows-
+
+      # The runner has neither a GPU nor an audio device.
+      - name: Configure
+        run: |
+          clang-cl --version
+          for attempt in 1 2 3; do
+            if cmake --preset vrdev_clang_cl -DZA_USE_MESA3D=ON -DZA_RUN_AUDIO_DEVICE_TESTS=OFF; then
+              exit 0
+            fi
+            echo "::warning::Configure failed (attempt $attempt of 3)"
+            sleep $((attempt * 20))
+          done
+          exit 1
+
+      - name: Build
+        run: cmake --build build_vrdev_clang_cl --parallel
+
+      - name: Test
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          ctest --test-dir build_vrdev_clang_cl \
+                --output-on-failure \
+                --no-tests=error \
+                --parallel "$(nproc)" \
+                --timeout 600 \
+                --repeat until-pass:2

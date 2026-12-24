@@ -9,24 +9,26 @@
 
 #include "Zancle/Audio/ChannelMap.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/IO.hpp"
 #include "Zancle/IO/Path.hpp"
 #include "Zancle/IO/PathUtils.hpp"
 
-#include "Zancle/Algorithm/Find.hpp"
+#include "Zancle/Err/Err.hpp"
 
-#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Concurrency/Atomic.hpp"
+
+#include "Zancle/Algorithm/Find.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
 
+#include "Zancle/Vocabulary/Optional.hpp"
+
 #include "Zancle/Base/Assert.hpp"
+#include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
 #include <vorbis/vorbisenc.h>
 
-#include <cstdlib>
 #include <ctime>
 
 
@@ -124,7 +126,7 @@ bool SoundFileWriterOgg::open(const Path& filename, unsigned int sampleRate, uns
             return false;
     }
 
-    // Check if the channel map contains channels that we cannot remap to a mapping supported by FLAC
+    // Check if the channel map contains channels that we cannot remap to a mapping supported by Vorbis
     if (!channelMap.isPermutationOf(targetChannelMap))
     {
         priv::errMsg("Provided channel map cannot be reordered to a channel map supported by Vorbis");
@@ -139,24 +141,12 @@ bool SoundFileWriterOgg::open(const Path& filename, unsigned int sampleRate, uns
     // Save the channel count
     m_impl->channelCount = channelCount;
 
-    // Initialize the ogg/vorbis stream
-    const auto makeSerialNumber = []
-    {
-        if (static bool seeded = false; !seeded)
-        {
-            std::srand(static_cast<unsigned int>(std::time(nullptr)));
-            seeded = true;
-        }
+    // Initialize the ogg/vorbis stream, with a serial number that differs between the files of a program and between runs
+    static za::Atomic<unsigned int> streamCounter{0u};
+    const unsigned int              streamIndex = streamCounter.fetchAddRelaxed(1u);
 
-        // Combine current time with a random number
-        const std::time_t currentTime = std::time(nullptr);
-        const int         randomPart  = std::rand();
-
-        // XOR the timestamp with the random number to create a unique 32-bit value
-        return (static_cast<int>(currentTime) ^ randomPart);
-    };
-
-    ogg_stream_init(&m_impl->ogg, makeSerialNumber());
+    ogg_stream_init(&m_impl->ogg,
+                    static_cast<int>(static_cast<unsigned int>(std::time(nullptr)) ^ (streamIndex * 2'654'435'769u)));
     vorbis_info_init(&m_impl->vorbis);
 
     // Setup the encoder: VBR, automatic bitrate management
@@ -226,16 +216,18 @@ void SoundFileWriterOgg::write(const za::I16* samples, za::U64 count)
     constexpr int bufferSize = 65'536;
 
     // A frame contains a sample from each channel
-    int frameCount = static_cast<int>(count / m_impl->channelCount);
+    za::U64 framesLeft = count / m_impl->channelCount;
 
-    while (frameCount > 0)
+    while (framesLeft > 0)
     {
+        const int frameCount = static_cast<int>(za::min(framesLeft, za::U64{bufferSize}));
+
         // Prepare a buffer to hold our samples
         float** buffer = vorbis_analysis_buffer(&m_impl->state, bufferSize);
         ZA_ASSERT(buffer != nullptr && "Vorbis buffer failed to allocate");
 
         // Write the samples to the buffer, converted to float and remapped to target channels
-        for (int i = 0; i < za::min(frameCount, bufferSize); ++i)
+        for (int i = 0; i < frameCount; ++i)
         {
             for (unsigned int j = 0; j < m_impl->channelCount; ++j)
                 buffer[j][i] = samples[m_impl->remapTable[j]] / 32'767.f;
@@ -244,9 +236,9 @@ void SoundFileWriterOgg::write(const za::I16* samples, za::U64 count)
         }
 
         // Tell the library how many samples we've written
-        vorbis_analysis_wrote(&m_impl->state, za::min(frameCount, bufferSize));
+        vorbis_analysis_wrote(&m_impl->state, frameCount);
 
-        frameCount -= bufferSize;
+        framesLeft -= static_cast<za::U64>(frameCount);
 
         // Flush any produced block
         flushBlocks();
@@ -273,12 +265,11 @@ void SoundFileWriterOgg::flushBlocks()
             // Write the packet to the ogg stream
             ogg_stream_packetin(&m_impl->ogg, &packet);
 
-            // If the stream produced new pages, write them to the output file.
-            // `flushBlocks` returns `void` (the public `write` API can't propagate
-            // errors), so a per-page failure is logged and we bail out of the
-            // inner loops -- the resulting file will be truncated/corrupt.
+            // If the stream produced new pages, write them to the output file (the end of the stream forces out the
+            // last one). `flushBlocks` returns `void` (the public `write` API can't propagate errors), so a per-page
+            // failure is logged and we bail out of the inner loops -- the resulting file will be truncated/corrupt.
             ogg_page page;
-            while (ogg_stream_flush(&m_impl->ogg, &page) > 0)
+            while (ogg_stream_pageout(&m_impl->ogg, &page) > 0)
             {
                 if (!m_impl->file->write(reinterpret_cast<const char*>(page.header), static_cast<za::SizeT>(page.header_len)) ||
                     !m_impl->file->write(reinterpret_cast<const char*>(page.body), static_cast<za::SizeT>(page.body_len)))

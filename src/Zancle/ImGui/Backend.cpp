@@ -208,7 +208,7 @@ bool ImGui_ImplOpenGL3_Init(const char* glsl_version)
                &major,
                &minor); // Query GL_VERSION in desktop GL 2.x, the string will start with "<major>.<minor>"
     bd->GlVersion = (GLuint)(major * 100 + minor * 10);
-        #if defined(GL_CONTEXT_PROFILE_MASK)
+        #if defined(GL_CONTEXT_PROFILE_MASK) && !defined(ZA_OPENGL_ES) // OpenGL ES has no profiles
     if (bd->GlVersion >= 320)
         glCheck(glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &bd->GlProfileMask));
     bd->GlProfileIsCompat = (bd->GlProfileMask & GL_CONTEXT_COMPATIBILITY_PROFILE_BIT) != 0;

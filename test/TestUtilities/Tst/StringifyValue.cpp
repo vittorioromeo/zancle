@@ -8,14 +8,14 @@
 #include "Tst/Approx.hpp"
 #include "Tst/Detail/StringifyValue.hpp"
 
+#include "Zancle/Geometry/Rect2.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
+#include "Zancle/Geometry/Vec3.hpp"
+
 #include "Zancle/Fmt/Fmt.hpp"
 #include "Zancle/Fmt/FmtCString.hpp" // IWYU pragma: keep
 #include "Zancle/Fmt/FmtNumeric.hpp" // IWYU pragma: keep
 #include "Zancle/Fmt/FmtSink.hpp"
-
-#include "Zancle/Geometry/Rect2.hpp"
-#include "Zancle/Geometry/Vec2.hpp"
-#include "Zancle/Geometry/Vec3.hpp"
 
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"

@@ -21,6 +21,10 @@
 #include "Zancle/Window/Event.hpp" // IWYU pragma: keep
 #include "Zancle/Window/EventUtils.hpp"
 
+#include "Zancle/Geometry/Angle.hpp"
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/Concurrency/ParallelFor.hpp"
@@ -28,25 +32,21 @@
 
 #include "Zancle/String/ToString.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
+#include "Zancle/Random/FastNonCryptoRng.hpp"
+
 #include "Zancle/Algorithm/Erase.hpp"
 #include "Zancle/Algorithm/SwapAndPop.hpp"
 
 #include "Zancle/Chrono/Clock.hpp"
 
-#include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Angle.hpp"
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
-
-#include "Zancle/Random/FastNonCryptoRng.hpp"
-
-#include "Zancle/Vocabulary/Optional.hpp"
-#include "Zancle/Vocabulary/UniquePtr.hpp"
-
 #include "Zancle/Math/Clamp.hpp"
 #include "Zancle/Math/Constants.hpp"
 #include "Zancle/Math/MinMax.hpp"
+
+#include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/GetArraySize.hpp"
 #include "Zancle/Base/IntTypes.hpp"

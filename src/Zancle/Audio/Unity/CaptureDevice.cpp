@@ -15,12 +15,14 @@
 
 #include "Zancle/Err/Err.hpp"
 
-#include "Zancle/Container/Vector.hpp"
+#include "Zancle/Concurrency/Thread.hpp"
+
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
-#include "Zancle/Base/Memcpy.hpp"
+#include "Zancle/Base/SizeT.hpp"
 
 #include <miniaudio.h>
 
@@ -34,21 +36,17 @@ struct CaptureDevice::Impl
     {
         auto& impl = *static_cast<Impl*>(device->pUserData);
 
-        const auto channelCount = static_cast<ma_uint32>(impl.channelMap.getSize());
-
-        // Copy the new samples into our temporary buffer
-        impl.samples.resize(frameCount * channelCount);
-        ZA_MEMCPY(impl.samples.data(), input, frameCount * channelCount * sizeof(za::I16));
+        // A miniaudio device cannot be stopped from its own callback (it deadlocks), so once the derived
+        // class wants to stop, the input is ignored until `SoundRecorder::stop` stops the device
+        if (impl.stopRequested)
+            return;
 
         // Notify the derived class of the availability of new samples
         ZA_ASSERT(impl.processSamplesFunc != nullptr && "processSamplesFunc callback not registered in capture device");
         ZA_ASSERT(impl.soundRecorder != nullptr && "processSamplesFunc callback user data is null");
-        if (impl.processSamplesFunc(impl.soundRecorder, impl.samples.data(), impl.samples.size()))
-            return;
-
-        // If the derived class wants to stop, stop the capture
-        if (const auto result = ma_device_stop(device); result != MA_SUCCESS)
-            priv::MiniaudioUtils::fail("stop audio capture device", result);
+        impl.stopRequested = !impl.processSamplesFunc(impl.soundRecorder,
+                                                      static_cast<const za::I16*>(input),
+                                                      za::SizeT{frameCount} * impl.channelMap.getSize());
     }
 
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
@@ -99,11 +97,11 @@ struct CaptureDevice::Impl
     ////////////////////////////////////////////////////////////
     CaptureDeviceHandle captureDeviceHandle;            //!< Capture device handle
     ma_uint32           sampleRate{44'100u};            //!< Sample rate
-    za::Vector<za::I16> samples;                        //!< Buffer to store captured samples
     ChannelMap          channelMap{SoundChannel::Mono}; //!< The map of position in sample frame to sound channel
 
     SoundRecorder*     soundRecorder{nullptr}; //!< Used in the miniaudio device callback
     ProcessSamplesFunc processSamplesFunc{};   //!< Used in the miniaudio device callback
+    bool stopRequested{false}; //!< Set by the miniaudio device callback when `processSamplesFunc` returns `false`
 
     ma_device maDevice;                 //!< miniaudio capture device (one per hardware device)
     bool      deviceInitialized{false}; //!< Whether maDevice has been successfully initialized
@@ -200,10 +198,15 @@ unsigned int CaptureDevice::getSampleRate() const
 [[nodiscard]] bool CaptureDevice::stopDevice()
 {
     ZA_ASSERT(isDeviceInitialized() && "Attempted to stop an uninitialized audio capture device");
-    ZA_ASSERT(isDeviceStarted() && "Attempted to stop an already stopped audio capture device");
 
     if (const auto result = ma_device_stop(&m_impl->maDevice); result != MA_SUCCESS)
         return priv::MiniaudioUtils::fail("stop audio capture device", result);
+
+    // Once a device has stopped by itself, miniaudio's stop event stays signaled, and every later
+    // `ma_device_stop` returns while the device is still stopping and its callback may still run.
+    // Do not wait for ever: a device that stops by itself during `ma_device_stop` keeps the state "stopping".
+    for (int i = 0; i < 1000 && ma_device_get_state(&m_impl->maDevice) != ma_device_state_stopped; ++i)
+        ThisThread::sleepFor(za::milliseconds(1));
 
     return true;
 }
@@ -284,6 +287,7 @@ void CaptureDevice::setProcessSamplesFunc(SoundRecorder* soundRecorder, ProcessS
 {
     m_impl->soundRecorder      = soundRecorder;
     m_impl->processSamplesFunc = processSamplesFunc;
+    m_impl->stopRequested      = false;
 }
 
 } // namespace za

@@ -91,6 +91,37 @@ void fillPattern(unsigned char* const dst, const za::SizeT size, const unsigned 
         dst[i] = static_cast<unsigned char>((i * 11u) ^ (salt + 0x17u));
 }
 
+
+////////////////////////////////////////////////////////////
+/// Replaces the loaded `glFenceSync` with a counting one while alive.
+////////////////////////////////////////////////////////////
+struct ScopedFenceCounter
+{
+    static inline PFNGLFENCESYNCPROC originalFenceSync{nullptr};
+    static inline int                count{0};
+
+    static GLsync GLAD_API_PTR countingFenceSync(const GLenum condition, const GLbitfield flags)
+    {
+        ++count;
+        return originalFenceSync(condition, flags);
+    }
+
+    ScopedFenceCounter()
+    {
+        count             = 0;
+        originalFenceSync = glad_glFenceSync;
+        glad_glFenceSync  = &countingFenceSync;
+    }
+
+    ~ScopedFenceCounter()
+    {
+        glad_glFenceSync = originalFenceSync;
+    }
+
+    ScopedFenceCounter(const ScopedFenceCounter&)            = delete;
+    ScopedFenceCounter& operator=(const ScopedFenceCounter&) = delete;
+};
+
 } // namespace
 
 
@@ -293,6 +324,38 @@ TEST_CASE("[GLUtils] za::GLPersistentRingBuffer" * tst::skip(skipDisplayTests))
 
         const auto offsetAfter = sb.buffer.beginWrite(sb.obj, 50u);
         CHECK(offsetAfter == 100u);
+    }
+
+    SECTION("commit without new writes fences the redraw of the committed range")
+    {
+        ScopedRingBuffer<VBO> sb;
+        ScopedFenceCounter    fences;
+
+        // Nothing written yet: there is no draw to guard.
+        sb.buffer.commit();
+        CHECK(fences.count == 0);
+
+        (void)sb.buffer.beginWrite(sb.obj, 128u);
+        sb.buffer.commit();
+        CHECK(fences.count == 1);
+
+        // The GPU reads the same bytes again.
+        sb.buffer.commit();
+        CHECK(fences.count == 2);
+
+        // Also when the previous marker was already reclaimed.
+        ringDrainGLCommandQueue();
+        sb.buffer.reclaim();
+        sb.buffer.commit();
+        CHECK(fences.count == 3);
+
+        // The write position is unaffected.
+        CHECK(sb.buffer.beginWrite(sb.obj, 64u) == 128u);
+        sb.buffer.rollback();
+
+        sb.buffer.drain();
+        sb.buffer.commit();
+        CHECK(fences.count == 3);
     }
 
     SECTION("drainIfWouldOverflow restarts from zero between streaming cycles")

@@ -8,6 +8,8 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Config.hpp" // IWYU pragma: keep
 
+#include "Zancle/IO/Path.hpp" // IWYU pragma: export -- lets every kind of string be a file name
+
 #include "Zancle/Vocabulary/EnumClassBitwiseOps.hpp"
 #include "Zancle/Vocabulary/InPlacePImpl.hpp"
 #include "Zancle/Vocabulary/Optional.hpp"
@@ -29,23 +31,19 @@ template <typename TItem>
 class Vector;
 } // namespace za
 
-namespace za
-{
-class Path;
-}
-
 
 namespace za
 {
 ////////////////////////////////////////////////////////////
 /// \brief Replace the contents of a file (creating it if needed) with `contents`, atomically
 ///
-/// The data is written to a new temporary file next to `filename` (same
-/// name, plus a unique `.za-tmp-*` suffix), which then replaces `filename`
-/// via a rename. Readers (and a crash of the program, or a full disk)
-/// therefore never observe a partially-written file: `filename` holds
-/// either its old contents or the new ones. Every write, flush, and close
-/// error is detected.
+/// The data is written to a new temporary file next to `filename` (with a
+/// short, unique name: `.za*`), which then replaces `filename` via a
+/// rename. Readers (and a crash of the program, or a full disk) therefore
+/// never observe a partially-written file: `filename` holds either its old
+/// contents or the new ones. Every write, flush, and close error is
+/// detected. The temporary file is only left behind after a crash, or if
+/// another program keeps it open on Windows.
 ///
 /// The data is not synced to the storage device (that can take tens of
 /// milliseconds), so this does not protect against an operating system
@@ -56,12 +54,9 @@ namespace za
 /// regular file, and the new file has default permissions. Concurrent
 /// writers to the same `filename` do not interfere: the last one wins.
 ///
-/// `za::StringView` file names are interpreted as UTF-8.
-///
 /// \return `true` on success; on failure, `filename` is left untouched
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API bool writeToFile(za::StringView filename, za::StringView contents);
 [[nodiscard]] ZA_SYSTEM_API bool writeToFile(const Path& filename, za::StringView contents);
 
 
@@ -69,15 +64,12 @@ namespace za
 /// \brief Replace `target` with the contents of a file
 ///
 /// Files whose reported size is zero or meaningless (e.g. `/proc` files,
-/// pipes) are read until EOF.
-///
-/// `za::StringView` file names are interpreted as UTF-8.
+/// pipes) are read until EOF. On Windows, a named pipe must be closed by its
+/// server for that: it is an error if the server disconnects it.
 ///
 /// \return `true` on success; on failure, `target` is left empty
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API bool readFromFile(za::StringView filename, za::String& target);
-[[nodiscard]] ZA_SYSTEM_API bool readFromFile(za::StringView filename, za::Vector<char>& target);
 [[nodiscard]] ZA_SYSTEM_API bool readFromFile(const Path& filename, za::String& target);
 [[nodiscard]] ZA_SYSTEM_API bool readFromFile(const Path& filename, za::Vector<char>& target);
 
@@ -92,7 +84,6 @@ namespace za
 /// original contents and size (its capacity may have grown).
 ///
 ////////////////////////////////////////////////////////////
-[[nodiscard]] ZA_SYSTEM_API bool appendFromFile(za::StringView filename, za::Vector<char>& target);
 [[nodiscard]] ZA_SYSTEM_API bool appendFromFile(const Path& filename, za::Vector<char>& target);
 
 
@@ -102,7 +93,7 @@ namespace za
 /// The buffer is recycled across calls on the same thread so its capacity
 /// grows monotonically toward the largest file ever loaded; subsequent loads
 /// of the same or smaller size do not allocate. Intended primarily as the
-/// destination passed to `readFromFile(StringView, za::Vector<char>&)` in
+/// destination passed to `readFromFile(const Path&, za::Vector<char>&)` in
 /// resource-loading code paths.
 ///
 /// \warning This API is **NOT re-entrant**. The returned reference must be
@@ -185,8 +176,9 @@ public:
     /// \brief Open a file for output.
     ///
     /// Supported flags: `out` (implied), `app` (append instead of
-    /// truncating), `trunc` (the default without `app`), `ate` (like
-    /// `std::ofstream`, it still truncates), and `bin` (no newline
+    /// truncating), `trunc` (the default without `app`), `ate` (with
+    /// `app`, `tellPos` starts at the end of the file; on its own, it
+    /// still truncates, like `std::ofstream`), and `bin` (no newline
     /// translation on Windows). `in` (read-write) is not supported.
     ///
     /// \return `OutFile` on success, `za::nullOpt` on open failure.
@@ -243,7 +235,7 @@ private:
 /// locale. RAII: construction is only possible through the factory,
 /// which returns `za::nullOpt` if the file can't be opened; once
 /// you have an `InFile` it represents an open file. The destructor
-/// closes the underlying handle (silently).
+/// closes the underlying handle, only logging close errors.
 ///
 /// Move-only. Every fallible I/O operation returns its own success
 /// status via `[[nodiscard]] bool`; there is no sticky-good flag.
@@ -251,6 +243,11 @@ private:
 /// EOF is distinct from I/O failure: `read()` returns `true` with a
 /// short `bytesRead` (possibly 0) when EOF is reached without error.
 /// Use `isEOF()` (matching `feof`) to detect EOF after such a read.
+///
+/// Positions need `FileOpenMode::bin` on Windows. In text mode, the C
+/// runtime assumes that every line ends with CRLF: if the lines end with
+/// LF, `tellPos` fails or returns a wrong position after reading, and
+/// seeking from `SeekDir::cur` fails or continues at the wrong place.
 ///
 /// For full-file loads, prefer the `za::readFromFile` helpers in this
 /// header -- they take native fast paths on Windows/POSIX. Use `InFile`
@@ -269,8 +266,8 @@ public:
     /// \brief Open a file for input.
     ///
     /// Supported flags: `in` (implied), `ate` (start at the end), and
-    /// `bin` (no newline translation on Windows). `out`, `app`, and
-    /// `trunc` are not supported.
+    /// `bin` (no newline translation on Windows, needed for positions).
+    /// `out`, `app`, and `trunc` are not supported.
     ///
     /// \return `InFile` on success, `za::nullOpt` on open failure.
     ///

@@ -14,10 +14,10 @@
 #include "Zancle/Graphics/Texture.hpp"
 #include "Zancle/Graphics/TextureAtlas.hpp"
 
-#include "Zancle/Err/Err.hpp"
-
 #include "Zancle/IO/InputStream.hpp"
 #include "Zancle/IO/Path.hpp"
+
+#include "Zancle/Err/Err.hpp"
 
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 

@@ -34,7 +34,7 @@ class SDLGlContext : public GlContext
 {
 public:
     ////////////////////////////////////////////////////////////
-    /// rief Create a context with its own hidden window
+    /// \brief Create a context with its own hidden window
     ///
     /// `sdlLayer` is passed explicitly (rather than obtained from the
     /// installed `WindowContext`) because the shared context is created
@@ -44,16 +44,14 @@ public:
     [[nodiscard]] explicit SDLGlContext(SDLLayer& sdlLayer, unsigned int id, SDLGlContext* shared, const ContextSettings& settings);
 
     ////////////////////////////////////////////////////////////
-    /// rief Create a context for an existing window
+    /// \brief Create a context for an existing window
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] explicit SDLGlContext(
-        SDLLayer&              sdlLayer,
-        unsigned int           id,
-        SDLGlContext*          shared,
-        const ContextSettings& settings,
-        const SDLWindowImpl&   owner,
-        unsigned int           bitsPerPixel);
+    [[nodiscard]] explicit SDLGlContext(SDLLayer&              sdlLayer,
+                                        unsigned int           id,
+                                        SDLGlContext*          shared,
+                                        const ContextSettings& settings,
+                                        const SDLWindowImpl&   owner);
 
     ////////////////////////////////////////////////////////////
     ~SDLGlContext() override;

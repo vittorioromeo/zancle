@@ -41,25 +41,6 @@ struct VBOHandle::Impl
 
     Impl(const Impl&)            = delete;
     Impl& operator=(const Impl&) = delete;
-    Impl(Impl&&) noexcept        = default;
-
-    Impl& operator=(Impl&& rhs) noexcept
-    {
-        if (this == &rhs)
-            return *this;
-
-#ifndef ZA_OPENGL_ES
-        persistentRingBuffer.destroy(vbo);
-#endif
-
-        vbo = ZA_MOVE(rhs.vbo);
-
-#ifndef ZA_OPENGL_ES
-        persistentRingBuffer = ZA_MOVE(rhs.persistentRingBuffer);
-#endif
-
-        return *this;
-    }
 };
 
 

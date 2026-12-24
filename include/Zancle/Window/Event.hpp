@@ -441,8 +441,6 @@ private:
 ////////////////////////////////////////////////////////////
 extern template class ZA_PRIV_EVENT_VARIANT_TYPE;
 
-#define ZA_PRIV_EVENT_X_EXTERN_TEMPLATE_CTOR(x)  extern template za::Event::Event(const x&);
-#define ZA_PRIV_EVENT_X_EXTERN_TEMPLATE_IS(x)    extern template bool za::Event::is<x>() const;
 #define ZA_PRIV_EVENT_X_EXTERN_TEMPLATE_GETIF(x) extern template const x* za::Event::getIf<x>() const;
 
 #define ZA_PRIV_EVENT_X_SEMICOLON() ;

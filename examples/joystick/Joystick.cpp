@@ -21,6 +21,9 @@
 #include "Zancle/Window/EventUtils.hpp"
 #include "Zancle/Window/Keyboard.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/IO/Path.hpp"
 
 #include "Zancle/String/String.hpp"
@@ -28,9 +31,6 @@
 
 #include "Zancle/Container/Array.hpp"
 #include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
 

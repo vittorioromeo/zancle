@@ -98,8 +98,8 @@ void Socket::configureTcpHandle(SocketHandle handle, bool isBlocking)
     if (!priv::SocketImpl::disableNagle(handle))
         priv::errMsg("Failed to set socket option \"TCP_NODELAY\"; packets will be buffered");
 
-    // On macOS, disable the SIGPIPE signal on disconnection
-#ifdef ZA_SYSTEM_MACOS
+    // Disable the SIGPIPE signal on disconnection (systems without this option have a flag for `send`)
+#ifdef SO_NOSIGPIPE
     if (!priv::SocketImpl::disableSigpipe(handle))
         priv::errMsg("Failed to set socket option \"SO_NOSIGPIPE\"");
 #endif

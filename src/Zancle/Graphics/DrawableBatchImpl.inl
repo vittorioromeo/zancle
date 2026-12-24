@@ -53,7 +53,6 @@
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/AssertAndAssume.hpp"
-#include "Zancle/Base/Limits.hpp"
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
@@ -520,7 +519,11 @@ BatchedGeometry DrawableBatchImpl<TStorage>::drawTriangleFanShapeFromPoints(
     const za::SizeT fillVertexCount = nPoints + 2u;                    // +2 for center and repeated first point
     const IndexType firstFillVertexIndex = m_storage.getNumVertices(); // index of 1st fill vertex (center of the triangle fan)
 
-    Vertex* const fillVertexPtr = m_storage.reserveMoreVertices(fillVertexCount);
+    const za::SizeT outlineVertexCount = descriptor.outlineThickness != 0.f ? (nPoints + 1u) * 2u : 0u;
+
+    // Reserve the outline together with the fill: the outline pass reads the fill vertices back, and if the
+    // storage grew in between, a GPU storage would copy them to the new mapping only at some later point
+    Vertex* const fillVertexPtr = m_storage.reserveMoreVertices(fillVertexCount + outlineVertexCount);
     m_storage.commitMoreVertices(fillVertexCount);
 
     //
@@ -607,21 +610,16 @@ BatchedGeometry DrawableBatchImpl<TStorage>::drawTriangleFanShapeFromPoints(
         return {.fill = {fillVertexPtr, fillVertexCount}, .outline = {}};
     }
 
-    const za::SizeT outlineVertexCount = (nPoints + 1u) * 2u;
-
     const IndexType firstOutlineVertexIndex = m_storage.getNumVertices();
+    Vertex* const   outlineVertexPtr        = fillVertexPtr + fillVertexCount;
 
-    Vertex* const outlineVertexPtr = m_storage.reserveMoreVertices(outlineVertexCount);
     m_storage.commitMoreVertices(outlineVertexCount);
-
-    // Cannot use `fillVertexPtr` here as the outline reserve may have invalidated the pointer
-    Vertex* const fillBasePtr = outlineVertexPtr - fillVertexCount;
 
     // Generate the outline from the LOCAL-space fill perimeter (still stashed in
     // the fill vertices' `texCoords`), writing LOCAL outline positions;
     // `finalizeLocalOutlineVertices` maps UVs and transforms to world space below
     ShapeUtils::updateOutlineImpl(descriptor.outlineThickness,
-                                  [fillPerimeterPtr = fillBasePtr + 1u] // Skip the first vertex (center point)
+                                  [fillPerimeterPtr = fillVertexPtr + 1u] // Skip the first vertex (center point)
                                   [[gnu::always_inline, gnu::flatten]] (const za::SizeT i)
     { return fillPerimeterPtr[i].texCoords; },
                                   outlineVertexPtr,
@@ -629,7 +627,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::drawTriangleFanShapeFromPoints(
                                   descriptor.miterLimit);
 
     // The outline generation has consumed the stash: map the fill tex coords now
-    mapFillTexCoords(fillBasePtr, fillVertexCount);
+    mapFillTexCoords(fillVertexPtr, fillVertexCount);
 
     //
     // Update outline colors, outline tex coords, and world-space positions
@@ -648,7 +646,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::drawTriangleFanShapeFromPoints(
     m_storage.commitMoreIndices(outlineIndexCount);
 
     return {
-        .fill    = {outlineVertexPtr - fillVertexCount, fillVertexCount},
+        .fill    = {fillVertexPtr, fillVertexCount},
         .outline = {outlineVertexPtr, outlineVertexCount},
     };
 }
@@ -704,9 +702,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
     if (!sd.hasVisibleGeometry()) [[unlikely]]
         return {};
 
-    const auto adjustedOrigin = sd.origin - Vec2f{sd.outerRadius, sd.outerRadius};
-
-    const auto transform = Transform::fromPositionScaleOriginRotation(sd.position, sd.scale, adjustedOrigin, sd.rotation);
+    const auto transform = Transform::fromPositionScaleOriginRotation(sd.position, sd.scale, sd.origin, sd.rotation);
 
     const float sweepAngleRadians    = sd.sweepAngle.asRadians();
     const float absSweepAngleRadians = za::fabs(sweepAngleRadians);
@@ -740,18 +736,11 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
     const float angleStep    = sweepAngleRadians / static_cast<float>(numArcPoints - 1u);
     const float startRadians = sd.startAngle.asRadians();
 
-    // Shift the ring's natural center `(outerRadius, outerRadius)` to the origin, then apply the
-    // user-facing transform. Composing once lets `generateRingVertices` and the head-fill writes
-    // emit world-space positions directly, avoiding a second pass over body fill vertices.
-    const auto correctionTransform = Transform::fromPosition({-sd.outerRadius, -sd.outerRadius});
-    const auto fullTransform       = transform * correctionTransform;
-
     generateRingVertices(sd.textureRect,
                          sd.fillColor,
                          sd.outerRadius,
                          sd.innerRadius,
-                         [&] [[gnu::always_inline, gnu::flatten]] (const Vec2f p)
-    { return fullTransform.transformPoint(p); },
+                         [&] [[gnu::always_inline, gnu::flatten]] (const Vec2f p) { return transform.transformPoint(p); },
                          numArcPoints,
                          startRadians,
                          angleStep,
@@ -810,21 +799,21 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
     // Assign head vertices with transformation
     headFillVertexPtr[0] = {
         // Tip
-        .position  = fullTransform.transformPoint(headAttachPointLocal + tangentDir * (sd.headLength * sweepSign)),
+        .position  = transform.transformPoint(headAttachPointLocal + tangentDir * (sd.headLength * sweepSign)),
         .color     = sd.fillColor,
         .texCoords = sd.textureRect.position + sd.textureRect.size.componentWiseMul({0.5f, 1.f}) // Example: Mid-top
     };
 
     headFillVertexPtr[1] = {
         // Outer Barb
-        .position  = fullTransform.transformPoint(headAttachPointLocal + radialOutDir * (sd.headWidth / 2.f)),
+        .position  = transform.transformPoint(headAttachPointLocal + radialOutDir * (sd.headWidth / 2.f)),
         .color     = sd.fillColor,
         .texCoords = sd.textureRect.position + sd.textureRect.size.componentWiseMul({0.f, 0.f}) // Example: Top-left
     };
 
     headFillVertexPtr[2] = {
         // Inner Barb
-        .position  = fullTransform.transformPoint(headAttachPointLocal - radialOutDir * (sd.headWidth / 2.f)),
+        .position  = transform.transformPoint(headAttachPointLocal - radialOutDir * (sd.headWidth / 2.f)),
         .color     = sd.fillColor,
         .texCoords = sd.textureRect.position + sd.textureRect.size.componentWiseMul({1.f, 0.f}) // Example: Top-right
     };
@@ -869,17 +858,18 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
 
         // Walk the perimeter CW-visually in screen space (y-down) so that outline normals point
         // inward into the curved-arrow body. This makes `outlineThickness > 0` draw on top of
-        // the fill rather than growing the bounds.
+        // the fill rather than growing the bounds. A negative sweep walks it in the opposite direction,
+        // which `sweepSign` compensates for.
         //
         // Order: outer arc (start -> end) -> head (outer barb, tip, inner barb) -> inner arc (end -> start).
         // Perimeter points in LOCAL (ring-local) space, matching the fill's
         // closed forms exactly; `finalizeLocalOutlineVertices` maps UVs and
-        // applies `fullTransform` afterwards
+        // applies `transform` afterwards
         const Vec2f headLocalPoints[3] = {headAttachPointLocal + radialOutDir * (sd.headWidth / 2.f),      // outer barb
                                           headAttachPointLocal + tangentDir * (sd.headLength * sweepSign), // tip
                                           headAttachPointLocal - radialOutDir * (sd.headWidth / 2.f)};     // inner barb
 
-        ShapeUtils::updateOutlineImpl(sd.outlineThickness,
+        ShapeUtils::updateOutlineImpl(sd.outlineThickness * sweepSign,
                                       [&](const za::SizeT i)
         {
             // 1. Outer edge of the body (start to end).
@@ -900,7 +890,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
                                       outlinePerimeterPointCount,
                                       sd.miterLimit);
 
-        finalizeLocalOutlineVertices(sd, fullTransform, outlineVertexPtr, outlineVertexCount);
+        finalizeLocalOutlineVertices(sd, transform, outlineVertexPtr, outlineVertexCount);
         m_storage.commitMoreVertices(outlineVertexCount);
 
         const za::SizeT outlineIndexCount = 3u * (outlineVertexCount - 2u); // Triangle strip indices
@@ -954,7 +944,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const PieSliceShapeData& sdPieS
     if (!sdPieSlice.hasVisibleGeometry()) [[unlikely]]
         return {};
 
-    if (ZA_MATH_FABSF(sdPieSlice.sweepAngle.asRadians()) >= za::tau - ZA_FLOAT_EPSILON)
+    if (ZA_MATH_FABSF(sdPieSlice.sweepAngle.asRadians()) >= za::tau)
         return add(CircleShapeData{
             .position           = sdPieSlice.position,
             .scale              = sdPieSlice.scale,
@@ -971,17 +961,20 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const PieSliceShapeData& sdPieS
             .pointCount         = za::max(3u, sdPieSlice.pointCount - 2u), // `CircleShapeData` requires >= 3
         });
 
-    const float arcAngleStep = ShapeUtils::computePieSliceArcAngleStep(sdPieSlice.sweepAngle.asRadians(), sdPieSlice.pointCount);
+    const float sweepRadians = sdPieSlice.sweepAngle.asRadians();
+
+    // Walk the arc in the direction of a positive sweep: the opposite one would flip the side the outline grows on
+    const float startRadians = sdPieSlice.startAngle.asRadians() + ZA_MIN(sweepRadians, 0.f);
+    const float arcAngleStep = ShapeUtils::computePieSliceArcAngleStep(ZA_MATH_FABSF(sweepRadians), sdPieSlice.pointCount);
+
+    // Fan apex in LOCAL coords: the hub sees every edge, also for sweeps beyond half a turn (non-convex)
+    const Vec2f localApex{sdPieSlice.radius, sdPieSlice.radius};
 
     return drawTriangleFanShapeFromPoints(sdPieSlice.pointCount,
                                           sdPieSlice,
                                           [&] [[gnu::always_inline, gnu::flatten]] (const za::SizeT i)
-    {
-        return ShapeUtils::computePieSlicePointFromArcAngleStep(i,
-                                                                sdPieSlice.radius,
-                                                                arcAngleStep,
-                                                                sdPieSlice.startAngle.asRadians());
-    });
+    { return ShapeUtils::computePieSlicePointFromArcAngleStep(i, sdPieSlice.radius, arcAngleStep, startRadians); },
+                                          &localApex);
 }
 
 
@@ -1100,7 +1093,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingShapeData& sdRing)
     const auto generateOutlineHelper =
         [&](Vertex* const      chosenOutlineVertexPtr,
             IndexType* const   chosenOutlineIndexPtr,
-            const IndexType    firstChonsenOutlineLoopVertexIndex,
+            const IndexType    firstChosenOutlineLoopVertexIndex,
             const unsigned int fillVertexIndexOffset,
             const bool         reverseWalk)
     {
@@ -1137,7 +1130,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingShapeData& sdRing)
         // the immediate `PrimitiveType::TriangleStrip` rendering path.
         IndexType* chosenOutlineIndexPtrStart = chosenOutlineIndexPtr;
         for (IndexType i = 0u; i < outlineVerticesPerLoop - 2u; ++i)
-            DrawableBatchUtils::appendTriangleStripIndices(chosenOutlineIndexPtrStart, firstChonsenOutlineLoopVertexIndex, i);
+            DrawableBatchUtils::appendTriangleStripIndices(chosenOutlineIndexPtrStart, firstChosenOutlineLoopVertexIndex, i);
     };
 
     //
@@ -1173,7 +1166,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingPieSliceShapeData& sd
     if (!sdRingPieSlice.hasVisibleGeometry()) [[unlikely]]
         return {};
 
-    if (ZA_MATH_FABSF(sdRingPieSlice.sweepAngle.asRadians()) >= za::tau - ZA_FLOAT_EPSILON)
+    if (ZA_MATH_FABSF(sdRingPieSlice.sweepAngle.asRadians()) >= za::tau)
         return add(RingShapeData{
             .position           = sdRingPieSlice.position,
             .scale              = sdRingPieSlice.scale,
@@ -1282,7 +1275,10 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingPieSliceShapeData& sd
         return onOuterArc ? ringPoints.outerPoint : ringPoints.innerPoint;
     };
 
-    ShapeUtils::updateOutlineImpl(sdRingPieSlice.outlineThickness,
+    // A negative sweep walks the boundary in the opposite direction, which flips the side the outline grows on
+    const float sweepSign = (sweepRadians < 0.f) ? -1.f : 1.f;
+
+    ShapeUtils::updateOutlineImpl(sdRingPieSlice.outlineThickness * sweepSign,
                                   getBoundaryPoint,  // Lambda providing positions
                                   outlineVertexPtr,  // Output vertex buffer
                                   numBoundaryPoints, // Number of unique points in the loop
@@ -1320,9 +1316,13 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const StarShapeData& sdStar)
     ZA_ASSERT(nPoints != 0u);
     const float angleStep = za::tau / static_cast<float>(nPoints);
 
+    // Fan apex in LOCAL coords: the center sees every edge. The bbox center differs from it for
+    // odd point counts, and lies outside of the star when the inner radius is small.
+    const Vec2f localApex{sdStar.outerRadius, sdStar.outerRadius};
+
     return drawTriangleFanShapeFromPoints(nPoints, sdStar, [&] [[gnu::always_inline, gnu::flatten]] (const za::SizeT i) {
         return ShapeUtils::computeStarPointFromAngleStep(i, angleStep, sdStar.outerRadius, sdStar.innerRadius);
-    });
+    }, &localApex);
 }
 
 
@@ -1399,12 +1399,16 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CogShapeData& sdCog)
     if (!sdCog.hasVisibleGeometry()) [[unlikely]]
         return {};
 
+    // Fan apex in LOCAL coords: the center sees every edge, unlike the bbox center (see `StarShapeData`)
+    const Vec2f localApex{sdCog.outerRadius, sdCog.outerRadius};
+
     return drawTriangleFanShapeFromPoints(4u * sdCog.toothCount,
                                           sdCog,
                                           [&] [[gnu::always_inline, gnu::flatten]] (const za::SizeT i)
     {
         return ShapeUtils::computeCogPoint(i, sdCog.toothCount, sdCog.outerRadius, sdCog.innerRadius, sdCog.toothWidthRatio);
-    });
+    },
+                                          &localApex);
 }
 
 

@@ -15,17 +15,16 @@
 #include "Zancle/Window/WindowHandle.hpp"
 #include "Zancle/Window/WindowSettings.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/Err/Err.hpp"
 
 #include "Zancle/String/Utf8String.hpp"
 
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
-
 #include "Zancle/Base/Abort.hpp"
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
-#include "Zancle/Base/Memcmp.hpp"
 #include "Zancle/Base/ScopeGuard.hpp"
 #include "Zancle/Base/SizeT.hpp"
 #include "Zancle/Base/Strcmp.hpp"
@@ -33,7 +32,6 @@
 
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_error.h>
-#include <SDL3/SDL_guid.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
@@ -458,9 +456,11 @@ namespace za::priv
 {
     const SDL_PropertiesID props = SDL_CreateProperties();
 
+    // `SDL_GL_CreateContext` rejects windows without this flag
+    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(SDL_WINDOW_OPENGL));
+
 #if defined(ZA_SYSTEM_WINDOWS)
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WIN32_HWND_POINTER, handle);
-    SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(SDL_WINDOW_OPENGL));
 #elif defined(ZA_SYSTEM_LINUX_OR_BSD)
     if (currentVideoDriver != nullptr && ZA_STRCMP(currentVideoDriver, "wayland") == 0)
         SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_WAYLAND_WL_SURFACE_POINTER, reinterpret_cast<void*>(handle));
@@ -468,10 +468,6 @@ namespace za::priv
         SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X11_WINDOW_NUMBER, static_cast<Sint64>(handle));
 #elif defined(ZA_SYSTEM_MACOS)
     SDL_SetPointerProperty(props, SDL_PROP_WINDOW_CREATE_COCOA_WINDOW_POINTER, handle);
-#elif defined(ZA_SYSTEM_IOS)
-    // TODO P0: doesn't seem to be implemented in SDL
-#elif defined(ZA_SYSTEM_ANDROID)
-    // TODO P0: doesn't seem to be implemented in SDL
 #elif defined(ZA_SYSTEM_EMSCRIPTEN)
     SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_CANVAS_ID_STRING, handle);
 #endif
@@ -501,18 +497,7 @@ namespace za::priv
     if (!windowSettings.visible)
         SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
 
-    // TODO P1: review possible multi-canvas support
-    /*
-        static int i = 0;
-
-        if (i++ != 0)
-        {
-            char id[64];
-            SDL_snprintf(id, sizeof(id), "#canvas%d", i + 1);
-            SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_CANVAS_ID_STRING, id);
-            SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_KEYBOARD_ELEMENT_STRING, id);
-        }
-    */
+    // TODO P1: review possible multi-canvas support (`SDL_PROP_WINDOW_CREATE_EMSCRIPTEN_CANVAS_ID_STRING`)
 
     return props;
 }
@@ -602,6 +587,10 @@ SDLLayer::SDLLayer()
         errMsg("`SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY)` failed: {}", SDL_GetError());
 #endif
 
+    // Let `SIGINT` and `SIGTERM` end the process: SDL would turn them into an `SDL_EVENT_QUIT`, which reaches no window.
+    if (!SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"))
+        errMsg("`SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS)` failed: {}", SDL_GetError());
+
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
     {
         errMsg("`SDL_Init` failed: {}", SDL_GetError());
@@ -613,6 +602,7 @@ SDLLayer::SDLLayer()
 ////////////////////////////////////////////////////////////
 SDLLayer::~SDLLayer()
 {
+    vulkanLibraryHeld = false;
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 
@@ -696,12 +686,6 @@ const SDL_DisplayMode* SDLLayer::getPrimaryDisplayDesktopDisplayMode() const
         return nullptr;
     }
 
-    if (!displays.valid())
-    {
-        errMsg("`getPrimaryDisplayDesktopDisplayMode` failed: invalid displays");
-        return nullptr;
-    }
-
     return getDesktopDisplayMode(displays[0]);
 }
 
@@ -719,24 +703,6 @@ SDLAllocatedArray<SDL_TouchID> SDLLayer::getTouchDevices()
     }
 
     return SDLAllocatedArray<SDL_TouchID>{SDLUPtr<SDL_TouchID>(ids), static_cast<za::SizeT>(idCount)};
-}
-
-
-////////////////////////////////////////////////////////////
-SDLAllocatedArray<SDL_Finger*> SDLLayer::getTouchFingers(const SDL_TouchID touchDeviceId)
-{
-    ZA_ASSERT(touchDeviceId != 0u);
-
-    int          fingerCount = 0;
-    SDL_Finger** fingers     = SDL_GetTouchFingers(touchDeviceId, &fingerCount);
-
-    if (fingers == nullptr)
-    {
-        errMsg("`SDL_GetTouchFingers` failed for touch device {}: {}", touchDeviceId, SDL_GetError());
-        return nullptr;
-    }
-
-    return SDLAllocatedArray<SDL_Finger*>{SDLUPtr<SDL_Finger*>(fingers), static_cast<za::SizeT>(fingerCount)};
 }
 
 
@@ -793,7 +759,8 @@ bool SDLLayer::isKeyPressedByScancode(const Keyboard::Scancode code) const noexc
 ////////////////////////////////////////////////////////////
 const char* SDLLayer::getScancodeDescription(const Keyboard::Scancode code) const noexcept
 {
-    return SDL_GetKeyName(mapZancleKeycodeToSDL(Keyboard::localize(code)));
+    // Not through `Keyboard::Key`, which has no enumerator for the characters of many layouts
+    return SDL_GetKeyName(SDL_GetKeyFromScancode(mapZancleScancodeToSDL(code), SDL_GetModState(), true));
 }
 
 
@@ -1060,7 +1027,7 @@ unsigned int SDLLayer::getJoystickHatCount(SDL_Joystick& handle)
     if (name == nullptr)
     {
         errMsg("`SDL_GetJoystickName` failed: {}", SDL_GetError());
-        return nullptr;
+        return "";
     }
 
     return name;
@@ -1070,37 +1037,14 @@ unsigned int SDLLayer::getJoystickHatCount(SDL_Joystick& handle)
 ////////////////////////////////////////////////////////////
 [[nodiscard]] unsigned int SDLLayer::getJoystickVendor(SDL_Joystick& handle)
 {
-    const unsigned int vendor = SDL_GetJoystickVendor(&handle);
-
-    if (vendor == 0u)
-    {
-        errMsg("`SDL_GetJoystickVendor` failed: {}", SDL_GetError());
-        return 0u;
-    }
-
-    return vendor;
+    return SDL_GetJoystickVendor(&handle); // `0` if not available
 }
 
 
 ////////////////////////////////////////////////////////////
 [[nodiscard]] unsigned int SDLLayer::getJoystickProduct(SDL_Joystick& handle)
 {
-    const unsigned int product = SDL_GetJoystickProduct(&handle);
-
-    if (product == 0u)
-    {
-        errMsg("`SDL_GetJoystickProduct` failed: {}", SDL_GetError());
-        return 0u;
-    }
-
-    return product;
-}
-
-
-////////////////////////////////////////////////////////////
-[[nodiscard]] bool SDLLayer::areGUIDsEqual(const SDL_GUID& a, const SDL_GUID& b)
-{
-    return ZA_MEMCMP(&a, &b, sizeof(SDL_GUID)) == 0;
+    return SDL_GetJoystickProduct(&handle); // `0` if not available
 }
 
 
@@ -1178,9 +1122,14 @@ bool SDLLayer::applyGLContextSettings(const ContextSettings& settings) const
     result &= setGLAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, static_cast<int>(settings.majorVersion));
     result &= setGLAttribute(SDL_GL_CONTEXT_MINOR_VERSION, static_cast<int>(settings.minorVersion));
 
-    // Set context flags
+    // Set context profile and flags
+#ifdef ZA_OPENGL_ES
+    result &= setGLAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#else
     result &= setGLAttribute(SDL_GL_CONTEXT_PROFILE_MASK,
                              settings.isCore() ? SDL_GL_CONTEXT_PROFILE_CORE : SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+#endif
+
     result &= setGLAttribute(SDL_GL_CONTEXT_FLAGS, settings.isDebug() ? SDL_GL_CONTEXT_DEBUG_FLAG : 0);
 
     return result;

@@ -12,11 +12,11 @@
 #include "Zancle/Graphics/RenderTarget.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
 
-#include "Zancle/Chrono/Time.hpp"
+#include "Zancle/Geometry/Vec2.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
-#include "Zancle/Geometry/Vec2.hpp"
+#include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/Ceil.hpp"
 #include "Zancle/Math/Constants.hpp"

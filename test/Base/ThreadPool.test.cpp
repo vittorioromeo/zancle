@@ -6,10 +6,10 @@
 #include "Zancle/Concurrency/Atomic.hpp"
 #include "Zancle/Concurrency/Thread.hpp"
 
+#include "Zancle/Container/Vector.hpp"
+
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
-
-#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Base/ScopeGuard.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -417,9 +417,7 @@ TEST_CASE("[Base] ThreadPool: a failed construction stops the workers it started
         ++failures;
     }
 
-    #if defined(ZA_STATIC) || !defined(_WIN32)
-    CHECK(failures >= 1u); // at least one thread entry (a Windows DLL keeps its own `operator new`)
-    #endif
+    CHECK(failures >= 1u); // at least one thread entry
 }
 
 #endif

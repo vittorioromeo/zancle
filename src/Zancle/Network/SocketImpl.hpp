@@ -38,33 +38,6 @@
 
 struct sockaddr_in;
 
-/*
-// NOLINTBEGIN
-typedef struct in_addr
-{
-    union
-    {
-        struct
-        {
-            unsigned char s_b1, s_b2, s_b3, s_b4;
-        } S_un_b;
-        struct
-        {
-            unsigned short s_w1, s_w2;
-        } S_un_w;
-        unsigned long S_addr;
-    } S_un;
-} IN_ADDR, *PIN_ADDR, *LPIN_ADDR;
-
-struct sockaddr_in
-{
-    short          sin_family;
-    unsigned short sin_port;
-    struct in_addr sin_addr;
-    char           sin_zero[8];
-};
-// NOLINTEND
-*/
 
 namespace za::priv
 {
@@ -162,12 +135,6 @@ public:
     /// \brief TODO P1: docs
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] static za::U32 inaddrLoopback();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief TODO P1: docs
-    ///
-    ////////////////////////////////////////////////////////////
     [[nodiscard]] static SocketHandle accept(SocketHandle handle, SockAddrIn& address, AddrLength& length);
 
     ////////////////////////////////////////////////////////////
@@ -225,10 +192,13 @@ public:
     [[nodiscard]] static NetworkShort hostToNetwork(NetworkShort hostshort);
 
     ////////////////////////////////////////////////////////////
-    /// \brief TODO P1: docs
+    /// \brief Wait until the pending connection attempt of a non-blocking socket ends
+    ///
+    /// \return `true` if it ended (whether there is a peer must still be checked),
+    ///         `false` after the timeout or an error (see `getErrorStatus`)
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] static int select(SocketHandle handle, long long timeoutUs);
+    [[nodiscard]] static bool waitForConnection(SocketHandle handle, long long timeoutUs);
 
     ////////////////////////////////////////////////////////////
     /// \brief Small NUL-terminated buffer holding an IPv4 string

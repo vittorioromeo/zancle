@@ -17,12 +17,12 @@
 #include "Zancle/Mixin/GlobalAnchorPointMixin.hpp"
 #include "Zancle/Mixin/LocalAnchorPointMixin.hpp"
 
+#include "Zancle/Geometry/Priv/Vec2Base.hpp"
+#include "Zancle/Geometry/Rect2.hpp"
+
 #include "Zancle/String/Utf8String.hpp"
 
 #include "Zancle/Container/Vector.hpp"
-
-#include "Zancle/Geometry/Priv/Vec2Base.hpp"
-#include "Zancle/Geometry/Rect2.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/LifetimeAttributes.hpp"
@@ -371,7 +371,7 @@ public:
     ///
     /// The returned span fulfills the following properties:
     ///
-    /// - The subrange `[0, getFillVerticesStartIndex()]` contains
+    /// - The subrange `[0, getFillVerticesStartIndex())` contains
     ///   all the text outline vertices, if any.
     ///
     /// - The remaining subrange contains all text fill vertices, if any.
@@ -397,13 +397,14 @@ public:
     /// returns the index of the first fill vertex, which is also
     /// the count of outline vertices.
     ///
+    /// Like `getVertices`, this function recalculates the vertices
+    /// if necessary.
+    ///
     /// \return Start index of the fill vertex sub-range
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::pure]] za::SizeT getFillVerticesStartIndex() const
-    {
-        return m_fillVerticesStartIndex;
-    }
+    template <typename Self>
+    [[nodiscard]] za::SizeT getFillVerticesStartIndex(this const Self& self);
 
 protected:
     ////////////////////////////////////////////////////////////

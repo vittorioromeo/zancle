@@ -11,14 +11,14 @@
 #include "Zancle/Audio/PlaybackDeviceHandle.hpp"
 #include "Zancle/Audio/SoundBuffer.hpp"
 
-#include "Zancle/Err/FmtPath.hpp"
+#include "Zancle/IO/Path.hpp"
 
-#include "Zancle/Scn/ScnStdin.hpp"
+#include "Zancle/Err/FmtPath.hpp"
 
 #include "Zancle/Fmt/Fmt.hpp"
 #include "Zancle/Fmt/FmtNumeric.hpp"
 
-#include "Zancle/IO/Path.hpp"
+#include "Zancle/Scn/ScnStdin.hpp"
 
 #include "Zancle/Concurrency/Thread.hpp"
 

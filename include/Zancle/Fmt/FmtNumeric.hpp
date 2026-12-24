@@ -80,9 +80,10 @@ template <typename T>
 
 ////////////////////////////////////////////////////////////
 /// \brief `char` `fmtArg`: formats as a single-byte glyph by default and
-/// on `:c`, dispatches to the integer overload on `:d` / `:x` / `:X` /
-/// `:o` / `:b`. Matches `libfmt` / `std::format` semantics; `signed char`
-/// and `unsigned char` still go through the integer template above.
+/// on `:c`, and as the value of the byte (0 to 255, even if `char` is
+/// signed) on `:d` / `:x` / `:X` / `:o` / `:b`. Matches `std::format`
+/// semantics; `signed char` and `unsigned char` still go through the
+/// integer template above.
 ////////////////////////////////////////////////////////////
 [[nodiscard]] ZA_SYSTEM_API FmtResult fmtArg(FmtSink& sink, const char& arg, const FmtSpec& spec);
 

@@ -101,7 +101,7 @@ IncludeCategories:
     Regex: '^\"Zancle\/Config.hpp\"$'
   - Priority: 3
     Regex: '^\"Zancle\/(.+)\/Export.hpp\"$'
-  # Multimedia modules (Level 8+), alphabetical within the level.
+  # Multimedia modules, above all utility modules, alphabetical.
   - Priority: 4
     Regex: '^\"Zancle\/Audio\/'
   - Priority: 5
@@ -116,44 +116,46 @@ IncludeCategories:
     Regex: '^\"Zancle\/Window\/'
   # Utility modules, ordered by descending Lakos level (lower-level modules
   # come LATER in the formatted block). Within a level, alphabetical.
-  # Level 7: Err, Lifetime, Scn
+  # `scripts/check_levelization.py` checks this order.
+  # Level 8: Mixin
   - Priority: 10
-    Regex: '^\"Zancle\/Err\/'
-  - Priority: 11
-    Regex: '^\"Zancle\/Lifetime\/'
-  - Priority: 12
-    Regex: '^\"Zancle\/Scn\/'
-  # Level 6: Fmt, IO, Reflection
-  - Priority: 13
-    Regex: '^\"Zancle\/Fmt\/'
-  - Priority: 14
-    Regex: '^\"Zancle\/IO\/'
-  - Priority: 15
-    Regex: '^\"Zancle\/Reflection\/'
-  # Level 5: Concurrency, Mixin, String
-  - Priority: 16
-    Regex: '^\"Zancle\/Concurrency\/'
-  - Priority: 17
     Regex: '^\"Zancle\/Mixin\/'
-  - Priority: 18
-    Regex: '^\"Zancle\/String\/'
-  # Level 4: Algorithm, Chrono, Container, Geometry
-  - Priority: 19
-    Regex: '^\"Zancle\/Algorithm\/'
-  - Priority: 20
-    Regex: '^\"Zancle\/Chrono\/'
-  - Priority: 21
-    Regex: '^\"Zancle\/Container\/'
-  - Priority: 22
+  # Level 7: Geometry, IO, Lifetime
+  - Priority: 11
     Regex: '^\"Zancle\/Geometry\/'
-  # Level 3: Random, Vocabulary
-  - Priority: 23
+  - Priority: 12
+    Regex: '^\"Zancle\/IO\/'
+  - Priority: 13
+    Regex: '^\"Zancle\/Lifetime\/'
+  # Level 6: Err
+  - Priority: 14
+    Regex: '^\"Zancle\/Err\/'
+  # Level 5: Fmt, Reflection, Scn
+  - Priority: 15
+    Regex: '^\"Zancle\/Fmt\/'
+  - Priority: 16
+    Regex: '^\"Zancle\/Reflection\/'
+  - Priority: 17
+    Regex: '^\"Zancle\/Scn\/'
+  # Level 4: Concurrency, String
+  - Priority: 18
+    Regex: '^\"Zancle\/Concurrency\/'
+  - Priority: 19
+    Regex: '^\"Zancle\/String\/'
+  # Level 3: Container, Random
+  - Priority: 20
+    Regex: '^\"Zancle\/Container\/'
+  - Priority: 21
     Regex: '^\"Zancle\/Random\/'
+  # Level 2: Algorithm, Chrono, Math, Vocabulary
+  - Priority: 22
+    Regex: '^\"Zancle\/Algorithm\/'
+  - Priority: 23
+    Regex: '^\"Zancle\/Chrono\/'
   - Priority: 24
-    Regex: '^\"Zancle\/Vocabulary\/'
-  # Level 2: Math
-  - Priority: 25
     Regex: '^\"Zancle\/Math\/'
+  - Priority: 25
+    Regex: '^\"Zancle\/Vocabulary\/'
   # Level 1: Base
   - Priority: 26
     Regex: '^\"Zancle\/Base\/'
@@ -165,7 +167,7 @@ IncludeCategories:
   - Priority: -100
     Regex: '^\"(.+)\"$'
   - Priority: 100
-    Regex: '^<(imgui|glad|gl|X11|jni|android|stb_|GLES2|vorbis|miniaudio|blockingconcurrentqueue|concurrentqueue|SDL3|boost)'
+    Regex: '^<(imgui|glad|gl|X11|stb_|GLES2|vorbis|miniaudio|blockingconcurrentqueue|concurrentqueue|SDL3|boost)'
   - Priority: 101
     Regex: '^<(AudioUtil|SystemUtil|GraphicsUtil|WindowUtil|StringifyVectorUtil|StringifyOptionalUtil|StringifyPathUtil|StringifyStdStringUtil|StringifyStringViewUtil|StringifyArrayUtil|StringifyIpAddressUtil|StringifyZbStringUtil|LoadIntoMemoryUtil)'
   - Priority: 102
@@ -238,18 +240,5 @@ LineEnding: LF
 # RemoveEmptyLinesInUnwrappedLines: true
 RemoveSemicolon: true
 # SeparateDefinitionBlocks: Always
-
----
-Language: ObjC
-IndentWidth: 4
-BreakBeforeBraces: Custom
-BraceWrapping:
-    AfterObjCDeclaration: true
-
-ObjCBinPackProtocolList: Never
-ObjCBlockIndentWidth: 4
-ObjCBreakBeforeNestedBlockParam: true
-ObjCSpaceAfterProperty: true
-ObjCSpaceBeforeProtocolList: false
 
 ...

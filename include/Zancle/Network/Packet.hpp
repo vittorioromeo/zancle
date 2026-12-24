@@ -356,6 +356,12 @@ public:
     ////////////////////////////////////////////////////////////
     Packet& operator<<(const Utf8String& data);
 
+    ////////////////////////////////////////////////////////////
+    /// \brief Deleted: a pointer or an array (e.g. a string literal) would be sent as a `bool`
+    ///
+    ////////////////////////////////////////////////////////////
+    Packet& operator<<(const volatile void* data) = delete;
+
 protected:
     friend class TcpSocket;
     friend class UdpSocket;
@@ -483,13 +489,15 @@ private:
 /// packet << x << s << d;
 ///
 /// // Send it over the network (socket is a valid za::TcpSocket)
-/// socket.send(packet);
+/// if (socket.send(packet) != za::Socket::Status::Done)
+///     return;
 ///
-/// -----------------------------------------------------------------
+/// // -----------------------------------------------------------------
 ///
 /// // Receive the packet at the other end
 /// za::Packet packet;
-/// socket.receive(packet);
+/// if (socket.receive(packet) != za::Socket::Status::Done)
+///     return;
 ///
 /// // Extract the variables contained in the packet
 /// za::U32 x;
@@ -508,7 +516,7 @@ private:
 /// \li floating point numbers (`float`, `double`)
 /// \li string types (`std::string`, `std::wstring`, `za::String`, `za::Utf8String`)
 ///
-/// Raw `char*` / `wchar_t*` overloads are intentionally not provided
+/// Raw `char*` / `wchar_t*` (and string literals) are intentionally rejected
 /// because they would either rely on caller-supplied null termination
 /// on the write side or write past an unbounded output buffer on the
 /// read side. Use `.append(ptr, size)` and a string type instead.
@@ -567,7 +575,7 @@ private:
 /// // Use like regular packets:
 /// ZipPacket packet;
 /// packet << x << s << d;
-/// ...
+/// // ...
 /// \endcode
 ///
 /// \see `za::TcpSocket`, `za::UdpSocket`
