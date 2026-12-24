@@ -311,6 +311,13 @@ TEST_CASE("[Network] za::Ftp Loopback")
         CHECK(ftp.login("name\r\nNOOP", "password").getStatus() == Status::ParametersUnknown);
         CHECK(ftp.sendCommand("NOOP\r\nNOOP").getStatus() == Status::ParametersUnknown);
 
+        // Functions that send several commands do not send the first ones either
+        CHECK(ftp.login("name", "password\r\nNOOP").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.renameFile("file", "file\r\nNOOP").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.getDirectoryListing("directory\r\nNOOP").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.download("file\r\nNOOP", ".").getStatus() == Status::ParametersUnknown);
+        CHECK(ftp.upload("file", "directory\r\nNOOP").getStatus() == Status::ParametersUnknown);
+
         // The connection can still be used
         CHECK(ftp.getWorkingDirectory().getDirectory() == "/home");
     }

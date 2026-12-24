@@ -60,6 +60,20 @@ namespace
     return result;
 }
 
+
+////////////////////////////////////////////////////////////
+/// \brief Check that `text` can be sent as a part of a command: what follows a line break would be another command
+///
+////////////////////////////////////////////////////////////
+[[nodiscard]] bool canBeSent(const za::StringView text)
+{
+    if (text.findFirstOf("\r\n") == za::StringView::nPos)
+        return true;
+
+    za::priv::errMsg("Failed to send FTP command: it contains a line break");
+    return false;
+}
+
 } // namespace
 
 
@@ -334,6 +348,9 @@ Ftp::Response Ftp::login()
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::login(za::StringView name, za::StringView password)
 {
+    if (!canBeSent(password))
+        return Response(Response::Status::ParametersUnknown);
+
     Response response = sendCommand("USER", name);
 
     // A server that needs no password logs the user in at once, and can reject one that it did not ask for
@@ -385,6 +402,9 @@ Ftp::DirectoryResponse Ftp::getWorkingDirectory()
 ////////////////////////////////////////////////////////////
 Ftp::ListingResponse Ftp::getDirectoryListing(za::StringView directory)
 {
+    if (!canBeSent(directory))
+        return {Response(Response::Status::ParametersUnknown), {}};
+
     // Open a data channel on default port (20) using ASCII transfer mode
     za::String  listing;
     DataChannel data(*this);
@@ -441,9 +461,13 @@ Ftp::Response Ftp::deleteDirectory(za::StringView name)
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::renameFile(const Path& file, const Path& newName)
 {
+    const auto remoteNewName = toRemotePath(newName);
+    if (!canBeSent(remoteNewName))
+        return Response(Response::Status::ParametersUnknown);
+
     Response response = sendCommand("RNFR", toRemotePath(file));
     if (response.isOk())
-        response = sendCommand("RNTO", toRemotePath(newName));
+        response = sendCommand("RNTO", remoteNewName);
 
     return response;
 }
@@ -459,15 +483,24 @@ Ftp::Response Ftp::deleteFile(const Path& name)
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::download(const Path& remoteFile, const Path& localPath, TransferMode mode)
 {
+    Response response; // Use a single local variable for NRVO
+
+    const auto remotePath = toRemotePath(remoteFile);
+    if (!canBeSent(remotePath))
+    {
+        response = Response(Response::Status::ParametersUnknown);
+        return response;
+    }
+
     // Open a data channel using the given transfer mode
     DataChannel data(*this);
-    Response    response = data.open(mode); // Use a single local variable for NRVO
+    response = data.open(mode);
 
     if (!response.isOk())
         return response;
 
     // Tell the server to start the transfer
-    response = sendCommand("RETR", toRemotePath(remoteFile));
+    response = sendCommand("RETR", remotePath);
 
     if (!response.isOk())
         return response;
@@ -508,7 +541,14 @@ Ftp::Response Ftp::download(const Path& remoteFile, const Path& localPath, Trans
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::upload(const Path& localFile, const Path& remotePath, TransferMode mode, bool append)
 {
-    Response response; //  Use a single local variable for NRVO
+    Response response; // Use a single local variable for NRVO
+
+    const auto remoteFile = toRemotePath(remotePath / localFile.getFilename());
+    if (!canBeSent(remoteFile))
+    {
+        response = Response(Response::Status::ParametersUnknown);
+        return response;
+    }
 
     // Get the contents of the file to send
     auto optFile = InFile::open(localFile, FileOpenMode::bin);
@@ -527,7 +567,7 @@ Ftp::Response Ftp::upload(const Path& localFile, const Path& remotePath, Transfe
         return response;
 
     // Tell the server to start the transfer
-    response = sendCommand(append ? "APPE" : "STOR", toRemotePath(remotePath / localFile.getFilename()));
+    response = sendCommand(append ? "APPE" : "STOR", remoteFile);
 
     if (!response.isOk())
         return response;
@@ -549,12 +589,8 @@ Ftp::Response Ftp::upload(const Path& localFile, const Path& remotePath, Transfe
 ////////////////////////////////////////////////////////////
 Ftp::Response Ftp::sendCommand(za::StringView command, za::StringView parameter)
 {
-    // What follows a line break would be another command
-    if (command.findFirstOf("\r\n") != za::StringView::nPos || parameter.findFirstOf("\r\n") != za::StringView::nPos)
-    {
-        priv::errMsg("Failed to send FTP command: it contains a line break");
+    if (!canBeSent(command) || !canBeSent(parameter))
         return Response(Response::Status::ParametersUnknown);
-    }
 
     // Build the command string
     auto commandStr = command.to<za::String>();
