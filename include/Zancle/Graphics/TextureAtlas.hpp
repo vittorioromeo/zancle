@@ -52,6 +52,8 @@ namespace za
 /// top-left corner are opaque white: the underlines and strike-through
 /// lines of text and shapes without a texture rectangle take their
 /// color from there. An atlas smaller than 4x4 has no such corner.
+/// Images that would fill the atlas exactly thus do not fit: four images
+/// of 512x512 need more than 1024x1024.
 ///
 ////////////////////////////////////////////////////////////
 class [[nodiscard]] ZA_GRAPHICS_API TextureAtlas

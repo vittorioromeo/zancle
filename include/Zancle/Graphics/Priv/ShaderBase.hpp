@@ -428,7 +428,9 @@ public:
     /// as the shader uses it, no copy is made internally.
     ///
     /// Assigning another texture to `texture` afterwards is fine: the
-    /// shader samples the new one from the next draw call on.
+    /// shader samples the new one from the next draw call on. As for every
+    /// change of a uniform, call `RenderTarget::flush()` before if earlier
+    /// draw calls with this shader must still use the old one.
     ///
     /// To use the texture of the object being drawn, which cannot be
     /// known in advance, you can pass the special value
