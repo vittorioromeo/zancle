@@ -38,6 +38,7 @@ target_link_libraries(imgui
     PRIVATE Zancle::Graphics)
 
 zancle_tame_thirdparty(TARGETS imgui)
+set_target_properties(imgui PROPERTIES DEBUG_POSTFIX d)
 
 # Match the EXPORT name to the active config (Static/Shared) so consumers of
 # the Shared zancle-imgui find imgui in the same export set.

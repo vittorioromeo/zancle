@@ -56,6 +56,11 @@ if (TARGET SDL3-static)
     set_target_properties(SDL3-static PROPERTIES UNITY_BUILD OFF)
     target_link_libraries(SDL3-static PRIVATE Threads::Threads)
 
+    # Debug and Release can be installed to the same folder, as for the other bundled libraries
+    if(sdl_ADDED)
+        set_target_properties(SDL3-static PROPERTIES DEBUG_POSTFIX d)
+    endif()
+
     # Linked into the shared zancle-window
     if(BUILD_SHARED_LIBS)
         set_target_properties(SDL3-static PROPERTIES POSITION_INDEPENDENT_CODE ON)
