@@ -1,6 +1,6 @@
 # Zancle review: every fix
 
-The first part lists each fix in one line, by area. The second part lists everything that behaves differently afterwards. The decisions that are left to you are in [ZANCLE_REVIEW.md](ZANCLE_REVIEW.md).
+Parts 1 and 2 are about the first commit: each fix in one line, by area, and everything that behaves differently afterwards. Part 3 is about the items of the report that were done later. What is left for you to decide is in [ZANCLE_REVIEW.md](ZANCLE_REVIEW.md).
 
 # Part 1: fixes
 
@@ -554,3 +554,61 @@ The first part lists each fix in one line, by area. The second part lists everyt
 - With ZA_RUN_DISPLAY_TESTS off, six more test cases are skipped, also on a machine that has a display; before, they aborted the test program on a machine without one. The default (on) runs the same test cases as before.
 - Defines such as `ZA_BUILD_AUDIO` and `ZA_BUILD_GRAPHICS` are no longer passed to programs that link Zancle. Only `ZA_BUILD_WINDOW` is left.
 - The CMake option `ZA_USE_DRM` no longer exists.
+
+# Part 3: items of the report that were done
+
+The number is the one of the report. What behaves differently is in *italics*.
+
+## Rendering, window, sound, compile time
+
+- **4.** Underlines and strike-through lines are visible. They are at least one pixel high, also at small character sizes. *A `TextureAtlas` reserves its first 4x4 pixels. The first image is at (4, 0) instead of (0, 0), and images that would fill the atlas exactly, such as four of 512x512 in 1024x1024, no longer all fit.*
+- **5.** A shader uniform sees a texture that was assigned to again.
+- **9.** Windows can be opened without a limit. *Activating a render target, also a `RenderTexture`, on a thread without a GL context fails with a message.*
+- **22.** Two windows with different views draw correctly on Mesa. Your own uniforms need a shader for each window; the docs of `Shader` say so.
+- **28.** ImGui windows can have more than 65,535 vertices. *ImGui needs twice the memory for indices, and `ImDrawIdx` is 32 bits wide.*
+- **29.** ImGui widgets are not hovered any more after the mouse left the window, unless a button is held.
+- **37.** Sounds play to their end (a patch of three lines in the vendored miniaudio, not yet sent upstream).
+- **85.** The table for `drawQuads` is filled at run time: programs are 1.5 MB smaller, and `RenderTarget.cpp` compiles in 0.9 s instead of 2.2 s.
+- **86.** Files with many format calls compile in half the time. *A format call is 1 to 3 ns slower.*
+
+## Network
+
+- **56 (half).** *FTP commands with a line break are not sent and return `ParametersUnknown`.*
+- **57.** *HTTP requests with a line break in the URI or in a field are not sent and return `BadRequest`.*
+
+## Text, files, containers and base
+
+- **74.** *A `Path` from invalid text contains U+FFFD instead of throwing.* Text that already has the encoding of the system is kept as it is, so that files with such names can still be opened.
+- **75.** *The file functions only take a `Path`.* Every kind of string converts to one, so calls need no change. `IO.hpp` includes `Path.hpp`, which costs about 10 ms in a file that includes nothing else.
+- **76.** *The temporary file of `writeToFile` is called `.za` and up to 8 hexadecimal digits.*
+- **77.** The docs of `InFile` say that positions need binary mode on Windows.
+- **79.** *Numeric format tags print a `char` as a byte: `{:x}` of `'\xE9'` gives `e9`, `{:d}` gives 233. A width such as `{:4x}` aligns it to the right.*
+- **81.** `SmallVector` and `InPlaceVector` have range insert, list insert and `assign(count, value)`. *A braced argument of `insert` is a list now, as for `Vector`: `insert(pos, {})` inserts nothing. Write `emplace(pos)` or `insert(pos, T{})` for one element.*
+- **82.** `Utf8String` is 24 bytes everywhere. *Types of your own that inherit the mixin must write `FmtAppendMixin<TheType>`.*
+- **83.** *A lifetime tracking mismatch between program and library stops the link in optimized builds too, and so does using Zancle headers without linking `zancle-system`.*
+- **84.** `Optional<const T>` is rejected with a clear message.
+
+## Build, packaging and CI
+
+- **90.** An installed static Zancle works with `find_package` alone, SDL included. `test/install` checks that, also in CI. *The debug versions of SDL, ImGui and libbacktrace have names of their own (`libSDL3d`, `libimguid`, `libzancle-libbacktrace-d`), so that Debug and Release can be installed to one folder.* Installed shared libraries on Linux find each other in their own folder (RUNPATH `$ORIGIN`). If your project also uses one of the bundled libraries, call `find_package(Zancle)` first.
+- **91.** *`BUILD_SHARED_LIBS=ON` stops the configuration on Windows with a message.*
+- **92.** *`ZA_OPENGL_ES=ON` creates a real OpenGL ES context, so Windows needs a driver with ES support or ANGLE.* `WindowContext::create` returns nothing instead of hitting an assertion when there is no context.
+- **93.** *`../SDL` is not used any more unless you ask for it.* To go on with your local copy, run `setx ZA_SDL_SOURCE_DIR C:/OHWorkspace/SDL` once, or pass `-DZA_SDL_SOURCE_DIR=...` to CMake.
+- **94.** CI has a clang-cl job on Windows (rendering with Mesa) and a job with address, leak and undefined-behaviour sanitizers. The X server of the Linux jobs keeps running between tests, which removes a random failure of the graphics suite.
+- **95.** The tests compile for 32-bit x86.
+- **96.** The module levels match the code, and CI checks them. *`Zancle/Fmt/FmtAppendMixinFwd.hpp` is now in `Zancle/String`.*
+- **97.** *The pkg-config files are gone*, with `ZA_INSTALL_PKGCONFIG_FILES` and `ZA_PKGCONFIG_INSTALL_DIR`.
+- **98.** `clangformat_everthing.sh` is gone, and the `format` target was run once.
+- **99.** Mbed TLS comes through CPM, so a new build folder does not download it again. Four helper functions became part of `zancle_add_library`.
+- **100.** The Emscripten scripts stop only the server that they started before.
+
+## Deleted code
+
+- **101 (most).** *The Android and iOS ports, `Main.hpp` and `examples/assets`.* The utility modules still compile for Android, which Quake VR's Quest build needs. `za::Sensor` has no implementation on any system any more.
+- **102.** `old/`, `tools/rebrand/`, `extlibs/libs-mingw/`, `examples/bubble_idle/old/` and `changelog.md`. Some files in `old/` may be notes of yours: the measurements `surface_batching_tests.txt`, `trigbench.txt` and `vectorbench.txt`, the SDL bug reproductions `sdlbug.cpp` and `sdl3_emscripten_assert_recursion_repro.c`, and API sketches such as `cpp23_transformable_mixin.cpp`, which has a "TODO P0". `git show 9d6485ea2:old/<file>` prints them.
+- **103.** *`Base/FwdStdLocale.hpp`, `Base/FloatTypes.hpp`, `OpenGL.hpp`, `GLUtils/GLVertexArrayObject.hpp`, `deleteFenceIfNeeded`, `appendTriangleIndices`, `appendIncreasingIndices`, and the last parameter of the dense map's `detail::table`.*
+
+## What Quake VR has to change at its next update
+
+- `Quake/vr/vr_mem.hpp`, lines 77, 79, 149, 151 and 156: remove the last template argument (`, false`).
+- `docs/vr-port/ZANCLE.md`, line 35, mentions `Base/FloatTypes.hpp`, which no longer exists.

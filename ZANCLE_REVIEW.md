@@ -3,8 +3,10 @@
 Reviewed: the whole library at `b794edb27`, December 2026.
 
 - **280 fixes are in the commit that adds this file.** [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md) lists every one, with everything that behaves differently afterwards.
-- **103 items below need your decision.** Each has a recommendation. S, M and L are the effort: under an hour, up to a day, more.
-- **Start with** 38, 4, 5, 28, 37, 39, 52 and 53 (bugs your users can meet), then 85 and 86 (compile time, little work).
+- **69 of the 103 items are left for your decision.** Each has a recommendation. S, M and L are the effort: under an hour, up to a day, more.
+- **32 items are done,** and most of 56 and 101. Part 3 of [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md) lists them with what behaves differently. The items below keep their numbers.
+- **Items 78 and 80 are closed without a change.** 78 only needed the sentence that the docs already have. 80 (no allocation for empty hash maps) had the condition that maps are often members or temporaries. They are not: of the maps in Zancle and Quake VR, 46 are global, 83 are members of objects that live long, and the 71 local ones are filled at once.
+- **Start with** 38, 39, 52 and 53 (bugs your users can meet), then 24, 6 and 41 (crashes in rarer cases).
 
 ## What was fixed
 
@@ -51,14 +53,6 @@ The streaming buffer only grows until the data of one draw fits, so each further
 `clear({128, 128, 128})` stores 128 after a normal target and 188 after an sRGB one, so a background can change colour between frames. `RenderTarget.cpp`, `prepare()`
 → **Do it:** reset the GL states whenever they are unknown. Programs whose clears happen to run unconverted today get brighter. `Texture::clear` needs the same decision.
 
-**4. Underlined and struck-through text looks like plain text** (S)
-The lines take their colour from the atlas texel at (1, 1), which SFML keeps white. Zancle keeps nothing there, so they are drawn fully transparent. `TextUtils.hpp`, `TextureAtlas.cpp`
-→ **Do it:** let the `TextureAtlas` constructor pack a 4 x 4 white block first. The first image you add then no longer sits at (0, 0), and an atlas filled to the last pixel loses 16 of them.
-
-**5. Replacing a texture used as a shader uniform draws black** (S)
-After `setUniform(location, lut)`, the line `lut = Texture::create(...)` leaves the shader sampling a deleted texture, without any message. `Shader.cpp`, `RenderTarget.cpp`
-→ **Do it:** remember the id of the bound texture and bind again when it differs.
-
 **6. No GL context is current after `window.setActive(false)`** (M)
 Zancle believes the shared context took over, but none is active. Creating a texture at that point aborts in debug and calls OpenGL without a context in release. `GlContext.cpp`
 → **Do it:** record "none", and make the shared context current only while it is needed. Keeping it current would block it for the thread that takes the window over.
@@ -70,10 +64,6 @@ On OpenGL 4.3 and 4.4 the first batched draw calls a null pointer. Below 4.3 the
 **8. Split-screen views leave a gap or overlap by one pixel** (S)
 Position and size are rounded separately: three columns on 1366 px leave column 910 undrawn. `ScissorRect::fromRectClamped` has a related flaw: it moves a rectangle instead of clipping it. `View.hpp`
 → **Do it:** round or clamp both edges and derive the size from them, in one helper for viewport and scissor. Equal views can then differ by one pixel in size.
-
-**9. The 255th window of a process writes outside an array** (S)
-Context ids are never reused. Debug builds assert, release builds corrupt memory. Only programs that open and close windows constantly get there. `RenderTarget.cpp`
-→ **Do it:** keep the active render target's id in `GlContext` and drop the global array.
 
 **10. On OpenGL ES, two uploads through one `VBOHandle` in a draw overwrite each other** (S)
 It works on the desktop, but in the browser the first attribute silently reads the second one's data. `VBOHandle.cpp`
@@ -123,10 +113,6 @@ A text cursor sits beside kerned letters: 8 px for "AV" and 11 px for "To" in Ar
 Renderer and bounds are only held together by "must match" comments. A curved arrow whose head is exactly as wide as its body gets spikes in its outline, because two formulas for the same point differ by a rounding error. `DrawableBatchImpl.inl`, `CurvedArrowShapeData.cpp`, `RingPieSliceShapeData.cpp`
 → **Do it:** three small functions in `ShapeUtils`, used everywhere.
 
-**22. Two windows with different views draw wrongly on Mesa (Linux)** (S)
-Zancle does not upload a view again that the shader already has. On Mesa, a uniform changed in one context can stay stale in another, so geometry is drawn with the other window's view and disappears. NVIDIA is fine. `RenderTarget.cpp`, `setupDrawMVP`
-→ **Do it:** upload Zancle's own uniforms again after a context change, and document that yours need the same.
-
 ## Window, input and ImGui
 
 **23. `Event::MouseMovedRaw` is documented but never sent** (M)
@@ -148,14 +134,6 @@ Xbox-style pad on Windows; the stick buttons are wrong too. Buttons held while t
 **27. Gamepads only work while a window has the focus** (S)
 The docs promise the real state without focus, and even without any window. SDL drops these events by default, so a tool without a window never sees a button press. `JoystickManager.cpp`
 → **Do it:** set `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`. Joystick events then also reach a game in the background, which must check `hasFocus()` if it wants to ignore them. If you prefer today's behaviour, correct the docs instead.
-
-**28. ImGui windows with more than 65,535 vertices break** (S)
-Large tables and plots reach this. Debug builds abort, release builds draw garbage. `ImConfigZancle.hpp`
-→ **Do it:** `#define ImDrawIdx unsigned int`, tried successfully. Costs twice the index memory.
-
-**29. ImGui widgets stay hovered after the mouse leaves the window** (S)
-`WantCaptureMouse` stays true, so the game keeps ignoring its mouse input. `ImGuiContext.cpp`
-→ **Do it:** clear the position on `MouseLeft` unless a button is held.
 
 **30. A system request to quit is ignored** (S)
 Cmd+Q and Dock > Quit do nothing on macOS. `SDLWindowImpl.cpp`, `SDLLayer.cpp`
@@ -186,10 +164,6 @@ About 230 of its 920 lines handle GL versions and loaders Zancle never selects. 
 → **Trim it to the used path** and check that device objects were created. It already differs from upstream.
 
 ## Audio
-
-**37. The end of every sound is cut off and heard at its next play** (S)
-A miniaudio bug: up to 63 frames (1.3 ms) of each 16-bit sound are lost, then come out at the start of the next play. `miniaudio.c:65435`
-→ **Do it:** patch the vendored file (3 lines, tested) and send the fix upstream. The 64-frame device period that hides the worst of it can then be reconsidered.
 
 **38. Assigning to a `SoundBuffer` that a sound uses crashes** (M)
 `buf = SoundBuffer::loadFromFile(...).value()` frees the samples while the audio thread reads them. With another channel count or sample rate, the sound overruns a buffer or plays at the wrong speed. The docs and two tests allow this assignment, and `MusicReader` has the same problem. `Sound.cpp`, `Music.cpp`
@@ -261,12 +235,9 @@ A server that accepts and then stays silent blocks forever, although the docs sa
 The send position lives in `Packet`, so after a partial send the next socket starts in the middle. `send` can also return `NotReady` halfway through.
 → **Move the position into `TcpSocket`** and return `Partial` until everything is sent.
 
-**56. FTP parameters can inject commands, and the server picks the data address** (S)
-→ **Reject CR and LF**, and connect the data channel to the control connection's host, as curl does. `Ftp.cpp`
-
-**57. Values in HTTP requests can add header lines** (S)
-A player name with a line break, passed to `setField`, adds headers of its own. `Http.cpp`
-→ **Reject CR and LF** in names, values and the URI, in the same way as in item 56.
+**56. An FTP server picks the address of the data connection** (S)
+A hostile server can make the client connect to any computer it can reach, for example inside your network. Line breaks in FTP parameters, the other half of this item, are rejected now.
+→ **Do it:** connect the data channel to the control connection's host, as curl does. `Ftp.cpp`
 
 **58. Your own certificate chain does not replace the system store** (S)
 Pinning a private certificate still trusts every public authority. `TcpSocket.cpp`, `setupTls`
@@ -328,61 +299,7 @@ This happens while connections of the old process are in TIME_WAIT. Found by rea
 Much of the code exists twice, and `select` limits the number of sockets.
 → **Do it when you next work on networking**, together with 61 and 62.
 
-## Text, files, containers and base
-
-**74. `Path` throws on invalid UTF-8 (Windows), wide text (Unix) or UTF-32** (S)
-A Latin-1 file name from an old config throws, or aborts without exceptions. `Path.cpp`
-→ **Replace invalid parts with U+FFFD**, as `Path::to` and the `Utf` classes do. `writeToFile` then creates a file with a changed name; if you prefer an error, return an empty `Path`.
-
-**75. File functions have a `StringView` and a `Path` overload** (S)
-Once `Path.hpp` is included, a plain string literal is ambiguous and the build breaks. The overloads also duplicate about 50 lines. `IO.hpp`, `IO.cpp`
-→ **Remove the `StringView` overloads**, after 74. `IO.hpp` must then include `Path.hpp`.
-
-**76. `writeToFile` cannot save to long names the program can open** (S)
-The temporary name adds 15 to 20 characters to the target's.
-→ **Use a short name of its own** in the same directory. A file left by a crash then no longer shows which file it belonged to.
-
-**77. `InFile` positions are wrong in text mode on Windows** (S)
-`tellPos` and `seekPos` miscount in files with LF line endings, so reading continues at the wrong place. The C runtime causes it. `IO.cpp`
-→ **Document that positions need `FileOpenMode::bin`.** Always opening in binary and converting CRLF yourself is the full solution, but it changes how Ctrl+Z is read.
-
-**78. `std::setw` does not work with `za::String`** (S)
-The width is passed on to the next value, so tables printed through `std::ostream` come out crooked. `StringStreamOp.hpp`, `StringViewStreamOp.hpp`
-→ **Leave it, now that the docs say so.** `za::fmt` has widths of its own.
-
-**79. Numeric format tags on a `char` print a sign-extended int** (S)
-`{:x}` gives `ffffffe9` instead of `e9`, and differs where `char` is unsigned. `FmtNumeric.cpp`
-→ **Do it:** convert to `unsigned char`, as `std::format` does.
-
-**80. An empty hash map allocates, and moving one allocates again** (M)
-Create plus destroy went from 23 to 1.5 ns in a prototype that allocates on the first insertion.
-→ **Do it if maps are often members or temporaries.** It costs about 2 KiB of code per map type (Quake VR has about 220 maps), and `bucket_count()` of an empty map becomes 0.
-
-**81. `SmallVector` and `InPlaceVector` lack `Vector`'s range insert and `assign`** (M)
-Changing a member's type can break the build.
-→ **Do it:** move them into the shared macro in `VectorUtils.hpp`.
-
-**82. `Utf8String` is 32 bytes instead of 24 outside clang-cl** (S)
-Two empty bases of the same type cannot share an address.
-→ **Low priority:** tag the mixin type.
-
-**83. A lifetime-tracking mismatch still links in optimized builds** (S)
-Library and program then disagree on class layouts. Only clang-cl and `-O0` builds catch it. `Config.hpp`
-→ **Do it:** `auto* volatile` instead of `volatile auto*`. Programs that include headers without linking `zancle-system` stop linking. GCC with `-flto` still misses it. Then correct the sentence in `ZancleConfig.cmake.in` that describes the gap.
-
-**84. `Optional<const T>` cannot be emplaced, or copied for non-trivial types** (S)
-It fails with an error about `operator new`. Nobody uses it so far. `Optional.hpp`
-→ **Reject it with a `static_assert`** that says so. Supporting it takes nine `const_cast`s.
-
 ## Compile time
-
-**85. Replace the 2.5 MB `PrecomputedQuadIndices.inl` by a small function** (S)
-It adds 0.5 to 0.9 s to every compile of `RenderTarget.cpp` and 1.5 MB to every binary.
-→ **Do it:** fill a static table on the first `drawQuads`. That takes 0.6 ms once (5 ms in debug). The table becomes writable memory.
-
-**86. Every format call compiles the buffer handling again** (S)
-A file with 48 argument combinations takes 728 ms instead of 383 (Clang `-O2`), 1624 instead of 749 (GCC), and its object is 2 to 3.6 times larger. `Fmt.hpp`
-→ **Do it:** move that code to `Fmt.cpp`. A call gets 1 to 5 ns slower.
 
 **87. `parallelFor` is compiled once per call site** (M)
 About 40 ms (Clang) or 70 ms (GCC) each at `-O2`. `ParallelFor.hpp`
@@ -395,93 +312,42 @@ About 0.45 s each with MinGW Clang when no PCH is used.
 **89. `tieAsTuple` lists 64 branches** (S)
 → **Wait** until all supported compilers have structured binding packs. `Rfl.hpp`
 
-## Build, packaging and CI
-
-**90. The installed static package cannot be linked** (M)
-SDL is neither installed nor looked for, so `find_package(Zancle)` works and the link then fails on `SDL_*` symbols.
-→ **Install SDL with it and call `find_dependency(SDL3)`**, plus a CI step that builds a tiny consumer.
-
-**91. DLL builds do not work on Windows** (M)
-With clang-cl, the System module does not compile. With MinGW, the first ImGui call crashes, because the DLL and the program each contain a copy of Dear ImGui. Shared libraries on Linux are fine. `ThreadPool.hpp`, `GLPersistentBuffer.hpp`, `ImGui/CMakeLists.txt`
-→ **Reject `BUILD_SHARED_LIBS` on Windows with a clear message,** unless you need DLLs. Repairing them means compiling Dear ImGui into `zancle-imgui` (tried by hand), deleting the copy functions of `ThreadPool`, exporting the `GLPersistentBuffer` instances, and a CI job.
-
-**92. `ZA_OPENGL_ES=ON` still runs on desktop OpenGL** (S)
-The context is never requested as ES, so ANGLE is unused and two CI jobs do not test what they claim. `SDLLayer.cpp:1127`
-→ **Do it:** request `SDL_GL_CONTEXT_PROFILE_ES`. The graphics tests pass that way on Mesa. Windows then needs a driver with ES support or ANGLE.
-
-**93. SDL is taken from `../SDL` if that folder exists, whatever its version** (S)
-`src/Zancle/Window/CMakeLists.txt:31`
-→ **Make it an option** (or use CPM's own `CPM_sdl_SOURCE`) and print the version.
-
-**94. CI covers only Linux** (M)
-No Windows (clang-cl is what Quake VR uses), no sanitizers, no format check, no install test.
-→ **Add a clang-cl job and an ASan+UBSan job first.** Both pass today on this PC. A hosted Windows runner without a GPU needs `ZA_USE_MESA3D`.
-
-**95. The tests do not compile for 32-bit MinGW** (S)
-Five test files assume 64 bits; the library itself compiles. `ToChars.test.cpp` and others
-→ **Only if you want to support 32-bit:** add the missing guards.
-
-**96. The levelization check fails and nothing runs it** (M)
-14 violations in 7 files, so it cannot catch new ones. `scripts/check_levelization.py`
-→ **Update the declared levels, move two files, remove the Android includes (item 101), run it in CI.** The include order follows the levels, so many files change mechanically.
-
-**97. The pkg-config files are incomplete** (S)
-`graphics` and `window` do not list `glutils`, `zancle-all` misses `glutils` and `imgui`, and the `-s` suffix of static builds is ignored.
-→ **Delete them** unless somebody uses them; CMake is the supported way.
-
-**98. Two ways to format, and five unformatted files** (S)
-`clangformat_everthing.sh` (sic) does the same as the `format` target, which did nothing on Windows until this review.
-→ **Delete the script** and run the target once.
-
-**99. Small CMake clean-ups** (S)
-Mbed TLS is the only dependency not fetched through CPM (already a TODO), and five `_zancle_apply_*` helpers are each called once.
-→ **Do the first; fold the helpers when you next edit `Macros.cmake`.**
-
-**100. `run_test.sh` and `run_example.sh` end every Python process on the PC** (S)
-They do so before each Emscripten run, to stop an old `emrun` server.
-→ **Do it:** remember the server's process id and stop only that one.
-
 ## Code to delete
 
-**101. The Android and iOS ports** (M)
-The iOS sources include missing headers and the Android build omits files it needs to link.
-→ **Delete them:** `Window/{Android,iOS,EGL}`, `MainAndroid.cpp`, `MainiOS.mm`, `NativeActivity.hpp`, `examples/android` and the `#ifdef`s that use them. Keep `GLUtils/EGL`, and keep the Android branches in `Config.hpp`, `Clock`, `AtomicWait` and `Thread`: Quake VR's Quest build needs them. A later port would start from SDL's own support.
-
-**102. Unused folders and files** (S)
-`old/` (1.7 MB), `tools/rebrand/`, `extlibs/libs-mingw/` (4.2 MB, two libraries nothing links), `examples/bubble_idle/old/`, and `changelog.md`, which is SFML's with the names replaced.
-→ **Delete them;** Git keeps the history. I left them because they may be your notes.
-
-**103. Unused public headers and functions** (S)
-`Base/FwdStdLocale.hpp`, `Base/FloatTypes.hpp`, `OpenGL.hpp`, `GLUtils/GLVertexArrayObject.hpp`, `deleteFenceIfNeeded`, `appendTriangleIndices`, `appendIncreasingIndices`, and the dense map's `IsSegmented` parameter. Neither Zancle nor Quake VR uses them.
-→ **Delete them in one breaking commit.** `OpenGL.hpp` is also listed in `cmake/Macros.cmake:121`. `IsSegmented` also needs five one-word edits in Quake VR's `vr_mem.hpp`.
+**101. Nothing uses `GLUtils/EGL`** (S)
+The Android and iOS ports are deleted, but I kept this folder, because this report said that Quake VR's Quest build needs it. That was wrong: its copy of Zancle does not have the folder. Glad's `egl.h`, `glx.h` and `wgl.h` have no other user either.
+→ **Delete** `src/Zancle/GLUtils/EGL` and the three headers in `extlibs/headers/glad`. `zancle-glutils` then no longer needs `dl` on Linux.
 
 ## What was checked, and what was not
 
-All seven test suites pass with MinGW Clang, GCC and clang-cl on Windows, and with GCC, Clang and Clang with address and undefined-behaviour sanitizers on Linux. The examples and the precompiled-header build compile. An installed static package is found by another project but still does not link (item 90, not new). Quake VR builds in release and debug with the changed Zancle, without source changes and without warnings. After each round of fixes, separate review agents tried to break them. What they proved was repaired, except for two rare cases:
+All test suites pass:
+
+- **Windows:** MinGW Clang (debug and release), GCC and clang-cl, and clang-cl once more with the commands of the CI job (rendering with Mesa).
+- **Linux:** GCC and Clang in debug and release, Clang with OpenGL ES, and Clang with address, leak and undefined-behaviour sanitizers. The network suite did not run in these, only its FTP tests.
+
+Earlier versions of this report spoke of seven suites that pass. There are eight, but **the one for GLUtils contains no test.**
+
+The examples and the build with precompiled headers compile. Separate projects build and run with the installed package: static on Windows with MinGW Clang, GCC and clang-cl, shared and static on Linux with GCC and Clang.
+
+After the items were done, separate review agents looked for mistakes in the new commits, and other agents tried to disprove what they found. What held up is fixed, in commits of its own.
+
+Rare cases that are still open:
 
 - A stereo WAV whose channel map lists the side or back channels right first is still written with the sides swapped.
 - `genericSwap` does not notice that a `swap` is inherited if that `swap` overrides a virtual one or has a default argument. It then swaps only the base part, as before.
+- Drawing to a `RenderTexture` on a thread without a GL context crashes, as before. Only activating and clearing it fail with a message.
 
 Not checked:
 
-- **Quake VR was built, not played.** Your copy in `quakevr-iw` is unchanged.
+- **Quake VR was not built against these commits,** only against the first one. It needs the edits listed at the end of [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md). Your copy in `quakevr-iw` is unchanged.
+- **The CI workflow has never run on GitHub.** I ran its commands here, except those of the libc++ preset, because libc++ is not installed in this WSL.
 - **Real devices:** sound cards, microphones, gamepads, touch screens. The audio tests that open a device were skipped, because they make sound.
-- **macOS and iOS** were only read. **Android and Emscripten** were only compiled file by file, not linked or run.
-- **Real FTP servers, and web servers other than GitHub.** The network suite sends a few HTTP and HTTPS requests to github.com on every run. One review agent repeated those tests about 200 times, which I had not intended; the other network tests ran on the local machine.
+- **macOS** was only read. **Emscripten** was not linked or run, and the scripts of item 100 were only tried with a stand-in for `emrun`.
+- **Real FTP servers, and web servers other than GitHub.** The network suite sends a few HTTP and HTTPS requests to github.com on every run; the other network tests ran on the local machine.
 
 ## Files to delete
 
-A rule on this machine forbids me to delete files, so these are left for you.
+A rule on this machine forbids me to delete files outside of commits, so my build folders are left for you:
 
-In the repository, no longer used after the fixes:
-
-- `src/Zancle/Audio/Unity/AudioSettings.cpp`
-- `src/Zancle/Window/Win32/Unity/Utils.cpp` (now `Win32/Utils.cpp`)
-- `src/Zancle/Window/Win32/Win32ImplUnity.cpp`
-
-I had already deleted six files before I noticed the rule: `cmake/Modules/{FindDRM,FindGBM,FindUDev}.cmake`, `extlibs/headers/mingw/{dinput.h,_mingw_dxhelper.h}` and `Testing/Temporary/CTestCostData.txt`. Nothing uses them. `git checkout -- <path>` brings them back.
-
-Outside the repository, my build folders:
-
-- `C:\Users\vittorio\AppData\Local\Temp\claude\s\311865325073\scratchpad`, 32 GB. It also holds a clone with one commit per fix (`fx\main`), so keep it until you have looked at the changes.
-- `/var/tmp/zar`, `/var/tmp/fx_*`, `/var/tmp/rv_*`, `/var/tmp/r3_*`, `/var/tmp/r4_*` and `/var/tmp/rv2_*` in the WSL distribution `archlinux`, 12 GB. The `qvr-*` folders there are not mine.
+- `C:\Users\vittorio\AppData\Local\Temp\claude\s\311865325073\scratchpad`, 28 GB. It also holds the clones in which the commits were made (`w` for this round, `fx\main` for the first).
+- `/var/tmp/zar` and `/var/tmp/za_*` in the WSL distribution `archlinux`, 32 GB. The `qvr-*` folders there are not mine.
