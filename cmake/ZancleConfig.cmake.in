@@ -24,6 +24,10 @@
 #   set(ZA_STATIC_LIBRARIES ON)
 #   find_package(Zancle 3 COMPONENTS Network System)
 #
+# Static Zancle libraries use the SDL, FreeType, Ogg, Vorbis, FLAC and Mbed TLS that were installed with them. If your
+# project looks for one of these too, call find_package(Zancle ...) first: CMake does not search again for a package
+# that it has already found, so Zancle would get the other version.
+#
 # The installed targets carry ZA_ENABLE_LIFETIME_TRACKING, which must match between Zancle and your code.
 # If it was left at its default (on in Debug, off otherwise) and only one configuration of Zancle is
 # installed, build your project in that same configuration, or install both Debug and Release.
@@ -192,6 +196,11 @@ foreach(component ${FIND_ZANCLE_COMPONENTS_SORTED})
         set(Zancle_FOUND OFF)
     endif()
 endforeach()
+
+if(NOT Zancle_FOUND AND NOT FIND_ZANCLE_ERROR)
+    # Set by the targets files: something that Zancle links does not exist, e.g. because another SDL was found before
+    set(FIND_ZANCLE_ERROR "${Zancle_NOT_FOUND_MESSAGE}")
+endif()
 
 if(Zancle_FOUND)
     set(ZA_VERSION_IS_RELEASE @VERSION_IS_RELEASE@)
