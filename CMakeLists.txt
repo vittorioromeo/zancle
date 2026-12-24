@@ -232,8 +232,8 @@ target_compile_definitions(zancle-build-options INTERFACE
     $<$<BOOL:${ZA_OPENGL_ES}>:ZA_OPENGL_ES>
 )
 
-# Utility modules aggregated into `zancle-system`. Ordered bottom-up by level
-# (Base = 0). Read by the install helper and the framework branch.
+# Utility modules aggregated into `zancle-system`. Read by the install helper
+# and the framework branch.
 set(UTILITY_MODULES
     Base
     Trait
