@@ -535,12 +535,13 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
         auto rt = za::RenderTexture::create({80u, 40u}).value();
 
         // The text has only spaces in the middle, so that whatever is drawn there is a line
-        const auto countRedPixelsInTheMiddle = [&](const za::Font& theFont, const bool underlined, const bool strikeThrough)
+        const auto countRedPixelsInTheMiddle =
+            [&](const za::Font& theFont, const bool underlined, const bool strikeThrough, const unsigned int characterSize = 24u)
         {
             rt.clear(za::Color::Black);
             rt.draw(theFont,
                     za::TextData{.string        = "I          I",
-                                 .characterSize = 24u,
+                                 .characterSize = characterSize,
                                  .fillColor     = za::Color::Red,
                                  .underlined    = underlined,
                                  .strikeThrough = strikeThrough});
@@ -550,7 +551,7 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
 
             unsigned int count = 0u;
             for (unsigned int y = 0u; y < image.getSize().y; ++y)
-                if (image.getPixel({30u, y}) == za::Color::Red)
+                if (image.getPixel({characterSize * 5u / 4u, y}) == za::Color::Red)
                     ++count;
 
             return count;
@@ -562,6 +563,11 @@ TEST_CASE("[Graphics] za::Text" * tst::skip(skipDisplayTests))
             CHECK(countRedPixelsInTheMiddle(theFont, true, false) == 1u);
             CHECK(countRedPixelsInTheMiddle(theFont, false, true) == 1u);
             CHECK(countRedPixelsInTheMiddle(theFont, true, true) == 2u);
+
+            // The lines of this font are thinner than half a pixel here
+            CHECK(countRedPixelsInTheMiddle(theFont, false, false, 12u) == 0u);
+            CHECK(countRedPixelsInTheMiddle(theFont, true, false, 12u) == 1u);
+            CHECK(countRedPixelsInTheMiddle(theFont, false, true, 12u) == 1u);
         };
 
         SECTION("Atlas of the font")
