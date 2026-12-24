@@ -336,6 +336,7 @@ Rare cases that are still open:
 - A stereo WAV whose channel map lists the side or back channels right first is still written with the sides swapped.
 - `genericSwap` does not notice that a `swap` is inherited if that `swap` overrides a virtual one or has a default argument. It then swaps only the base part, as before.
 - Drawing to a `RenderTexture` on a thread without a GL context crashes, as before. Only activating and clearing it fail with a message.
+- An installed static Zancle puts FreeType, Ogg, Vorbis, FLAC, Mbed TLS and ImGui next to its own libraries, as before. In a shared folder such as `/usr/local` they can replace other versions, and other programs can find them. Only SDL has a folder of its own.
 
 Not checked:
 
@@ -349,5 +350,5 @@ Not checked:
 
 A rule on this machine forbids me to delete files outside of commits, so my build folders are left for you:
 
-- `C:\Users\vittorio\AppData\Local\Temp\claude\s\311865325073\scratchpad`, 28 GB. It also holds the clones in which the commits were made (`w` for this round, `fx\main` for the first).
-- `/var/tmp/zar` and `/var/tmp/za_*` in the WSL distribution `archlinux`, 32 GB. The `qvr-*` folders there are not mine.
+- `C:\Users\vittorio\AppData\Local\Temp\claude\s\311865325073\scratchpad`, about 30 GB. It also holds the clones in which the commits were made (`w` for this round, `fx\main` for the first).
+- `/var/tmp/zar` and `/var/tmp/za_*` in the WSL distribution `archlinux`, about 35 GB. The `qvr-*` folders there are not mine.

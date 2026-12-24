@@ -590,7 +590,7 @@ The number is the one of the report. What behaves differently is in *italics*.
 
 ## Build, packaging and CI
 
-- **90.** An installed static Zancle works with `find_package` alone, SDL included. `test/install` checks that, also in CI. *The debug versions of SDL, ImGui and libbacktrace have names of their own (`libSDL3d`, `libimguid`, `libzancle-libbacktrace-d`), so that Debug and Release can be installed to one folder.* Installed shared libraries on Linux find each other in their own folder (RUNPATH `$ORIGIN`). If your project also uses one of the bundled libraries, call `find_package(Zancle)` first.
+- **90.** An installed static Zancle works with `find_package` alone, SDL included. `test/install` checks that, also in CI. This SDL can only do what Zancle needs, so it is in a folder of its own, `lib/zancle`, where other programs do not find it. *The debug versions of SDL, ImGui and libbacktrace have names of their own (`libSDL3d`, `libimguid`, `libzancle-libbacktrace-d`), so that Debug and Release can be installed to one folder.* Installed shared libraries on Linux find each other in their own folder (RUNPATH `$ORIGIN`). If your project also uses one of the bundled libraries, call `find_package(Zancle)` first.
 - **91.** *`BUILD_SHARED_LIBS=ON` stops the configuration on Windows with a message.*
 - **92.** *`ZA_OPENGL_ES=ON` creates a real OpenGL ES context, so Windows needs a driver with ES support or ANGLE.* `WindowContext::create` returns nothing instead of hitting an assertion when there is no context.
 - **93.** *`../SDL` is not used any more unless you ask for it.* To go on with your local copy, run `setx ZA_SDL_SOURCE_DIR C:/OHWorkspace/SDL` once, or pass `-DZA_SDL_SOURCE_DIR=...` to CMake.
