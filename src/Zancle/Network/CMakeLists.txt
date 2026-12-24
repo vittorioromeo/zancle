@@ -35,9 +35,18 @@ block()
     set(MBEDTLS_FATAL_WARNINGS OFF)
     set(GEN_FILES OFF)
 
+    set(mbedtls_version 3.6.5)
+
+    # A failed download of an archive leaves an empty folder in the cache, which CPM takes for the package next time
+    set(mbedtls_cache_dir "${CPM_SOURCE_CACHE}/mbedtls/${mbedtls_version}")
+    if(CPM_SOURCE_CACHE AND EXISTS "${mbedtls_cache_dir}" AND NOT EXISTS "${mbedtls_cache_dir}/CMakeLists.txt")
+        file(REMOVE_RECURSE "${mbedtls_cache_dir}")
+    endif()
+
     CPMAddPackage(
         NAME mbedtls
-        URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.5/mbedtls-3.6.5.tar.bz2
+        CUSTOM_CACHE_KEY ${mbedtls_version}
+        URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-${mbedtls_version}/mbedtls-${mbedtls_version}.tar.bz2
         URL_HASH SHA256=4a11f1777bb95bf4ad96721cac945a26e04bf19f57d905f241fe77ebeddf46d8
         DOWNLOAD_NO_PROGRESS ON
         SYSTEM TRUE
