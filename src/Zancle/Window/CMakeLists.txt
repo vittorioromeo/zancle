@@ -85,8 +85,15 @@ zancle_add_library(Window
                  SOURCES ${SRC} ${PLATFORM_SRC}
                  DEPENDENCIES "Dependencies.cmake.in")
 
-# SDL3
-target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE SDL3::SDL3 Zancle::GLUtils)
+# SDL3. If a parent project added it before, Zancle does not install it and cannot export a target that needs it.
+get_target_property(is_sdl_imported SDL3::SDL3 IMPORTED)
+if(sdl_ADDED OR is_sdl_imported)
+    set(sdl_library SDL3::SDL3)
+else()
+    set(sdl_library $<BUILD_INTERFACE:SDL3::SDL3>)
+endif()
+
+target_link_libraries(zancle-window PUBLIC Zancle::System PRIVATE ${sdl_library} Zancle::GLUtils)
 
 
 target_link_libraries(zancle-window PRIVATE $<BUILD_INTERFACE:zancle-glad-headers>)
