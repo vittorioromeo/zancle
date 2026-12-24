@@ -42,7 +42,8 @@ namespace za
 /// rename. Readers (and a crash of the program, or a full disk) therefore
 /// never observe a partially-written file: `filename` holds either its old
 /// contents or the new ones. Every write, flush, and close error is
-/// detected. Only a crash leaves the temporary file behind.
+/// detected. The temporary file is only left behind after a crash, or if
+/// another program keeps it open on Windows.
 ///
 /// The data is not synced to the storage device (that can take tens of
 /// milliseconds), so this does not protect against an operating system

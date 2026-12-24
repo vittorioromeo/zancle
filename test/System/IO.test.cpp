@@ -17,6 +17,7 @@
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/StringView.hpp"
+#include "Zancle/String/Utf8String.hpp"
 
 #include "Zancle/Container/Vector.hpp"
 
@@ -654,6 +655,7 @@ TEST_CASE("[System] za::writeToFile and za::readFromFile")
         check(temporaryFile.getPath().to<std::wstring>());
         check(za::StringView{string});
         check(za::String{string});
+        check(za::Utf8String{za::String{string}});
     }
 
     SECTION("The file name can be stored in the target")
@@ -974,7 +976,7 @@ TEST_CASE("[System] za::writeToFile atomicity")
     }
 
 #ifdef ZA_SYSTEM_LINUX
-    SECTION("A symbolic link at a predictable temporary name is not followed")
+    SECTION("A symbolic link at the temporary name is not followed")
     {
         const IOReviewTest::TemporaryDirectory directory;
         const za::Path                         victim = directory.getPath() / za::Path{"victim.txt"};
@@ -982,11 +984,16 @@ TEST_CASE("[System] za::writeToFile atomicity")
 
         REQUIRE(za::writeToFile(victim, "victim"_sv));
 
-        za::Path link = target;
-        link += ".za-tmp";
-        REQUIRE(::symlink(victim.c_str(), link.c_str()) == 0);
+        // Take the names of the next files, however many this process has written before
+        for (unsigned int i = 0u; i < 5000u; ++i)
+        {
+            const unsigned int id   = static_cast<unsigned int>(::getpid()) * 0x9E'37'79'B1u + i;
+            const za::Path     link = directory.getPath() / za::fmtToString(".za{:x}", id);
+            REQUIRE(::symlink(victim.c_str(), link.c_str()) == 0);
+        }
 
-        CHECK(za::writeToFile(target, "new"_sv));
+        CHECK(!za::writeToFile(target, "new"_sv)); // it gives up after 100 names that are taken
+        CHECK(!target.exists());
 
         za::String contents;
         CHECK(za::readFromFile(victim, contents));

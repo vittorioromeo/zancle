@@ -17,6 +17,7 @@
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsConvertible.hpp"
 #include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/RemoveCVRef.hpp"
 
@@ -70,8 +71,9 @@ namespace za
 ///
 /// Text that is not valid Unicode is not an error: its invalid parts become U+FFFD
 /// when it is converted to the encoding of the OS (UTF-16 on Windows, UTF-8
-/// elsewhere), so the path names another file than intended. Text that already has
-/// that encoding is kept as it is, as the OS allows such file names.
+/// elsewhere). The path then names another file than intended, and two different
+/// names can become the same path. Text that already has that encoding is kept as it
+/// is, as the OS allows such file names.
 ///
 /// All filesystem operations are non-throwing: `bool` results signal success or
 /// failure, and operations that ask the OS for a `Path` (`getAbsolute`, `getTempDirectory`,
@@ -139,6 +141,16 @@ public:
     ////////////////////////////////////////////////////////////
     template <priv::PathSourceString T>
     /* implicit */ Path(const T& source) : Path(0, source.data(), static_cast<za::SizeT>(source.size()))
+    {
+    }
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Construct from any other type that converts to `za::StringView` (UTF-8), e.g. `za::Utf8String`
+    ///
+    ////////////////////////////////////////////////////////////
+    template <typename T>
+        requires(!priv::PathSourceString<T> && !priv::StdFilesystemPath<T> && za::isConvertible<const T&, za::StringView>)
+    /* implicit */ Path(const T& source) : Path(za::StringView(source))
     {
     }
 
