@@ -39,12 +39,21 @@ if(ZA_SDL_SOURCE_DIR)
     file(TO_CMAKE_PATH "${ZA_SDL_SOURCE_DIR}" CPM_sdl_SOURCE)
 endif()
 
-CPMAddPackage(
-    NAME sdl
-    GITHUB_REPOSITORY vittorioromeo/SDL
-    GIT_TAG 6b010e2856c98ab6743d9dc6244cffd987151c32
-    SYSTEM TRUE
-)
+block(PROPAGATE sdl_SOURCE_DIR sdl_ADDED)
+    # This SDL can only do what Zancle needs. Install it to a folder of its own, where it does not replace a complete
+    # one and other programs do not find it.
+    set(CMAKE_INSTALL_LIBDIR "${CMAKE_INSTALL_LIBDIR}/zancle")
+    set(CMAKE_INSTALL_INCLUDEDIR "${CMAKE_INSTALL_LIBDIR}/include")
+    set(SDL_INSTALL_CMAKEDIR_ROOT "${CMAKE_INSTALL_LIBDIR}/cmake/SDL3")
+    set(CMAKE_POLICY_DEFAULT_CMP0126 NEW) # SDL would replace the variable above by its default
+
+    CPMAddPackage(
+        NAME sdl
+        GITHUB_REPOSITORY vittorioromeo/SDL
+        GIT_TAG 6b010e2856c98ab6743d9dc6244cffd987151c32
+        SYSTEM TRUE
+    )
+endblock()
 
 get_directory_property(sdl_version DIRECTORY "${sdl_SOURCE_DIR}" DEFINITION SDL3_VERSION)
 message(STATUS "Using SDL ${sdl_version} from ${sdl_SOURCE_DIR}")
@@ -90,9 +99,10 @@ zancle_add_library(Window
                  SOURCES ${SRC} ${PLATFORM_SRC}
                  DEPENDENCIES "Dependencies.cmake.in")
 
-# SDL3. If a parent project added it before, Zancle does not install it and cannot export a target that needs it.
-get_target_property(is_sdl_imported SDL3::SDL3 IMPORTED)
-if(sdl_ADDED OR is_sdl_imported)
+# The installed zancle-window can only refer to SDL if that is installed too. It is not if zancle-window is a shared
+# library, which contains it, or if a parent project added SDL without installing it.
+get_directory_property(is_sdl_installed DIRECTORY "${sdl_SOURCE_DIR}" DEFINITION SDL_INSTALL)
+if(is_sdl_installed)
     set(sdl_library SDL3::SDL3)
 else()
     set(sdl_library $<BUILD_INTERFACE:SDL3::SDL3>)

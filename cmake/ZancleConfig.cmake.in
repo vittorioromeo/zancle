@@ -151,8 +151,9 @@ set(Zancle_FOUND ON)
 
 # Only configure dependencies if we are static linking
 if(config_name STREQUAL "Static")
-    # The libraries that were built with Zancle have their packages next to this one, or in `<prefix>/cmake` (SDL with MSVC)
-    set(ZA_BUNDLED_PACKAGE_PATHS "${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_CURRENT_LIST_DIR}/../../..")
+    # The libraries that were built with Zancle: SDL has its package in the folder `zancle`, the others next to this one.
+    # If a parent project of Zancle installed its own SDL, that is next to this one too, or in `<prefix>/cmake` with MSVC.
+    set(ZA_BUNDLED_PACKAGE_PATHS "${CMAKE_CURRENT_LIST_DIR}/../../zancle/cmake" "${CMAKE_CURRENT_LIST_DIR}/.." "${CMAKE_CURRENT_LIST_DIR}/../../..")
 
     # Look for dependencies in "reverse order"
     # This is due to the fact that among other things, resolving the
