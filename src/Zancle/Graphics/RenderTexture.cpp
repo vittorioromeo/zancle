@@ -568,11 +568,12 @@ void RenderTexture::generateMipmap()
 ////////////////////////////////////////////////////////////
 bool RenderTexture::setActive(bool active)
 {
-    // Update RenderTarget tracking
-    if (m_impl->activate(active))
-        return RenderTarget::setActive(active);
+    // Without a GL context there is no framebuffer to bind, and `RenderTarget::setActive` reports the failure
+    if (GraphicsContext::hasActiveThreadLocalGlContext() && !m_impl->activate(active))
+        return false;
 
-    return false;
+    // Update RenderTarget tracking
+    return RenderTarget::setActive(active);
 }
 
 

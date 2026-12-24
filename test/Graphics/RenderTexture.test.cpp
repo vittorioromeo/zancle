@@ -20,6 +20,8 @@
 
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 
+#include "Zancle/Concurrency/Thread.hpp"
+
 #include "Zancle/Base/Macros.hpp"
 
 #include "Zancle/Trait/IsCopyAssignable.hpp"
@@ -96,6 +98,17 @@ TEST_CASE("[Graphics] za::RenderTexture" * tst::skip(skipDisplayTests))
         CHECK(renderTexture.setActive());
         CHECK(renderTexture.setActive(false));
         CHECK(renderTexture.setActive(true));
+
+#ifndef ZA_SYSTEM_EMSCRIPTEN
+        // Fails on a thread without a GL context
+        za::Thread{[&]
+        {
+            CHECK(!renderTexture.setActive(true));
+            CHECK(renderTexture.setActive(false));
+        }}.join();
+
+        CHECK(renderTexture.setActive(true));
+#endif
     }
 
     SECTION("getTexture()")
