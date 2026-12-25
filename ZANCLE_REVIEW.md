@@ -3,8 +3,8 @@
 Reviewed: the whole library at `b794edb27`, December 2026.
 
 - **280 fixes are in the commit that adds this file.** [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md) lists every one, with everything that behaves differently afterwards.
-- **69 of the 103 items are left for your decision.** Each has a recommendation. S, M and L are the effort: under an hour, up to a day, more.
-- **32 items are done,** and most of 56 and 101. Part 3 of [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md) lists them with what behaves differently. The items below keep their numbers.
+- **67 of the 103 items are left for your decision.** Each has a recommendation. S, M and L are the effort: under an hour, up to a day, more.
+- **34 items are done,** and most of 56, 89 and 101. Part 3 of [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md) lists them with what behaves differently. The items below keep their numbers.
 - **Items 78 and 80 are closed without a change.** 78 only needed the sentence that the docs already have. 80 (no allocation for empty hash maps) had the condition that maps are often members or temporaries. They are not: of the maps in Zancle and Quake VR, 46 are global, 83 are members of objects that live long, and the 71 local ones are filled at once.
 - **Start with** 38, 39, 52 and 53 (bugs your users can meet), then 24, 6 and 41 (crashes in rarer cases).
 
@@ -301,16 +301,9 @@ Much of the code exists twice, and `select` limits the number of sockets.
 
 ## Compile time
 
-**87. `parallelFor` is compiled once per call site** (M)
-About 40 ms (Clang) or 70 ms (GCC) each at `-O2`. `ParallelFor.hpp`
-→ **Do it if you have many call sites.** Costs one indirect call per chunk, and the tests that call `parallelForImpl` directly need a small change. Quake VR goes through one wrapper and gains little.
-
-**88. `<windows.h>` in eight compiled files** (M)
-About 0.45 s each with MinGW Clang when no PCH is used.
-→ **Low priority:** declare the few needed functions in one internal header, as moodycamel's semaphore does. That works for six; the two network files need `winsock2.h` and `wincrypt.h`.
-
-**89. `tieAsTuple` lists 64 branches** (S)
-→ **Wait** until all supported compilers have structured binding packs. `Rfl.hpp`
+**89. `tieAsTuple` still lists 64 branches for GCC and older compilers** (S)
+Clang 21 and later use a structured binding pack instead. GCC 16 also has them, but with `-flto` it then crashes ("tree code 'decltype_type' is not supported in LTO streams"). `Rfl.hpp`
+→ **Wait.** Let GCC use packs once a fixed version is out, and delete the branches when every compiler you support has them, Microsoft's included.
 
 ## Code to delete
 
@@ -340,8 +333,7 @@ Rare cases that are still open:
 
 Not checked:
 
-- **Quake VR was not built against these commits,** only against the first one. It needs the edits listed at the end of [ZANCLE_REVIEW_FIXES.md](ZANCLE_REVIEW_FIXES.md). Your copy in `quakevr-iw` is unchanged.
-- **The CI workflow has never run on GitHub.** I ran its commands here, except those of the libc++ preset, because libc++ is not installed in this WSL.
+- **Quake VR was not built with items 87 to 89.** Its copy of Zancle is `bf6715c40`, the merge of everything before them, and was tested with that. They need no edits there.
 - **Real devices:** sound cards, microphones, gamepads, touch screens. The audio tests that open a device were skipped, because they make sound.
 - **macOS** was only read. **Emscripten** was not linked or run, and the scripts of item 100 were only tried with a stand-in for `emrun`.
 - **Real FTP servers, and web servers other than GitHub.** The network suite sends a few HTTP and HTTPS requests to github.com on every run; the other network tests ran on the local machine.

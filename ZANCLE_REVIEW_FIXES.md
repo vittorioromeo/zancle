@@ -570,6 +570,9 @@ The number is the one of the report. What behaves differently is in *italics*.
 - **37.** Sounds play to their end (a patch of three lines in the vendored miniaudio, not yet sent upstream).
 - **85.** The table for `drawQuads` is filled at run time: programs are 1.5 MB smaller, and `RenderTarget.cpp` compiles in 0.9 s instead of 2.2 s.
 - **86.** Files with many format calls compile in half the time. *A format call is 1 to 3 ns slower.*
+- **87.** `parallelFor` is compiled once, in the library. A call site takes about 6 ms to compile instead of 50 (Clang) or 65 (GCC) at `-O2`. *Each chunk costs 0.5 to 0.9 ns more, and a tiny call that fits in one chunk 4 to 7 ns. From 100 ns of work per chunk, no difference could be measured. Programs that use the shared library must be compiled again.*
+- **88.** With MinGW, `WindowsHeader.hpp` keeps `<windows.h>` from including every AVX-512 intrinsic. Small files that need it compile in half the time with Clang and in 40% of it with GCC. That needs none of the hand-written declarations that the report proposed, and also helps the two network files. Compiling all of Zancle with 8 jobs takes 0.1 to 0.5 s less with Clang, of about 4.2 s; with GCC the difference was lost in the noise. Nothing changes for clang-cl. *Code that got such intrinsics through `WindowsHeader.hpp` must include `<x86intrin.h>` itself.*
+- **89 (Clang).** `tieAsTuple` uses a structured binding pack with Clang 21 and later, and the 64 branches elsewhere. `RflFallback.test.cpp` runs the tests a second time with the code for older compilers. *With these versions of Clang, reflected types can have more than 64 fields.*
 
 ## Network
 
