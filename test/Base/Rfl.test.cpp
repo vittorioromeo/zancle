@@ -1,6 +1,5 @@
 #include "StringifyStringViewUtil.hpp" // IWYU pragma: keep
 #include "Tst/Tst.hpp"
-#include "Zancle/HasBuiltin.hpp"
 
 #include "Zancle/Reflection/Rfl.hpp"
 
@@ -575,7 +574,7 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp: limits and constraints")
         STATIC_CHECK(za::rfl::getFieldName<SDerived1, 0>() == "only"); // not `SBase1::only`
     }
 
-#if ZA_HAS_BUILTIN(__builtin_structured_binding_size)
+#ifdef ZA_PRIV_RFL_HAS_SIZE_BUILTIN
 
     SECTION("Fields inherited from a base class")
     {
@@ -618,6 +617,21 @@ TEST_CASE("[Reflection] Reflection/Rfl.hpp: limits and constraints")
 
         STATIC_CHECK(za::rfl::getFieldName<SWithPinned, 0>() == "pinned");
         STATIC_CHECK(za::rfl::getFieldName<SWithPinned, 1>() == "x");
+    }
+
+#endif
+
+#ifdef ZA_PRIV_RFL_HAS_PACKS
+
+    SECTION("More than 64 fields")
+    {
+        STATIC_CHECK(za::rfl::numFields<int[70]> == 70);
+
+        int arr[70]{};
+        int visitCount = 0;
+        za::rfl::forEachField(arr, [&](int& x) { x = ++visitCount; });
+        CHECK(visitCount == 70);
+        CHECK(za::rfl::getField<69>(arr) == 70);
     }
 
 #endif

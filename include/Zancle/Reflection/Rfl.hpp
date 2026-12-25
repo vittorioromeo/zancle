@@ -57,6 +57,24 @@ SOFTWARE.
 #include "Zancle/Trait/RemoveReference.hpp"
 
 
+////////////////////////////////////////////////////////////
+// The tests define `ZA_PRIV_RFL_FORCE_FALLBACK` to cover the code for compilers that have neither of these
+#ifndef ZA_PRIV_RFL_FORCE_FALLBACK
+
+    // Clang 21, GCC 16
+    #if ZA_HAS_BUILTIN(__builtin_structured_binding_size)
+        #define ZA_PRIV_RFL_HAS_SIZE_BUILTIN
+    #endif
+
+    // `auto& [... fields] = obj`: Clang 21, in C++23 mode too. GCC 16 also supports it, but `-flto` then
+    // crashes ("tree code 'decltype_type' is not supported in LTO streams")
+    #if defined(__clang__) && __cpp_structured_bindings >= 202'411L
+        #define ZA_PRIV_RFL_HAS_PACKS
+    #endif
+
+#endif
+
+
 namespace za::rfl::priv
 {
 ////////////////////////////////////////////////////////////
@@ -161,7 +179,7 @@ struct Tuple : TupleBase<ZA_INDEX_SEQUENCE_FOR(Ts), Ts...>
 };
 
 
-#if ZA_HAS_BUILTIN(__builtin_structured_binding_size)
+#ifdef ZA_PRIV_RFL_HAS_SIZE_BUILTIN
 
 ////////////////////////////////////////////////////////////
 /// \brief Number of fields of `T`, as the compiler counts them for a structured binding
@@ -262,7 +280,7 @@ template <typename T>
     return countFieldsFrom<T, 0u>();
 }
 
-#endif // ZA_HAS_BUILTIN(__builtin_structured_binding_size)
+#endif // ZA_PRIV_RFL_HAS_SIZE_BUILTIN
 
 
 ////////////////////////////////////////////////////////////
@@ -323,14 +341,26 @@ template <typename T>
     requires(za::isReference<T> && !za::isUnion<za::RemoveCVRefIndirect<T>>) // no dangling references to temporaries
 [[nodiscard, gnu::always_inline]] constexpr auto tieAsTuple(T&& obj)
 {
+#ifdef ZA_PRIV_RFL_HAS_PACKS
+
+    #pragma clang diagnostic push
+    #pragma clang diagnostic ignored "-Wc++26-extensions"
+
+    auto& [... fields] = obj;
+    return priv::makeRefTuple(fields...);
+
+    #pragma clang diagnostic pop
+
+#else
+
     enum : SizeT
     {
         fieldCount = priv::countFields<ZA_REMOVE_CVREF(T)>()
     };
 
-#define ZA_PRIV_RFL_TIE(...)   \
-    auto& [__VA_ARGS__] = obj; \
-    return priv::makeRefTuple(__VA_ARGS__)
+    #define ZA_PRIV_RFL_TIE(...)   \
+        auto& [__VA_ARGS__] = obj; \
+        return priv::makeRefTuple(__VA_ARGS__)
 
     // NOLINTBEGIN(readability-misleading-indentation)
 
@@ -409,7 +439,9 @@ template <typename T>
 
     // NOLINTEND(readability-misleading-indentation)
 
-#undef ZA_PRIV_RFL_TIE
+    #undef ZA_PRIV_RFL_TIE
+
+#endif // ZA_PRIV_RFL_HAS_PACKS
 }
 
 
@@ -462,7 +494,8 @@ template <typename T>
 ///
 /// Supported types are aggregates with up to 64 fields, whose fields
 /// are all declared in the same class (as required by structured
-/// bindings). Types with more fields fail to compile. Also supported:
+/// bindings). Types with more fields fail to compile, except on Clang
+/// 21+, which has no limit. Also supported:
 ///
 /// - Reference members: they are accessed through (and `FieldType`
 ///   reports) the referred-to object, e.g. `FieldType` of an `int&`
