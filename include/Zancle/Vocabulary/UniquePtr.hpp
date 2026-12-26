@@ -170,8 +170,13 @@ public:
     [[gnu::always_inline]] constexpr UniquePtr& operator=(UniquePtr<U, UDeleter>&& rhs) noexcept
         requires(isConvertible<U*, T*>)
     {
+        if (static_cast<const void*>(this) == static_cast<const void*>(&rhs))
+            return *this;
+
+        // rhs can be a member of the pointee that reset() is about to destroy.
+        UDeleter incomingDeleter{static_cast<UDeleter&&>(rhs)};
         reset(rhs.release());
-        (*static_cast<TDeleter*>(this)) = static_cast<UDeleter&&>(rhs);
+        (*static_cast<TDeleter*>(this)) = static_cast<UDeleter&&>(incomingDeleter);
 
         return *this;
     }

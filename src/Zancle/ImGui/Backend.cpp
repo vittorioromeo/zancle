@@ -115,11 +115,8 @@ struct ImGui_ImplOpenGL3_Data
     GLuint AttribLocationVtxUV;
     GLuint AttribLocationVtxColor;
     unsigned int VboHandle, ElementsHandle;
-    GLsizeiptr   VertexBufferSize;
-    GLsizeiptr   IndexBufferSize;
     bool         HasPolygonMode;
     bool         HasClipOrigin;
-    bool         UseBufferSubData;
 
     ImGui_ImplOpenGL3_Data()
     {
@@ -221,15 +218,6 @@ bool ImGui_ImplOpenGL3_Init(const char* glsl_version)
         bd->GlProfileIsES3 = true;
         #endif
 
-    bd->UseBufferSubData = false;
-        /*
-        // Query vendor to enable glBufferSubData kludge
-    #ifdef _WIN32
-        if (const char* vendor = (const char*)glGetString(GL_VENDOR))
-            if (strncmp(vendor, "Intel", 5) == 0)
-                bd->UseBufferSubData = true;
-    #endif
-        */
     #endif
 
     #ifdef IMGUI_IMPL_OPENGL_DEBUG
@@ -414,17 +402,8 @@ static void ImGui_ImplOpenGL3_SetupRenderState(ImDrawData* draw_data, int fb_wid
 
 // OpenGL3 Render function.
 //
-// Zancle deviation from upstream: the per-frame GL state backup + restore
-// (originally needed to coexist with engines that don't reset state on their
-// own) has been removed. On WebGL each `glGetIntegerv` / `glIsEnabled` is a
-// pipeline-sync (~22 of them upstream, ~1.6 ms / frame on Chrome), and Zancle's
-// `ImGuiContext::render` already brackets this call with
-// `RenderTarget::resetGLStates()` on both sides, which puts the pipeline in
-// a known baseline before, and re-syncs Zancle's state cache with reality
-// after.
-//
-// Contract: callers MUST ensure the render target's state cache is reset
-// after this function returns (currently done in `ImGuiContext::render`).
+// ImGui owns GL state during this call. ImGuiContext::render resets Zancle
+// state afterwards, avoiding synchronous driver queries for state backup.
 //
 // IMPORTANT for any future multi-viewport work: ImGui's multi-viewport
 // (`ImGuiConfigFlags_ViewportsEnable`) renders secondary windows through
@@ -434,7 +413,7 @@ static void ImGui_ImplOpenGL3_SetupRenderState(ImDrawData* draw_data, int fb_wid
 // holds. If multi-viewport is ever enabled here, the renderer hook will need
 // to perform an equivalent state reset around each call, or this function
 // will leave the secondary contexts in an inconsistent state.
-void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data)
+void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data, unsigned int vertex_array_object, bool srgb)
 {
     // Avoid rendering when minimized, scale coordinates for retina displays (screen coordinates != framebuffer coordinates)
     int fb_width  = (int)(draw_data->DisplaySize.x * draw_data->FramebufferScale.x);
@@ -442,20 +421,21 @@ void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data)
     if (fb_width <= 0 || fb_height <= 0)
         return;
 
-    ImGui_ImplOpenGL3_Data* bd = ImGui_ImplOpenGL3_GetBackendData();
+    [[maybe_unused]] ImGui_ImplOpenGL3_Data* bd = ImGui_ImplOpenGL3_GetBackendData();
     ZA_ASSERT(bd != nullptr);
 
     // ImGui always renders with `GL_TEXTURE0` as the active texture unit;
     // Zancle's baseline is the same, so just set it without querying.
     glCheck(glActiveTexture(GL_TEXTURE0));
 
-    // Setup desired GL state
-    // Recreate the VAO every time (this is to easily allow multiple GL contexts to be rendered to. VAO are not shared
-    // among GL contexts) The renderer would actually work without any VAO bound, but then our VertexAttrib calls would
-    // overwrite the default one currently bound.
-    GLuint vertex_array_object = 0;
-    #ifdef IMGUI_IMPL_OPENGL_USE_VERTEX_ARRAY
-    glCheck(glGenVertexArrays(1, &vertex_array_object));
+    glCheck(glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE));
+    #ifndef ZA_OPENGL_ES
+    if (srgb)
+        glCheck(glEnable(GL_FRAMEBUFFER_SRGB));
+    else
+        glCheck(glDisable(GL_FRAMEBUFFER_SRGB));
+    #else
+    (void)srgb;
     #endif
     ImGui_ImplOpenGL3_SetupRenderState(draw_data, fb_width, fb_height, vertex_array_object);
 
@@ -468,48 +448,11 @@ void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data)
     {
         const ImDrawList* cmd_list = draw_data->CmdLists[n];
 
-        // Upload vertex/index buffers
-        // - OpenGL drivers are in a very sorry state nowadays....
-        //   During 2021 we attempted to switch from glBufferData() to orphaning+glBufferSubData() following reports
-        //   of leaks on Intel GPU when using multi-viewports on Windows.
-        // - After this we kept hearing of various display corruptions issues. We started disabling on non-Intel GPU,
-        // but issues still got reported on Intel.
-        // - We are now back to using exclusively glBufferData(). So bd->UseBufferSubData IS ALWAYS FALSE in this code.
-        //   We are keeping the old code path for a while in case people finding new issues may want to test the
-        //   bd->UseBufferSubData path.
-        // - See https://github.com/ocornut/imgui/issues/4468 and please report any corruption issues.
+        // Replace the stores once per command list.
         const GLsizeiptr vtx_buffer_size = (GLsizeiptr)cmd_list->VtxBuffer.Size * (int)sizeof(ImDrawVert);
         const GLsizeiptr idx_buffer_size = (GLsizeiptr)cmd_list->IdxBuffer.Size * (int)sizeof(ImDrawIdx);
-        if (bd->UseBufferSubData)
-        {
-            if (bd->VertexBufferSize < vtx_buffer_size)
-            {
-                bd->VertexBufferSize = vtx_buffer_size;
-                glCheck(glBufferData(GL_ARRAY_BUFFER, bd->VertexBufferSize, nullptr, GL_STREAM_DRAW));
-            }
-            if (bd->IndexBufferSize < idx_buffer_size)
-            {
-                bd->IndexBufferSize = idx_buffer_size;
-                glCheck(glBufferData(GL_ELEMENT_ARRAY_BUFFER, bd->IndexBufferSize, nullptr, GL_STREAM_DRAW));
-            }
-            glCheck(
-                glBufferSubData(GL_ARRAY_BUFFER, 0, vtx_buffer_size, reinterpret_cast<const GLvoid*>(cmd_list->VtxBuffer.Data)));
-            glCheck(glBufferSubData(GL_ELEMENT_ARRAY_BUFFER,
-                                    0,
-                                    idx_buffer_size,
-                                    reinterpret_cast<const GLvoid*>(cmd_list->IdxBuffer.Data)));
-        }
-        else
-        {
-            glCheck(glBufferData(GL_ARRAY_BUFFER,
-                                 vtx_buffer_size,
-                                 reinterpret_cast<const GLvoid*>(cmd_list->VtxBuffer.Data),
-                                 GL_STREAM_DRAW));
-            glCheck(glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                                 idx_buffer_size,
-                                 reinterpret_cast<const GLvoid*>(cmd_list->IdxBuffer.Data),
-                                 GL_STREAM_DRAW));
-        }
+        glCheck(glBufferData(GL_ARRAY_BUFFER, vtx_buffer_size, cmd_list->VtxBuffer.Data, GL_STREAM_DRAW));
+        glCheck(glBufferData(GL_ELEMENT_ARRAY_BUFFER, idx_buffer_size, cmd_list->IdxBuffer.Data, GL_STREAM_DRAW));
 
         for (int cmd_i = 0; cmd_i < cmd_list->CmdBuffer.Size; cmd_i++)
         {
@@ -557,16 +500,6 @@ void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data)
             }
         }
     }
-
-    // Destroy the temporary VAO
-    #ifdef IMGUI_IMPL_OPENGL_USE_VERTEX_ARRAY
-    glCheck(glDeleteVertexArrays(1, &vertex_array_object));
-    #endif
-
-    // No state restore here -- the caller (`ImGuiContext::render`) calls
-    // `RenderTarget::resetGLStates()` after this returns to re-sync Zancle's
-    // state cache with the GL pipeline.
-    (void)bd; // Not all compilation paths use this
 }
 
 bool ImGui_ImplOpenGL3_CreateFontsTexture()

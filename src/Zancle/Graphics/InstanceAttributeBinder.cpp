@@ -110,16 +110,8 @@ InstanceAttributeBinder::InstanceAttributeBinder(const za::SizeT instanceCount) 
 ////////////////////////////////////////////////////////////
 InstanceAttributeBinder::~InstanceAttributeBinder()
 {
-    if (m_drawSubmitted)
-    {
-        for (VBOHandle* const vboHandle : m_touchedVBOHandles)
-            vboHandle->commitPendingUploads();
-
-        return;
-    }
-
-    for (VBOHandle* const vboHandle : m_touchedVBOHandles)
-        vboHandle->rollbackPendingUploads();
+    for (VBOHandle* const handle : m_touchedVBOHandles)
+        handle->clearUploads();
 }
 
 
@@ -129,8 +121,8 @@ void InstanceAttributeBinder::uploadData(VBOHandle& vboHandle, const void* const
     ZA_ASSERT(data != nullptr);
     ZA_ASSERT(stride > 0u);
 
-    m_currentVBOHandle        = &vboHandle;
-    m_currentUploadByteOffset = vboHandle.uploadStreamingData(data, stride * m_instanceCount);
+    if (m_failed)
+        return;
 
     bool alreadyTouched = false;
 
@@ -147,13 +139,16 @@ void InstanceAttributeBinder::uploadData(VBOHandle& vboHandle, const void* const
     {
         if (m_touchedVBOHandles.size() == m_touchedVBOHandles.capacity()) [[unlikely]]
         {
-            priv::errMsg("`InstanceAttributeBinder`: too many distinct VBOs for one draw, upload ignored");
-            ZA_ASSERT(false);
+            priv::errMsg("`InstanceAttributeBinder`: too many distinct VBOs, draw skipped");
+            m_failed = true;
             return;
         }
 
         m_touchedVBOHandles.unsafeEmplaceBack(&vboHandle); // capacity checked above
     }
+
+    m_currentVBOHandle        = &vboHandle;
+    m_currentUploadByteOffset = vboHandle.uploadStreamingData(data, stride * m_instanceCount);
 }
 
 
@@ -166,6 +161,9 @@ void InstanceAttributeBinder::setup(
     const za::SizeT    stride,
     const za::SizeT    fieldOffset)
 {
+    if (m_failed)
+        return;
+
     ZA_ASSERT(size >= 1u && size <= 4u);
     ZA_ASSERT(stride > 0u);
     ZA_ASSERT(fieldOffset < stride);
@@ -173,8 +171,8 @@ void InstanceAttributeBinder::setup(
 
     if (m_deferredSetups.size() == m_deferredSetups.capacity()) [[unlikely]]
     {
-        priv::errMsg("`InstanceAttributeBinder`: too many attribute setups for one draw, setup ignored");
-        ZA_ASSERT(false);
+        priv::errMsg("`InstanceAttributeBinder`: too many attribute setups, draw skipped");
+        m_failed = true;
         return;
     }
 
@@ -191,8 +189,14 @@ void InstanceAttributeBinder::setup(
 }
 
 ////////////////////////////////////////////////////////////
-void InstanceAttributeBinder::applySetups() const
+bool InstanceAttributeBinder::applySetups() const
 {
+    if (m_failed)
+        return false;
+
+    for (VBOHandle* const handle : m_touchedVBOHandles)
+        handle->submitUploads();
+
     VBOHandle* lastBoundVBOHandle = nullptr;
 
     for (const DeferredSetup& deferredSetup : m_deferredSetups)
@@ -214,12 +218,8 @@ void InstanceAttributeBinder::applySetups() const
 
         glCheck(glVertexAttribDivisor(deferredSetup.location, 1));
     }
-}
 
-////////////////////////////////////////////////////////////
-void InstanceAttributeBinder::markDrawSubmitted() noexcept
-{
-    m_drawSubmitted = true;
+    return true;
 }
 
 } // namespace za

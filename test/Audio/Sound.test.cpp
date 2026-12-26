@@ -26,6 +26,7 @@
 #include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
@@ -58,6 +59,23 @@ TEST_CASE("[Audio] za::Sound" * tst::skip(skipAudioDeviceTests))
     }
 
     const auto soundBuffer = za::SoundBuffer::loadFromFile("ding.flac").value();
+
+    SECTION("Replacing the caller's buffer does not invalidate playing samples")
+    {
+        auto      buffer = za::SoundBuffer::loadFromFile("ding.flac").value();
+        za::Sound sound(playbackDevice, buffer);
+        sound.setLooping(true);
+        REQUIRE(sound.play());
+        const za::I16 mono[] = {0};
+        buffer = za::SoundBuffer::loadFromSamples(mono, 1, za::ChannelMap{za::SoundChannel::Mono}, 8000).value();
+        for (int i = 1; i < 200; ++i)
+        {
+            sound.setPlayingOffset(za::milliseconds(i));
+            CHECK(sound.getPlayingOffset() >= za::Time{});
+        }
+        CHECK(sound.stop());
+        CHECK(sound.getPlayingOffset() == za::Time{});
+    }
 
     SECTION("Construction")
     {
@@ -156,7 +174,7 @@ TEST_CASE("[Audio] za::Sound" * tst::skip(skipAudioDeviceTests))
 
             // Counts the frames of the sound, and makes no noise
             CHECK(sound.setEffectProcessor(
-                [&playedFrameCount](const float*  inputFrames,
+                [&playedFrameCount, increment = za::makeUnique<unsigned int>(1u)](const float*  inputFrames,
                                     unsigned int& inputFrameCount,
                                     float*        outputFrames,
                                     unsigned int& outputFrameCount,
@@ -164,7 +182,7 @@ TEST_CASE("[Audio] za::Sound" * tst::skip(skipAudioDeviceTests))
             {
                 for (unsigned int i = 0u; inputFrames != nullptr && i < inputFrameCount; ++i)
                     if (inputFrames[i * frameChannelCount] != 0.f)
-                        playedFrameCount.fetchAddSeqCst(1u);
+                        playedFrameCount.fetchAddSeqCst(*increment);
 
                 for (unsigned int i = 0u; i < outputFrameCount * frameChannelCount; ++i)
                     outputFrames[i] = 0.f;

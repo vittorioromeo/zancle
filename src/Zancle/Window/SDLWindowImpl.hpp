@@ -377,13 +377,7 @@ private:
     void processJoystickEvents();
 
     ////////////////////////////////////////////////////////////
-    /// \brief Read the sensors state and generate the appropriate events
-    ///
-    ////////////////////////////////////////////////////////////
-    void processSensorEvents();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Read joystick, sensors, and OS state and populate event queue
+    /// \brief Read joystick and OS state and populate event queue
     ///
     ////////////////////////////////////////////////////////////
     void populateEventQueue();

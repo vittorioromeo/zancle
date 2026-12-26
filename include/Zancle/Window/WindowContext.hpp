@@ -35,6 +35,7 @@ namespace za
 class Cursor;
 class GraphicsContext;
 class RenderTarget;
+class ImGuiContext;
 class RenderTexture;
 class Shader;
 class Texture;
@@ -185,6 +186,7 @@ private:
     friend priv::SDLWindowImpl;   // for `getJoystickManager` and `getSDLLayer`
     friend Clipboard;             // for `getSDLLayer`
     friend Cursor;                // for `getSDLLayer`
+    friend ImGuiContext;
     friend GLVAOGroup;            // for `[un]registerUnsharedVAO`
     friend GraphicsContext;       // for `setActiveThreadLocalGlContext`
     friend Joystick;              // for `getJoystickManager`
@@ -371,12 +373,13 @@ private:
     ////////////////////////////////////////////////////////////
     [[nodiscard]] static unsigned int getTransferScratchDrawFramebuffer();
 
+    // A scratch VAO for backends that fully specify their attributes on each use.
+    [[nodiscard]] static unsigned int getScratchVertexArray();
+
     ////////////////////////////////////////////////////////////
     /// \brief Ensure the flip FBO has its scratch texture attached and is verified complete
     ///
-    /// Like calling `getTransferScratchFlipFramebuffer` followed by
-    /// `ensureTransferScratchFlipTexture` and a one-shot
-    /// `glFramebufferTexture2D` + `glCheckFramebufferStatus`, but
+    /// Retains one texture per color space. The cache
     /// performs the attach + status check only on first use (or after
     /// the texture is recreated). Subsequent calls with the same
     /// `size` and `sRgb` return the cached FBO immediately, avoiding a

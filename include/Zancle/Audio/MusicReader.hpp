@@ -12,7 +12,7 @@
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
-#include "Zancle/Vocabulary/UniquePtr.hpp"
+#include "Zancle/Vocabulary/InPlacePImpl.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/SizeT.hpp"
@@ -249,6 +249,9 @@ private:
     ////////////////////////////////////////////////////////////
     friend Music;
 
+    // Pin the decoder independently of subsequent assignment to the public handle.
+    explicit MusicReader(const MusicReader& other, za::PassKey<Music>&&);
+
     ////////////////////////////////////////////////////////////
     /// \brief Try opening the music source from an optional input sound file
     ///
@@ -261,8 +264,7 @@ private:
     // Member data
     ////////////////////////////////////////////////////////////
     struct Impl;
-    za::UniquePtr<Impl> m_impl; //!< Implementation details
-    // TODO P0: can the uptr be avoided here? the problem is the mutex
+    za::InPlacePImpl<Impl, 2 * sizeof(void*)> m_impl; //!< Implementation details
 
     ////////////////////////////////////////////////////////////
     // Lifetime tracking

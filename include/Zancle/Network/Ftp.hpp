@@ -577,7 +577,7 @@ private:
     // Member data
     ////////////////////////////////////////////////////////////
     struct Impl;
-    za::InPlacePImpl<Impl, 128> m_impl; //!< Implementation details
+    za::InPlacePImpl<Impl, 160> m_impl; //!< Implementation details
 };
 
 } // namespace za

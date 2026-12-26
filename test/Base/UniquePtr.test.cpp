@@ -298,3 +298,32 @@ TEST_CASE("[Base] Base/UniquePtr.hpp")
         CHECK(CountingDeleter::calls == 1);
     }
 }
+
+TEST_CASE("[Base] UniquePtr assignment from an owned subobject preserves its deleter")
+{
+    struct Node;
+    int released[2]{};
+    struct DeleteNode
+    {
+        int* calls;
+        void (*destroy)(Node*);
+        void operator()(Node* node) const
+        {
+            ++*calls;
+            destroy(node);
+        }
+    };
+    struct Node
+    {
+        za::UniquePtr<Node, DeleteNode> next;
+    };
+    auto destroy = +[](Node* p) { delete p; };
+    using Ptr    = za::UniquePtr<Node, DeleteNode>;
+    Ptr head(new Node{}, DeleteNode{&released[0], destroy});
+    head->next = Ptr(new Node{}, DeleteNode{&released[1], destroy});
+    head       = static_cast<Ptr&&>(head->next);
+    CHECK(released[0] == 1);
+    CHECK(released[1] == 0);
+    head.reset();
+    CHECK(released[1] == 1);
+}

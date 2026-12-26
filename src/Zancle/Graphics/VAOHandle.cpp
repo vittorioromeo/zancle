@@ -7,7 +7,7 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Graphics/VAOHandle.hpp"
 
-#include "Zancle/GLUtils/GLVAOGroup.hpp"
+#include "Zancle/Graphics/GLVAOGroup.hpp"
 
 
 namespace za

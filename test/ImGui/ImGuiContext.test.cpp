@@ -7,6 +7,7 @@
 #include "Zancle/Graphics/Color.hpp"
 #include "Zancle/Graphics/GraphicsContext.hpp"
 #include "Zancle/Graphics/Image.hpp"
+#include "Zancle/Graphics/RectangleShape.hpp"
 #include "Zancle/Graphics/RenderTexture.hpp"
 #include "Zancle/Graphics/RenderWindow.hpp"
 #include "Zancle/Graphics/Texture.hpp"
@@ -31,6 +32,24 @@ TEST_CASE("[ImGui] za::ImGuiContext" * tst::skip(skipDisplayTests))
 
     auto             rt = za::RenderTexture::create({100u, 100u}).value();
     za::ImGuiContext imGuiContext;
+
+    SECTION("Cached VAOs preserve draw order and restore the target")
+    {
+        for (int i = 0; i < 3; ++i)
+        {
+            imGuiContext.update({50, 50}, rt.getSize().toVec2f(), frameTime);
+            ImGui::GetBackgroundDrawList()->AddRectFilled({20, 0}, {60, 60}, IM_COL32(0, 255, 0, 255));
+            rt.clear(za::Color::Black);
+            rt.draw(za::RectangleShape{{.fillColor = za::Color::Red, .size = {60.f, 60.f}}});
+            imGuiContext.render(rt);
+            rt.draw(za::RectangleShape{{.position = {40.f, 0.f}, .fillColor = za::Color::Blue, .size = {20.f, 60.f}}});
+            (void)rt.display();
+            const auto image = rt.getTexture().copyToImage();
+            CHECK(image.getPixel({10, 10}) == za::Color::Red);
+            CHECK(image.getPixel({30, 10}) == za::Color::Green);
+            CHECK(image.getPixel({50, 10}) == za::Color::Blue);
+        }
+    }
 
     SECTION("Draw lists can have more than 65535 vertices")
     {

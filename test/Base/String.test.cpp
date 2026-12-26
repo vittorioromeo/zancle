@@ -1884,3 +1884,29 @@ TEST_CASE("[Base] String: capacities too large to store abort in all builds")
 }
 
 #endif
+
+TEST_CASE("[Base] String self-aliasing includes the terminating NUL")
+{
+    constexpr za::SizeT sizes[]{za::String::maxSsoSize, za::String::maxSsoSize + 32u};
+    for (const za::SizeT size : sizes)
+    {
+        for (int operation = 0; operation < 3; ++operation)
+        {
+            za::String s(size, 'a');
+            while (s.size() < s.capacity())
+                s.append("a", 1);
+
+            const auto        initial = s.size();
+            const auto* const nul     = s.cStr() + initial;
+            if (operation == 0)
+                s.append(nul, 1);
+            else if (operation == 1)
+                s.insert(0u, {nul, 1});
+            else
+                s.replace(1u, 0u, {nul, 1});
+
+            CHECK(s.size() == initial + 1u);
+            CHECK(s[operation == 0 ? initial : operation == 1 ? 0u : 1u] == '\0');
+        }
+    }
+}

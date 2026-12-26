@@ -379,3 +379,29 @@ TEST_CASE("[Network] za::Packet")
         CHECK(out.empty());
     }
 }
+
+TEST_CASE("[Network] Moving a packet transfers the cursor and leaves a reusable source")
+{
+    za::Packet src;
+    src << za::U32{1} << za::U32{2};
+    za::U32 value{};
+    src >> value;
+    za::Packet moved(static_cast<za::Packet&&>(src));
+    CHECK(src.getDataSize() == 0u);
+    CHECK(src.getReadPosition() == 0u);
+    CHECK(static_cast<bool>(src));
+    CHECK(!static_cast<bool>(src >> value));
+    moved >> value;
+    CHECK(value == 2u);
+    src = static_cast<za::Packet&&>(moved);
+    CHECK(moved.getReadPosition() == 0u);
+    CHECK(moved.getDataSize() == 0u);
+    moved << za::U32{17};
+    moved >> value;
+    CHECK(value == 17u);
+    src >> value;
+    CHECK(!static_cast<bool>(src));
+    moved = static_cast<za::Packet&&>(src);
+    CHECK(static_cast<bool>(src));
+    CHECK(!static_cast<bool>(moved));
+}

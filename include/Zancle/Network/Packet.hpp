@@ -75,13 +75,13 @@ public:
     /// \brief Move constructor
     ///
     ////////////////////////////////////////////////////////////
-    Packet(Packet&&) noexcept = default;
+    Packet(Packet&& rhs) noexcept;
 
     ////////////////////////////////////////////////////////////
     /// \brief Move assignment
     ///
     ////////////////////////////////////////////////////////////
-    Packet& operator=(Packet&&) noexcept = default;
+    Packet& operator=(Packet&& rhs) noexcept;
 
     ////////////////////////////////////////////////////////////
     /// \brief Append data to the end of the packet
@@ -434,18 +434,10 @@ private:
     Packet& readBytes(void* dst, za::SizeT size);
 
     ////////////////////////////////////////////////////////////
-    /// \brief Return a reference to the send position used by
-    ///        `TcpSocket` to track partial sends across calls.
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] za::SizeT& getSendPos();
-
-    ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
     za::Vector<unsigned char> m_data;          //!< Data stored in the packet
     za::SizeT                 m_readPos{};     //!< Current reading position in the packet
-    za::SizeT                 m_sendPos{};     //!< Current send position in the packet (for handling partial sends)
     bool                      m_isValid{true}; //!< Reading state of the packet
 };
 

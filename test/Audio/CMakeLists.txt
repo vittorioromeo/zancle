@@ -15,3 +15,5 @@ zancle_add_test(test-zancle-audio
         killdeer-🐌.wav
         killdeer-ń.wav
         killdeer.wav)
+
+target_include_directories(test-zancle-audio PRIVATE "${PROJECT_SOURCE_DIR}/src")

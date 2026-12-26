@@ -26,6 +26,7 @@
 
 // TODO P1: move to SDLLayer
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
 #include <SDL3/SDL_stdinc.h>
@@ -86,7 +87,10 @@ namespace
 
         if (i == za::Joystick::Axis::PovX || i == za::Joystick::Axis::PovY)
         {
-            if (numHats <= 0)
+            if (i == za::Joystick::Axis::PovY)
+                continue; // Both components are filled together below
+
+            if (numHats == 0)
             {
                 state.axes[i] = 0.f;
                 continue;
@@ -189,6 +193,33 @@ void JoystickManager::update()
     ////////////////////////////////////////////////////////////
     SDL_UpdateJoysticks();
 
+    // Manual Joystick::update also works without a window or an SDL event pump.
+    SDL_Event event;
+    while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, SDL_EVENT_JOYSTICK_ADDED, SDL_EVENT_JOYSTICK_REMOVED) > 0)
+        m_needsEnumeration = true;
+
+    if (m_needsEnumeration)
+        refreshDevices();
+
+    for (unsigned int i = 0; i < Joystick::MaxCount; ++i)
+    {
+        auto& [impls, states, capabilities, identifications] = *m_impl;
+
+        if (!impls[i].hasValue())
+            continue;
+
+        ZA_ASSERT(impls[i]->handle != nullptr);
+        states[i]            = getStateFromSDL(sdlLayer, *impls[i]->handle);
+        states[i].instanceId = impls[i]->id;
+    }
+}
+
+
+////////////////////////////////////////////////////////////
+void JoystickManager::refreshDevices()
+{
+    auto& sdlLayer = WindowContext::getSDLLayer();
+
     ////////////////////////////////////////////////////////////
     SDL_JoystickID connectedIds[Joystick::MaxCount];
     za::SizeT      connectedCount = 0u;
@@ -213,6 +244,7 @@ void JoystickManager::update()
         SDL_free(ids);
     }
     SDL_UnlockJoysticks();
+    m_needsEnumeration = false;
 
     ////////////////////////////////////////////////////////////
     // Find newly disconnected joysticks
@@ -279,16 +311,6 @@ void JoystickManager::update()
 
     ////////////////////////////////////////////////////////////
     // Update all joysticks
-    for (unsigned int i = 0; i < Joystick::MaxCount; ++i)
-    {
-        auto& [impls, states, capabilities, identifications] = *m_impl;
-
-        if (!impls[i].hasValue())
-            continue;
-
-        ZA_ASSERT(impls[i]->handle != nullptr);
-        states[i] = getStateFromSDL(sdlLayer, *impls[i]->handle);
-    }
 }
 
 
@@ -299,6 +321,8 @@ JoystickManager::JoystickManager()
         errMsg("Failed to initialize the joystick subsystem: {}", SDL_GetError());
 
     SDL_SetJoystickEventsEnabled(false);
+    SDL_SetEventEnabled(SDL_EVENT_JOYSTICK_ADDED, true);
+    SDL_SetEventEnabled(SDL_EVENT_JOYSTICK_REMOVED, true);
 }
 
 

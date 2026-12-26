@@ -142,6 +142,16 @@ za::SizeT TextBase::getFillVerticesStartIndex(this const Self& self)
 template <typename Self>
 void TextBase::ensureGeometryUpdate(this const Self& self)
 {
+    if constexpr (requires { self.getFont().m_atlasRevision; })
+    {
+        const auto revision = self.getFont().m_atlasRevision.value;
+        if (self.m_atlasRevision != revision)
+        {
+            self.m_atlasRevision      = revision;
+            self.m_geometryNeedUpdate = true;
+        }
+    }
+
     if (!self.m_geometryNeedUpdate)
         return;
 

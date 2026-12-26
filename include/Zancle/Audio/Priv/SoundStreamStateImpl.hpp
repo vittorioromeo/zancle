@@ -44,6 +44,7 @@ namespace za::priv
 ////////////////////////////////////////////////////////////
 struct SoundStreamStateImplCallbacks
 {
+    bool silenceOnStarvation;
     bool (*onGetData)(void* state, za::Vector<za::I16>& outBuffer);
     void (*onSeek)(void* state, Time t);
     za::Optional<za::U64> (*onLoop)(void* state);

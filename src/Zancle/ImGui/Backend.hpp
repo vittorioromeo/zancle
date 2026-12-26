@@ -40,7 +40,7 @@ bool ImGui_ImplOpenGL3_Init(const char* glsl_version);
 ///
 ////////////////////////////////////////////////////////////
 // NOLINTNEXTLINE(readability-identifier-naming)
-void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data);
+void ImGui_ImplOpenGL3_RenderDrawData(ImDrawData* draw_data, unsigned int vertex_array_object, bool srgb);
 
 ////////////////////////////////////////////////////////////
 /// \brief Notify the OpenGL3 backend that a new frame is starting

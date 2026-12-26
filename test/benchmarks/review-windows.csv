@@ -1,0 +1,103 @@
+revision,run,workload,median_us,p95_us,caller_new,sdl_malloc,fences,blocking_wait_calls,vao_creates,buffer_data
+baseline,1,1000 input updates,63.20,65.40,0,1000,0,0,0,0
+baseline,1,wait 1ms,10460.20,10553.40,0,2,0,0,0,0
+baseline,1,256 instance draws,8129.30,10352.70,0,0,256,256,0,256
+baseline,1,256 cached draws,7985.80,10158.20,0,0,256,256,0,256
+baseline,1,CPU fill,45.70,46.10,0,0,0,0,0,0
+baseline,1,CPU outlined,137.50,142.30,0,0,0,0,0,0
+baseline,1,GPU fill,1615.60,1708.50,0,0,0,0,0,0
+baseline,1,GPU fill+submit,1582.20,1750.70,0,0,0,0,0,0
+baseline,1,GPU outlined,7295.60,7692.80,0,0,0,0,0,0
+baseline,1,GPU outlined+submit,6991.50,7402.80,0,0,0,0,0,0
+baseline,1,128 dynamic labels,25.10,70.50,0,0,0,0,0,0
+baseline,1,128 static labels,24.20,39.20,0,0,0,0,0,0
+baseline,1,ImGui submit,33.70,71.50,0,0,0,0,1,2
+baseline,1,100 TCP packets,563.00,636.00,100,0,0,0,0,0
+baseline,1,256 worker tasks,18.80,19.40,0,0,0,0,0,0
+baseline,1,delayed refill,15510.30,18000.00,0,0,0,0,0,0
+baseline,1,first mapped label,305.10,,,,,,,
+baseline,2,1000 input updates,63.30,145.50,0,1000,0,0,0,0
+baseline,2,wait 1ms,10410.40,10547.10,0,2,0,0,0,0
+baseline,2,256 instance draws,6941.30,9567.20,0,0,256,256,0,256
+baseline,2,256 cached draws,8474.50,9185.40,0,0,256,256,0,256
+baseline,2,CPU fill,58.10,102.00,0,0,0,0,0,0
+baseline,2,CPU outlined,137.60,162.90,0,0,0,0,0,0
+baseline,2,GPU fill,1653.40,1763.80,0,0,0,0,0,0
+baseline,2,GPU fill+submit,1622.10,1666.80,0,0,0,0,0,0
+baseline,2,GPU outlined,7092.70,7756.40,0,0,0,0,0,0
+baseline,2,GPU outlined+submit,6992.60,7412.40,0,0,0,0,0,0
+baseline,2,128 dynamic labels,39.20,72.60,0,0,0,0,0,0
+baseline,2,128 static labels,23.70,38.70,0,0,0,0,0,0
+baseline,2,ImGui submit,28.60,51.90,0,0,0,0,1,2
+baseline,2,100 TCP packets,540.00,672.30,100,0,0,0,0,0
+baseline,2,256 worker tasks,20.50,20.90,0,0,0,0,0,0
+baseline,2,delayed refill,15496.70,17520.80,0,0,0,0,0,0
+baseline,2,first mapped label,332.10,,,,,,,
+baseline,3,1000 input updates,65.50,152.70,0,1000,0,0,0,0
+baseline,3,wait 1ms,10366.80,10547.00,0,2,0,0,0,0
+baseline,3,256 instance draws,8743.80,12459.10,0,0,256,256,0,256
+baseline,3,256 cached draws,8373.10,11253.60,0,0,256,256,0,256
+baseline,3,CPU fill,46.00,63.60,0,0,0,0,0,0
+baseline,3,CPU outlined,144.20,194.20,0,0,0,0,0,0
+baseline,3,GPU fill,1709.10,2057.80,0,0,0,0,0,0
+baseline,3,GPU fill+submit,1662.10,1733.50,0,0,0,0,0,0
+baseline,3,GPU outlined,7312.20,7563.90,0,0,0,0,0,0
+baseline,3,GPU outlined+submit,7727.20,8612.10,0,0,0,0,0,0
+baseline,3,128 dynamic labels,24.60,24.80,0,0,0,0,0,0
+baseline,3,128 static labels,8.90,10.40,0,0,0,0,0,0
+baseline,3,ImGui submit,36.60,78.10,0,0,0,0,1,2
+baseline,3,100 TCP packets,569.90,611.30,100,0,0,0,0,0
+baseline,3,256 worker tasks,19.80,20.20,0,0,0,0,0,0
+baseline,3,delayed refill,15536.10,17247.70,0,0,0,0,0,0
+baseline,3,first mapped label,332.10,,,,,,,
+changed,1,1000 input updates,35.90,37.40,0,0,0,0,0,0
+changed,1,wait 1ms,1000.90,1080.40,0,0,0,0,0,0
+changed,1,256 instance draws,87.10,107.00,0,0,0,0,0,512
+changed,1,256 cached draws,56.60,63.50,0,0,0,0,0,256
+changed,1,CPU fill,45.70,50.00,0,0,0,0,0,0
+changed,1,CPU outlined,137.40,144.30,0,0,0,0,0,0
+changed,1,GPU fill,46.10,51.30,0,0,0,0,0,0
+changed,1,GPU fill+submit,52.30,57.30,0,0,0,0,0,0
+changed,1,GPU outlined,138.70,141.20,0,0,0,0,0,0
+changed,1,GPU outlined+submit,157.60,181.20,0,0,0,0,0,0
+changed,1,128 dynamic labels,25.00,25.50,0,0,0,0,0,0
+changed,1,128 static labels,8.80,10.20,0,0,0,0,0,0
+changed,1,ImGui submit,0.50,0.60,0,0,0,0,0,2
+changed,1,100 TCP packets,560.20,579.40,0,0,0,0,0,0
+changed,1,256 worker tasks,21.50,22.50,0,0,0,0,0,0
+changed,1,delayed refill,0.20,0.30,0,0,0,0,0,0
+changed,1,first mapped label,10.10,,,,,,,
+changed,2,1000 input updates,35.10,36.90,0,0,0,0,0,0
+changed,2,wait 1ms,1000.90,1041.40,0,0,0,0,0,0
+changed,2,256 instance draws,90.10,108.10,0,0,0,0,0,512
+changed,2,256 cached draws,56.00,70.00,0,0,0,0,0,256
+changed,2,CPU fill,45.60,46.50,0,0,0,0,0,0
+changed,2,CPU outlined,136.40,141.50,0,0,0,0,0,0
+changed,2,GPU fill,45.10,63.10,0,0,0,0,0,0
+changed,2,GPU fill+submit,52.70,55.00,0,0,0,0,0,0
+changed,2,GPU outlined,137.90,151.60,0,0,0,0,0,0
+changed,2,GPU outlined+submit,189.90,263.80,0,0,0,0,0,0
+changed,2,128 dynamic labels,25.10,25.40,0,0,0,0,0,0
+changed,2,128 static labels,8.80,9.10,0,0,0,0,0,0
+changed,2,ImGui submit,0.50,0.70,0,0,0,0,0,2
+changed,2,100 TCP packets,560.00,623.20,0,0,0,0,0,0
+changed,2,256 worker tasks,19.50,20.10,0,0,0,0,0,0
+changed,2,delayed refill,0.20,0.20,0,0,0,0,0,0
+changed,2,first mapped label,10.10,,,,,,,
+changed,3,1000 input updates,35.20,92.40,0,0,0,0,0,0
+changed,3,wait 1ms,1000.80,1276.10,0,0,0,0,0,0
+changed,3,256 instance draws,87.20,98.80,0,0,0,0,0,512
+changed,3,256 cached draws,58.30,70.90,0,0,0,0,0,256
+changed,3,CPU fill,45.00,51.10,0,0,0,0,0,0
+changed,3,CPU outlined,135.90,142.40,0,0,0,0,0,0
+changed,3,GPU fill,45.00,45.80,0,0,0,0,0,0
+changed,3,GPU fill+submit,53.10,56.00,0,0,0,0,0,0
+changed,3,GPU outlined,137.60,141.60,0,0,0,0,0,0
+changed,3,GPU outlined+submit,155.50,160.80,0,0,0,0,0,0
+changed,3,128 dynamic labels,24.50,25.30,0,0,0,0,0,0
+changed,3,128 static labels,8.60,9.00,0,0,0,0,0,0
+changed,3,ImGui submit,0.50,0.60,0,0,0,0,0,2
+changed,3,100 TCP packets,570.40,615.10,0,0,0,0,0,0
+changed,3,256 worker tasks,18.50,19.60,0,0,0,0,0,0
+changed,3,delayed refill,0.10,0.20,0,0,0,0,0,0
+changed,3,first mapped label,5.80,,,,,,,

@@ -344,7 +344,7 @@ public:
     /// \return `true` on success, `false` on failure
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool setEffectProcessor(const EffectProcessor& effectProcessor);
+    [[nodiscard]] bool setEffectProcessor(EffectProcessor effectProcessor);
 
     ////////////////////////////////////////////////////////////
     /// \brief Set whether or not the sound should loop after reaching the end
@@ -561,6 +561,9 @@ public:
     /// \brief Get the current playing position of the sound
     ///
     /// \return Current playing position, from the beginning of the sound
+    ///
+    /// While a seek is queued this reports the requested frame. Otherwise it
+    /// reports the last mixer-published position. Multiple seeks may coalesce.
     ///
     /// \see setPlayingOffset
     ///

@@ -15,6 +15,7 @@
 #include "Zancle/Base/PlacementNew.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsBaseOf.hpp"
 #include "Zancle/Trait/Decay.hpp"
 #include "Zancle/Trait/IsCopyConstructible.hpp"
 #include "Zancle/Trait/IsInvocableR.hpp"
@@ -25,13 +26,23 @@
 
 // TODO P1: provide triviallyrelocatable version
 
+namespace za::priv
+{
+enum class FixedFunctionOperation : unsigned char
+{
+    Destroy       = 0u, //!< Destroy `target`
+    CopyConstruct = 1u, //!< Copy-construct `target` from `source`
+    Relocate      = 2u, //!< Move-construct `target` from `source`, then destroy `source`
+};
+} // namespace za::priv
+
 namespace za
 {
 ////////////////////////////////////////////////////////////
 /// \brief Non-allocating `std::function` alternative with fixed storage size
 ///
 ////////////////////////////////////////////////////////////
-template <typename TSignature, SizeT TStorageSize>
+template <typename TSignature, SizeT TStorageSize, bool Copyable = true>
 class FixedFunction;
 
 
@@ -42,21 +53,19 @@ class FixedFunction;
 /// buffer. Trivially copyable callables (function pointers, most lambdas)
 /// are copied and moved with `memcpy`, without any indirect call.
 ///
-/// Move-only callables are supported, but copying a `FixedFunction`
-/// that holds one aborts at run time (the callable type is erased).
+/// Set the third parameter to false to accept move-only callables.
+/// That specialization is itself move-only.
 ///
 ////////////////////////////////////////////////////////////
-template <typename TReturn, typename... Ts, SizeT TStorageSize>
-class FixedFunction<TReturn(Ts...), TStorageSize>
+template <typename TReturn, typename... Ts, SizeT TStorageSize, bool Copyable>
+class FixedFunction<TReturn(Ts...), TStorageSize, Copyable>
 {
 private:
     ////////////////////////////////////////////////////////////
-    enum class Operation : unsigned char
-    {
-        Destroy       = 0u, //!< Destroy `target`
-        CopyConstruct = 1u, //!< Copy-construct `target` from `source`
-        Relocate      = 2u, //!< Move-construct `target` from `source`, then destroy `source`
-    };
+    using Operation = priv::FixedFunctionOperation;
+    template <typename, SizeT, bool>
+    friend class FixedFunction;
+    using CopyableFunction = FixedFunction<TReturn(Ts...), TStorageSize, true>;
 
 
     ////////////////////////////////////////////////////////////
@@ -127,15 +136,8 @@ private:
 
             ZA_ASSERT(operation == Operation::CopyConstruct);
 
-            if constexpr (isCopyConstructible<StoredType>)
-            {
+            if constexpr (Copyable)
                 ZA_PLACEMENT_NEW(target) StoredType(static_cast<const StoredType&>(*sourceObj));
-            }
-            else
-            {
-                ZA_ASSERT(false && "Cannot copy a `FixedFunction` holding a move-only callable");
-                za::abort();
-            }
         };
     }
 
@@ -153,7 +155,7 @@ private:
 
     ////////////////////////////////////////////////////////////
     // Precondition: `*this` is empty
-    void copyFrom(const FixedFunction& rhs)
+    void copyFrom(const CopyableFunction& rhs)
     {
         if (rhs.m_invokerPtr == nullptr)
             return;
@@ -205,7 +207,10 @@ public:
     ///
     ////////////////////////////////////////////////////////////
     template <typename TFFwd>
-        requires(!za::isSame<za::RemoveCVRefIndirect<TFFwd>, FixedFunction> &&
+        requires(!za::isSame<za::RemoveCVRefIndirect<TFFwd>, CopyableFunction> &&
+                 !za::isSame<za::RemoveCVRefIndirect<TFFwd>, FixedFunction<TReturn(Ts...), TStorageSize, false>> &&
+                 !za::isBaseOf<FixedFunction, za::RemoveCVRefIndirect<TFFwd>> &&
+                 (!Copyable || isCopyConstructible<ZA_DECAY(TFFwd)>) &&
                  za::isInvocableR<za::RemoveCVRefIndirect<TFFwd>&, TReturn, Ts...>)
     [[nodiscard]] FixedFunction(TFFwd&& f) : FixedFunction()
     {
@@ -237,7 +242,16 @@ public:
 
 
     ////////////////////////////////////////////////////////////
-    FixedFunction(const FixedFunction& rhs) : FixedFunction()
+    template <bool OtherCopyable>
+        requires(!Copyable && OtherCopyable)
+    FixedFunction(const FixedFunction<TReturn(Ts...), TStorageSize, OtherCopyable>& rhs) : FixedFunction()
+    {
+        copyFrom(rhs);
+    }
+
+    FixedFunction(const FixedFunction& rhs)
+        requires(Copyable)
+        : FixedFunction()
     {
         copyFrom(rhs);
     }
@@ -245,6 +259,7 @@ public:
 
     ////////////////////////////////////////////////////////////
     FixedFunction& operator=(const FixedFunction& rhs)
+        requires(Copyable)
     {
         if (this == &rhs)
             return *this;

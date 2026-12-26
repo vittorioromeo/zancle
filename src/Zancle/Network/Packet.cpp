@@ -21,6 +21,30 @@
 namespace za
 {
 ////////////////////////////////////////////////////////////
+Packet::Packet(Packet&& rhs) noexcept :
+    m_data(static_cast<decltype(m_data)&&>(rhs.m_data)),
+    m_readPos(rhs.m_readPos),
+    m_isValid(rhs.m_isValid)
+{
+    rhs.clear();
+}
+
+
+////////////////////////////////////////////////////////////
+Packet& Packet::operator=(Packet&& rhs) noexcept
+{
+    if (this != &rhs)
+    {
+        m_data    = static_cast<decltype(m_data)&&>(rhs.m_data);
+        m_readPos = rhs.m_readPos;
+        m_isValid = rhs.m_isValid;
+        rhs.clear();
+    }
+    return *this;
+}
+
+
+////////////////////////////////////////////////////////////
 Packet& Packet::append(const void* data, za::SizeT sizeInBytes)
 {
     ZA_ASSERT_AND_ASSUME(data != nullptr);
@@ -43,7 +67,6 @@ void Packet::clear()
 {
     m_data.clear();
     m_readPos = 0;
-    m_sendPos = 0;
     m_isValid = true;
 }
 
@@ -276,7 +299,7 @@ za::SizeT Packet::remaining() const
 {
     // Invariant: every mutator of `m_readPos` advances only after
     // `checkSize` succeeds, so `m_readPos <= m_data.size()` always holds.
-    return m_data.size() - m_readPos;
+    return m_readPos <= m_data.size() ? m_data.size() - m_readPos : 0u;
 }
 
 
@@ -287,13 +310,6 @@ bool Packet::checkSize(za::SizeT size)
     // cannot wrap and subsumes the previous manual overflow check.
     m_isValid = m_isValid && size <= remaining();
     return m_isValid;
-}
-
-
-////////////////////////////////////////////////////////////
-za::SizeT& Packet::getSendPos()
-{
-    return m_sendPos;
 }
 
 

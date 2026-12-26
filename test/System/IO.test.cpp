@@ -1282,3 +1282,16 @@ TEST_CASE("[System] Files are opened with close-on-exec")
     }
 }
 #endif
+
+TEST_CASE("[System] A rejected absolute seek preserves a peeked byte")
+{
+    auto file = za::InFile::open("CMakeLists.txt", za::FileOpenMode::bin);
+    REQUIRE(file.hasValue());
+    const auto first = file->peek();
+    REQUIRE(first.hasValue());
+    CHECK(!file->seekPos(-1));
+    CHECK(file->peek() == first);
+    za::PtrDiffT pos{};
+    REQUIRE(file->tellPos(pos));
+    CHECK(pos == 0);
+}

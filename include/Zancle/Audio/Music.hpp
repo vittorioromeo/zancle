@@ -40,6 +40,10 @@ namespace za
 /// A `Music` instance is bound to a `za::PlaybackDevice` and a
 /// `za::MusicReader`; both must outlive the music object.
 ///
+/// Each instance has one decoding worker and a queue of up to four
+/// 40 ms blocks. Destruction joins the worker, so release music away
+/// from the frame loop if a custom stream may block during a read.
+///
 /// `Music` also adds support for custom loop sub-ranges via
 /// `setLoopPoints` / `getLoopPoints`.
 ///
@@ -77,7 +81,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Disallow construction from a temporary music reader
     ///
-    /// `Music` only stores a reference to the reader, so
+    /// `Music` exposes a reference to the original reader, so
     /// constructing one from a temporary would immediately
     /// dangle.
     ///
@@ -172,7 +176,19 @@ public:
     void setLoopPoints(TimeSpan timePoints);
 
     ////////////////////////////////////////////////////////////
-    /// \brief Get the music reader this stream is pulling samples from
+    /// \brief Number of mixer refills that had no decoded block available
+    ///
+    /// Includes starvation during initial buffering and after seeks.
+    /// The mixer plays silence without advancing the source cursor.
+    ////////////////////////////////////////////////////////////
+    [[nodiscard]] unsigned int getUnderrunCount() const;
+
+    ////////////////////////////////////////////////////////////
+    /// \brief Get the original reader handle
+    ///
+    /// The stream pins the decoder selected at construction. Assigning a new
+    /// reader to this handle leaves playback on the original source. External
+    /// memory and custom streams backing that source must stay alive.
     ///
     /// \return Reference to the music reader this music was constructed with
     ///
@@ -217,7 +233,7 @@ private:
     // Member data
     ////////////////////////////////////////////////////////////
     struct Impl;
-    za::InPlacePImpl<Impl, 2176> m_impl; //!< Holds the templated `SoundStream<MusicState>` (hidden from this header)
+    za::InPlacePImpl<Impl, 2304> m_impl; //!< Holds the templated `SoundStream<MusicState>` (hidden from this header)
 };
 
 } // namespace za

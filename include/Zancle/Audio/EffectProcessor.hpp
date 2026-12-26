@@ -16,7 +16,8 @@ namespace za::priv
 ////////////////////////////////////////////////////////////
 using EffectProcessorImpl = za::FixedFunction<
     void(const float* inputFrames, unsigned int& inputFrameCount, float* outputFrames, unsigned int& outputFrameCount, unsigned int frameChannelCount),
-    128>;
+    128,
+    false>;
 
 } // namespace za::priv
 

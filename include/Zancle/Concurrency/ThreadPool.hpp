@@ -43,7 +43,8 @@ public:
     /// \brief Task type, stored inline via `FixedFunction` (no allocation)
     ///
     ////////////////////////////////////////////////////////////
-    using Task = FixedFunction<void(), 128>;
+    using Task         = FixedFunction<void(), 128, false>;
+    using CopyableTask = FixedFunction<void(), 128>;
 
     ////////////////////////////////////////////////////////////
     /// \brief Start `workerCount` worker threads (must be > 0)
@@ -104,7 +105,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Enqueue a task for the next available worker
     ///
-    /// `f` must not be empty.
+    /// An empty task terminates the process, including in release builds.
     ///
     ////////////////////////////////////////////////////////////
     void post(Task&& f);
@@ -112,7 +113,8 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Enqueue `count` tasks, moved from `tasks`, waking workers with a single signal
     ///
-    /// Much cheaper than `count` calls to `post`, especially when many workers are idle.
+    /// Every element must be nonempty. An empty submission terminates the
+    /// process because empty entries are reserved for worker shutdown.
     ///
     ////////////////////////////////////////////////////////////
     void postBulk(Task* tasks, SizeT count);
@@ -120,8 +122,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Enqueue `count` copies of `task`, waking workers with a single signal
     ///
+    /// The callable must be copyable and nonempty for a nonzero count.
+    ///
     ////////////////////////////////////////////////////////////
-    void postCopies(const Task& task, SizeT count);
+    void postCopies(const CopyableTask& task, SizeT count);
 
     ////////////////////////////////////////////////////////////
     /// \brief Run one pending task on the calling thread, if any

@@ -33,6 +33,8 @@
 #include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include <memory>
+
 
 namespace za
 {
@@ -42,7 +44,7 @@ struct SoundBuffer::Impl
     ////////////////////////////////////////////////////////////
     /// Allocate `samples` to hold exactly `theSampleCount` elements without
     /// zero-initializing them; the caller is expected to fill the buffer via
-    /// `samples.data()` immediately after construction -- either by reading
+    /// `samples.get()` immediately after construction -- either by reading
     /// from a `SoundFileReader` or by `memcpy`'ing caller-provided samples in.
     /// `duration` is computed from the requested count.
     // NOLINTNEXTLINE(modernize-pass-by-value)
@@ -53,15 +55,16 @@ struct SoundBuffer::Impl
         ZA_ASSERT(channelMap.getSize() > 0u);
         ZA_ASSERT(sampleRate > 0u);
 
-        samples.reserve(theSampleCount);
-        samples.unsafeSetSize(theSampleCount);
+        samples     = std::make_shared_for_overwrite<za::I16[]>(theSampleCount);
+        sampleCount = theSampleCount;
 
         const za::U64 frameCount = theSampleCount / channelMap.getSize();
         duration                 = microseconds(static_cast<za::I64>(frameCount * 1'000'000u / sampleRate));
     }
 
     ////////////////////////////////////////////////////////////
-    za::Vector<za::I16> samples;                        //!< Samples buffer
+    za::SizeT                  sampleCount{};
+    std::shared_ptr<za::I16[]> samples;                        //!< Samples buffer
     ChannelMap          channelMap{SoundChannel::Mono}; //!< The map of position in sample frame to sound channel
     unsigned int        sampleRate{44'100};             //!< Number of samples per second
     Time                duration;                       //!< Sound duration
@@ -149,7 +152,7 @@ za::Optional<SoundBuffer> SoundBuffer::loadFromStream(InputStream& stream)
     // Construct the `SoundBuffer` with `m_impl->samples` already pre-sized and read directly into it.
     buf.emplace(za::PassKey<SoundBuffer>{}, sampleCount, info->channelMap, info->sampleRate);
 
-    if (reader->read(buf->m_impl->samples.data(), sampleCount) != info->sampleCount)
+    if (reader->read(buf->m_impl->samples.get(), sampleCount) != info->sampleCount)
     {
         priv::errMsg("Failed to load sound buffer (the data ends early or is corrupted)");
         buf.reset();
@@ -167,7 +170,8 @@ za::Optional<SoundBuffer> SoundBuffer::loadFromSamples(const za::I16*     sample
 {
     za::Optional<SoundBuffer> buf;
 
-    if (channelMap.isEmpty() || sampleRate == 0u)
+    if (samples == nullptr || sampleCount == 0u || channelMap.isEmpty() || sampleRate == 0u ||
+        sampleCount % channelMap.getSize() != 0u)
     {
         priv::errMsg("Failed to load sound buffer from samples (count: {}, channels: {}, sample rate: {})",
                      sampleCount,
@@ -178,7 +182,7 @@ za::Optional<SoundBuffer> SoundBuffer::loadFromSamples(const za::I16*     sample
     }
 
     buf.emplace(za::PassKey<SoundBuffer>{}, sampleCount, channelMap, sampleRate);
-    ZA_MEMCPY(buf->m_impl->samples.data(), samples, sampleCount * sizeof(za::I16));
+    ZA_MEMCPY(buf->m_impl->samples.get(), samples, sampleCount * sizeof(za::I16));
     return buf;
 }
 
@@ -190,7 +194,7 @@ bool SoundBuffer::saveToFile(const Path& filename) const
     if (za::Optional file = OutputSoundFile::openFromFile(filename, getSampleRate(), getChannelCount(), getChannelMap()))
     {
         // Write the samples to the opened file
-        file->write(m_impl->samples.data(), m_impl->samples.size());
+        file->write(m_impl->samples.get(), m_impl->samples ? m_impl->sampleCount : 0u);
         return true;
     }
 
@@ -201,14 +205,14 @@ bool SoundBuffer::saveToFile(const Path& filename) const
 ////////////////////////////////////////////////////////////
 const za::I16* SoundBuffer::getSamples() const
 {
-    return m_impl->samples.empty() ? nullptr : m_impl->samples.data();
+    return m_impl->samples.get();
 }
 
 
 ////////////////////////////////////////////////////////////
 za::U64 SoundBuffer::getSampleCount() const
 {
-    return m_impl->samples.size();
+    return m_impl->samples ? m_impl->sampleCount : 0u;
 }
 
 

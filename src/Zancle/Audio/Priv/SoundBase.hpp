@@ -66,7 +66,7 @@ struct SoundBase
     ma_sound& getSound();
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] bool setAndConnectEffectProcessor(const EffectProcessor& effectProcessor);
+    [[nodiscard]] bool setAndConnectEffectProcessor(EffectProcessor effectProcessor);
 
     ////////////////////////////////////////////////////////////
     void applyAudioSettings(const AudioSettings& audioSettings);

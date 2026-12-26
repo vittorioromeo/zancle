@@ -4,24 +4,12 @@ set(SRCROOT ${PROJECT_SOURCE_DIR}/src/Zancle/GLUtils)
 file(GLOB SRC CONFIGURE_DEPENDS "${INCROOT}/*.hpp" "${INCROOT}/*.inl"  "${SRCROOT}/*.hpp" "${SRCROOT}/*.inl" "${SRCROOT}/*.cpp")
 
 # add platform specific sources
-if(ZA_OS_WINDOWS)
-    if(ZA_OPENGL_ES)
-        list(APPEND PLATFORM_SRC
-            ${SRCROOT}/EGL/EGLCheck.cpp
-            ${SRCROOT}/EGL/EGLCheck.hpp
-            ${SRCROOT}/EGL/EGLGlad.cpp
-            ${SRCROOT}/EGL/EGLGlad.hpp
-        )
-    endif()
-elseif(ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD)
-    if(ZA_OPENGL_ES)
-        list(APPEND PLATFORM_SRC
-            ${SRCROOT}/EGL/EGLCheck.cpp
-            ${SRCROOT}/EGL/EGLCheck.hpp
-            ${SRCROOT}/EGL/EGLGlad.cpp
-            ${SRCROOT}/EGL/EGLGlad.hpp
-        )
-    endif()
+if(ZA_OPENGL_ES AND (ZA_OS_WINDOWS OR ZA_OS_LINUX OR ZA_OS_FREEBSD OR ZA_OS_OPENBSD OR ZA_OS_NETBSD))
+    list(APPEND PLATFORM_SRC
+        ${SRCROOT}/EGL/EGLCheck.cpp
+        ${SRCROOT}/EGL/EGLCheck.hpp
+        ${SRCROOT}/EGL/EGLGlad.cpp
+        ${SRCROOT}/EGL/EGLGlad.hpp)
 endif()
 
 # define the zancle-glutils target

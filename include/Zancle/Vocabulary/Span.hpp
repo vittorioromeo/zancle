@@ -10,6 +10,7 @@
 #include "Zancle/Base/LifetimeAttributes.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
+#include "Zancle/Trait/IsConst.hpp"
 #include "Zancle/Trait/IsConvertible.hpp"
 #include "Zancle/Trait/IsSame.hpp"
 #include "Zancle/Trait/RemoveCVRef.hpp"
@@ -95,12 +96,14 @@ struct ZA_GSL_POINTER(T) Span
     ///
     ////////////////////////////////////////////////////////////
     template <typename Range>
-        requires(!isSame<RemoveCVRefIndirect<Range>, Span> &&
+        requires(!isSame<RemoveCVRefIndirect<Range>, Span> && (isConst<T> || isSame<Range, Range&>) &&
                  requires(Range&& r) {
                      requires priv::isSpanCompatiblePtr<decltype(r.data()), T>;
                      r.size();
                  })
-    [[nodiscard, gnu::always_inline]] constexpr Span(Range&& range) : theData{range.data()}, theSize{range.size()}
+    [[nodiscard, gnu::always_inline]] constexpr Span(Range&& range ZA_LIFETIMEBOUND) :
+        theData{range.data()},
+        theSize{range.size()}
     {
     }
 

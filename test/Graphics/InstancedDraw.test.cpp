@@ -225,7 +225,11 @@ void main() { za_fragColor = v_color; }
         za::VBOHandle offsetVBO;
         za::VBOHandle colorVBO;
 
-        const auto drawInstance = [&](const za::Vec2f offset, const za::Color color)
+        offsetVBO.reserveBytes(sizeof(za::Vec2f) + sizeof(za::Color));
+        const auto reserved = offsetVBO.getCapacityBytes();
+        REQUIRE(reserved >= sizeof(za::Vec2f) + sizeof(za::Color));
+
+        const auto drawInstance = [&](const za::Vec2f offset, const za::Color color, za::VBOHandle& colors)
         {
             const za::Vec2f instanceOffsetData[]{offset};
             const za::Color instanceColorData[]{color};
@@ -235,7 +239,7 @@ void main() { za_fragColor = v_color; }
                 binder.uploadContiguousData(offsetVBO, instanceOffsetData);
                 binder.setupFlat<za::Vec2f>(5);
 
-                binder.uploadContiguousData(colorVBO, instanceColorData);
+                binder.uploadContiguousData(colors, instanceColorData);
                 binder.setupFlat<za::Color>(6);
             };
 
@@ -253,8 +257,9 @@ void main() { za_fragColor = v_color; }
 
         renderTexture.clear(za::Color::Black);
 
-        drawInstance({10.f, 10.f}, za::Color::Green);
-        drawInstance({60.f, 10.f}, za::Color::Red);
+        drawInstance({10.f, 10.f}, za::Color::Green, colorVBO);
+        drawInstance({60.f, 10.f}, za::Color::Red, offsetVBO); // Both attributes share a single store.
+        CHECK(offsetVBO.getCapacityBytes() == reserved);
 
         renderTexture.display();
 

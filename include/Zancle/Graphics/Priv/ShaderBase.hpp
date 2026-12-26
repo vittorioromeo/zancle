@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Graphics/Export.hpp"
 
+#include "Zancle/Graphics/Priv/BatchBorrow.hpp"
 #include "Zancle/Graphics/Priv/GlslFwd.hpp"
 
 #include "Zancle/Container/Array.hpp"
@@ -668,6 +669,10 @@ private:
     ////////////////////////////////////////////////////////////
     struct Impl;
     za::InPlacePImpl<Impl, 192> m_impl; //!< Implementation details
+
+#ifdef ZA_DEBUG
+    priv::BatchResource m_batchResource;
+#endif
 
     mutable za::U32 m_uniformGeneration{0}; //!< Bumped on every uniform mutation (autobatch invalidation)
 

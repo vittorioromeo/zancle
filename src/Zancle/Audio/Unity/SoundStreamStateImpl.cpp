@@ -58,6 +58,7 @@ struct SoundStreamStateImpl::Internals
     za::Vector<za::I16> sampleBuffer;
     za::SizeT           sampleBufferCursor{};
     za::U64             samplesProcessed{};
+    za::Atomic<za::U64> publishedFrame{0u};
     za::Atomic<bool>    streaming{true};
 
     ////////////////////////////////////////////////////////////
@@ -117,8 +118,6 @@ struct SoundStreamStateImpl::Internals
         // to derived-class memory ever escapes.
         if (internals.sampleBuffer.empty() && internals.streaming.loadAcquire())
         {
-            internals.sampleBuffer.clear();
-
             const bool keepStreaming = internals.callbacks.onGetData(internals.statePtr, internals.sampleBuffer);
             internals.streaming.storeRelease(keepStreaming);
 
@@ -127,6 +126,16 @@ struct SoundStreamStateImpl::Internals
 
         if (internals.sampleBuffer.empty())
         {
+            if (internals.callbacks.silenceOnStarvation && internals.streaming.loadAcquire())
+            {
+                ma_silence_pcm_frames(framesOut,
+                                      frameCount,
+                                      ma_format_s16,
+                                      static_cast<ma_uint32>(internals.channelMap.getSize()));
+                *framesRead = frameCount;
+                return MA_SUCCESS;
+            }
+
             *framesRead = 0;
             return MA_SUCCESS;
         }
@@ -164,6 +173,7 @@ struct SoundStreamStateImpl::Internals
             }
         }
 
+        internals.publishedFrame.storeRelease(internals.samplesProcessed / channelCount);
         return MA_SUCCESS;
     }
 
@@ -182,6 +192,7 @@ struct SoundStreamStateImpl::Internals
         internals.sampleBufferCursor = 0u;
 
         internals.samplesProcessed = frameIndex * channelCount;
+        internals.publishedFrame.storeRelease(frameIndex);
 
         internals.callbacks.onSeek(internals.statePtr, MiniaudioUtils::framesToTime(frameIndex, internals.sampleRate));
 
@@ -215,10 +226,7 @@ struct SoundStreamStateImpl::Internals
     {
         auto& internals = *static_cast<Internals*>(dataSource);
 
-        const auto channelCount = internals.channelMap.getSize();
-        ZA_ASSERT(channelCount > 0u);
-
-        *cursor = internals.samplesProcessed / channelCount;
+        *cursor = internals.publishedFrame.loadAcquire();
         return MA_SUCCESS;
     }
 
@@ -264,16 +272,8 @@ void SoundStreamStateImpl::setPlayingOffset(const Time playingOffset)
     ZA_ASSERT(sound.pDataSource != nullptr);
     ZA_ASSERT(sound.engineNode.pEngine != nullptr);
 
-    const auto frameIndex = MiniaudioUtils::getFrameIndex(sound, playingOffset).value();
-
-    m_internals->streaming.storeRelease(true);
-
-    m_internals->sampleBuffer.clear();
-    m_internals->sampleBufferCursor = 0;
-
-    m_internals->samplesProcessed = frameIndex * m_internals->channelMap.getSize();
-
-    m_internals->callbacks.onSeek(m_internals->statePtr, MiniaudioUtils::framesToTime(frameIndex, m_internals->sampleRate));
+    // The mixer consumes seeks, discards buffered data and calls onSeek exactly once.
+    MiniaudioUtils::requestSeek(sound, playingOffset);
 }
 
 

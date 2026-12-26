@@ -25,12 +25,22 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
     static constexpr char32_t  testCodePoints[]    = U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ";
     static constexpr za::SizeT testCodePointsCount = (sizeof(testCodePoints) / sizeof(testCodePoints[0])) - 1u;
 
+    SECTION("Prewarming adjacent pairs preserves the font metrics")
+    {
+        constexpr char32_t label[]  = U"AV\rATAR";
+        auto               settings = za::GlyphLoadSettings::ascii(24, false, 0.f);
+        settings.kerningText        = {label, 7};
+        auto mapping                = fontFace.loadGlyphs(atlas, settings);
+        REQUIRE(mapping.hasValue());
+        const auto other = za::FontFace::openFromFile("tuffy.ttf").value();
+        CHECK(fontFace.getKerning(U'A', U'V', 24, false) == other.getKerning(U'A', U'V', 24, false));
+    }
+
     SECTION("loadGlyphs basic")
     {
         auto result = fontFace.loadGlyphs(atlas,
                                           {
-                                              .codePoints       = testCodePoints,
-                                              .codePointCount   = testCodePointsCount,
+                                              .codePoints       = {testCodePoints, testCodePointsCount},
                                               .characterSize    = 24,
                                               .bold             = false,
                                               .outlineThickness = 0.f,
@@ -51,8 +61,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 0.f,
@@ -72,8 +81,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 0.f,
@@ -94,8 +102,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 0.f,
@@ -109,8 +116,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
     SECTION("loadGlyphs with outline")
     {
         auto result = fontFace.loadGlyphs(atlas,
-                                          {.codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                          {.codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 2.f});
@@ -132,8 +138,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 2.f,
@@ -161,8 +166,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 2.f,
@@ -185,8 +189,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 18,
                                            .bold             = false,
                                            .outlineThickness = 3.f,
@@ -208,8 +211,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 0.f,
@@ -229,8 +231,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
         auto mapping = fontFace
                            .loadGlyphs(atlas,
                                        {
-                                           .codePoints       = testCodePoints,
-                                           .codePointCount   = testCodePointsCount,
+                                           .codePoints       = {testCodePoints, testCodePointsCount},
                                            .characterSize    = 24,
                                            .bold             = false,
                                            .outlineThickness = 0.f,
@@ -253,8 +254,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
 
         auto result = fontFace.loadGlyphs(tinyAtlas,
                                           {
-                                              .codePoints       = testCodePoints,
-                                              .codePointCount   = testCodePointsCount,
+                                              .codePoints       = {testCodePoints, testCodePointsCount},
                                               .characterSize    = 24,
                                               .bold             = false,
                                               .outlineThickness = 0.f,
@@ -273,8 +273,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
                 auto localMapping = fontFace
                                         .loadGlyphs(atlas,
                                                     {
-                                                        .codePoints       = testCodePoints,
-                                                        .codePointCount   = testCodePointsCount,
+                                                        .codePoints       = {testCodePoints, testCodePointsCount},
                                                         .characterSize    = 24,
                                                         .bold             = false,
                                                         .outlineThickness = 0.f,
@@ -297,8 +296,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
             auto mapping1 = fontFace
                                 .loadGlyphs(atlas,
                                             {
-                                                .codePoints       = testCodePoints,
-                                                .codePointCount   = testCodePointsCount,
+                                                .codePoints       = {testCodePoints, testCodePointsCount},
                                                 .characterSize    = 24,
                                                 .bold             = false,
                                                 .outlineThickness = 0.f,
@@ -308,8 +306,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
             auto mapping2 = fontFace
                                 .loadGlyphs(atlas,
                                             {
-                                                .codePoints       = testCodePoints,
-                                                .codePointCount   = testCodePointsCount,
+                                                .codePoints       = {testCodePoints, testCodePointsCount},
                                                 .characterSize    = 18,
                                                 .bold             = false,
                                                 .outlineThickness = 0.f,
@@ -331,8 +328,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
             auto mapping = fontFace
                                .loadGlyphs(atlas,
                                            {
-                                               .codePoints       = testCodePoints,
-                                               .codePointCount   = testCodePointsCount,
+                                               .codePoints       = {testCodePoints, testCodePointsCount},
                                                .characterSize    = 24,
                                                .bold             = false,
                                                .outlineThickness = 0.f,
@@ -358,8 +354,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
             auto mapping = fontFace
                                .loadGlyphs(atlas,
                                            {
-                                               .codePoints       = testCodePoints,
-                                               .codePointCount   = testCodePointsCount,
+                                               .codePoints       = {testCodePoints, testCodePointsCount},
                                                .characterSize    = 24,
                                                .bold             = false,
                                                .outlineThickness = 0.f,
@@ -385,8 +380,7 @@ TEST_CASE("[Graphics] za::GlyphMapping" * tst::skip(skipDisplayTests))
             auto mapping = fontFace
                                .loadGlyphs(atlas,
                                            {
-                                               .codePoints       = testCodePoints,
-                                               .codePointCount   = testCodePointsCount,
+                                               .codePoints       = {testCodePoints, testCodePointsCount},
                                                .characterSize    = 24,
                                                .bold             = false,
                                                .outlineThickness = 0.f,

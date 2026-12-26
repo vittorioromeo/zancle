@@ -25,6 +25,14 @@
 namespace
 {
 ////////////////////////////////////////////////////////////
+// The trailing NUL is a readable byte too, even when the string is at capacity.
+[[nodiscard]] bool aliasesStorage(const char* data, za::SizeT size, za::StringView view)
+{
+    return !view.empty() && view.data() >= data && view.data() <= data + size;
+}
+
+
+////////////////////////////////////////////////////////////
 [[gnu::always_inline]] inline za::String operatorPlusImpl(
     const char* const lhs,
     const za::SizeT   lhsSize,
@@ -303,7 +311,7 @@ String& String::append(const StringView view)
     const char* const src    = view.data();
     const char* const myData = data();
 
-    const bool srcInsideThis = (src >= myData) && (src < myData + currentSize);
+    const bool srcInsideThis = aliasesStorage(myData, currentSize, view);
 
     // If we will reallocate, compute offset first so we can still copy from original location
     const SizeT srcOffset = srcInsideThis ? static_cast<SizeT>(src - myData) : 0u;
@@ -448,7 +456,7 @@ void String::insert(const SizeT pos, const StringView view)
     const SizeT newSize = oldSize + insertCount;
 
     const char* const myData        = data();
-    const bool        srcInsideThis = (view.data() >= myData) && (view.data() < myData + oldSize);
+    const bool        srcInsideThis = aliasesStorage(myData, oldSize, view);
 
     // Shifting (or reallocating) would clobber a view of our own contents: insert a copy
     if (srcInsideThis)
@@ -490,7 +498,7 @@ void String::replace(const SizeT pos, SizeT count, const StringView replacement)
     // Self-aliasing: if `replacement` views into our own buffer, copy it first
     // so the tail-shift below cannot smash it before we read it.
     const char* const myData        = data();
-    const bool        srcInsideThis = (replacement.data() >= myData) && (replacement.data() < myData + oldSize);
+    const bool        srcInsideThis = aliasesStorage(myData, oldSize, replacement);
 
     if (srcInsideThis)
     {

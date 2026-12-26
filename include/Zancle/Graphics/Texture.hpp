@@ -8,6 +8,7 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/Graphics/Export.hpp"
 
+#include "Zancle/Graphics/Priv/BatchBorrow.hpp"
 #include "Zancle/Graphics/TextureWrapMode.hpp"
 
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
@@ -531,6 +532,10 @@ private:
     bool            m_fboAttachment{}; //!< Is this texture owned by a framebuffer object?
     bool            m_hasMipmap{};     //!< Has the mipmap been generated?
     unsigned int    m_cacheId;         //!< Unique number that identifies the texture to the render target's cache
+
+#ifdef ZA_DEBUG
+    priv::BatchResource m_batchResource;
+#endif
 
     za::U32 m_destructiveGeneration{0}; //!< Bumped on every non-additive mutation (autobatch invalidation)
 

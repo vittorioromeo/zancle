@@ -5,10 +5,14 @@
 
 #include "Zancle/Network/IpAddress.hpp"
 #include "Zancle/Network/IpAddressUtils.hpp"
+#include "Zancle/Network/Packet.hpp"
 #include "Zancle/Network/Socket.hpp"
+#include "Zancle/Network/TcpListener.hpp"
 
 #include "Zancle/String/String.hpp"
 #include "Zancle/String/Utf8String.hpp"
+
+#include "Zancle/Container/Vector.hpp"
 
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
@@ -20,6 +24,9 @@
 #include "Zancle/Trait/IsCopyConstructible.hpp"
 #include "Zancle/Trait/IsNothrowMoveAssignable.hpp"
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
+
+#include <chrono>
+#include <thread>
 
 #ifdef __linux__
     #include <netinet/in.h>
@@ -145,3 +152,64 @@ TEST_CASE("[Network] za::TcpSocket Connection")
 }
 
 #endif
+
+TEST_CASE("[Network] Partial packet sends reuse one snapshot per socket")
+{
+    struct CountingPacket : za::Packet
+    {
+        int         calls{};
+        const void* onSend(za::SizeT& size) override
+        {
+            ++calls;
+            return Packet::onSend(size);
+        }
+    } payload;
+
+    using Status  = za::Socket::Status;
+    auto listener = za::TcpListener::create(za::Socket::AnyPort, true, za::IpAddress::LocalHost).value();
+    auto client   = za::TcpSocket::create(true).value();
+    REQUIRE(client.connect(za::IpAddress::LocalHost, listener.getLocalPort()) == Status::Done);
+    auto server = listener.accept().socket.value();
+    client.setBlocking(false);
+    server.setBlocking(false);
+
+    za::Vector<char> bytes;
+    bytes.resize(8u * 1024u * 1024u);
+    bytes.back() = 'x';
+    payload.append(bytes.data(), bytes.size());
+    auto sent = client.send(payload);
+    REQUIRE((sent == Status::Partial || sent == Status::Done));
+    CHECK(payload.calls == 1);
+
+    if (sent == Status::Partial)
+    {
+        za::Packet unrelated;
+        CHECK(client.send(unrelated) == Status::Error);
+
+        auto second = za::TcpSocket::create(true).value();
+        REQUIRE(second.connect(za::IpAddress::LocalHost, listener.getLocalPort()) == Status::Done);
+        auto peer = listener.accept().socket.value();
+        second.setBlocking(false);
+        const auto independent = second.send(payload);
+        CHECK((independent == Status::Partial || independent == Status::Done));
+        CHECK(payload.calls == 2);
+    }
+
+    const auto serializations = payload.calls;
+    za::Packet received;
+    auto       status   = Status::NotReady;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (status == Status::NotReady && std::chrono::steady_clock::now() < deadline)
+    {
+        status = server.receive(received);
+        if (sent == Status::Partial)
+            sent = client.send(payload);
+        std::this_thread::yield();
+    }
+
+    CHECK(sent == Status::Done);
+    REQUIRE(status == Status::Done);
+    CHECK(payload.calls == serializations);
+    REQUIRE(received.getDataSize() == bytes.size());
+    CHECK(static_cast<const char*>(received.getData())[bytes.size() - 1] == 'x');
+}

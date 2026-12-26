@@ -6,3 +6,5 @@ if(NOT BUILD_SHARED_LIBS)
     target_link_libraries(test-zancle-window PRIVATE SDL3::SDL3)
     target_compile_definitions(test-zancle-window PRIVATE ZA_TEST_SDL_EVENTS)
 endif()
+
+target_include_directories(test-zancle-window PRIVATE "${PROJECT_SOURCE_DIR}/src")

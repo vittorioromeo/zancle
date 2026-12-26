@@ -741,10 +741,12 @@ za::Optional<GlyphMapping> FontFace::loadGlyphs(TextureAtlas& atlas, const Glyph
         .cachedUnderlineThickness = m_impl->getUnderlineThickness(settings.characterSize),
     };
 
-    for (za::SizeT i = 0u; i < settings.codePointCount; ++i)
-    {
-        const char32_t codePoint = settings.codePoints[i];
+    result.fillGlyphs.reserve(settings.codePoints.size());
+    if (settings.outlineThickness != 0.f)
+        result.outlineGlyphs.reserve(settings.codePoints.size());
 
+    for (const char32_t codePoint : settings.codePoints)
+    {
         // Skip duplicate code points: they are already rasterized and mapped
         if (result.fillGlyphs.contains(codePoint))
             continue;
@@ -769,6 +771,17 @@ za::Optional<GlyphMapping> FontFace::loadGlyphs(TextureAtlas& atlas, const Glyph
             return za::nullOpt; // Error already logged in `rasterizeAndPackGlyph`
 
         result.outlineGlyphs[codePoint] = *optOutlineGlyph;
+    }
+
+    // Warm only pairs the application expects, avoiding a quadratic table.
+    char32_t previous{};
+    for (const char32_t character : settings.kerningText)
+    {
+        if (character == U'\r')
+            continue;
+
+        (void)getKerning(previous, character, settings.characterSize, settings.bold);
+        previous = character;
     }
 
     // Text layout unconditionally queries U+0020 (space) to compute whitespace

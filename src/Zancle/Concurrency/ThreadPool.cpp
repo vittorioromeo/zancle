@@ -86,14 +86,14 @@ Atomic<int> maxSpinningWorkers{ThreadPool::defaultMaxSpinningWorkers};
 /// \brief Enqueue `count` copies of `task`, waking consumers with a single signal
 ///
 ////////////////////////////////////////////////////////////
-void enqueueCopies(TaskQueue& queue, const ThreadPool::Task& task, const SizeT count)
+void enqueueCopies(TaskQueue& queue, const ThreadPool::CopyableTask& task, const SizeT count)
 {
     // Minimal iterator for `enqueue_bulk` that yields `task` over and over
     struct RepeatIterator
     {
-        const ThreadPool::Task* ptr;
+        const ThreadPool::CopyableTask* ptr;
 
-        [[nodiscard]] const ThreadPool::Task& operator*() const noexcept
+        [[nodiscard]] const ThreadPool::CopyableTask& operator*() const noexcept
         {
             return *ptr;
         }
@@ -208,7 +208,7 @@ struct ThreadPool::Impl
     ////////////////////////////////////////////////////////////
     void stopAndJoinWorkers()
     {
-        enqueueCopies(queue, Task{}, workers.size());
+        enqueueCopies(queue, CopyableTask{}, workers.size());
 
         for (za::Thread& worker : workers)
             worker.join();
@@ -301,7 +301,8 @@ ThreadPool::~ThreadPool()
 ////////////////////////////////////////////////////////////
 void ThreadPool::post(Task&& f)
 {
-    ZA_ASSERT(static_cast<bool>(f) && "cannot post an empty task");
+    if (!f) [[unlikely]]
+        za::abort(); // Empty entries are reserved for shutdown.
 
     checkEnqueued(m_impl->queue.enqueue(ZA_MOVE(f)));
 }
@@ -337,19 +338,19 @@ void ThreadPool::postBulk(Task* const tasks, const SizeT count)
     if (count == 0u)
         return;
 
-#ifdef ZA_DEBUG
     for (SizeT i = 0u; i < count; ++i)
-        ZA_ASSERT(static_cast<bool>(tasks[i]) && "cannot post an empty task");
-#endif
+        if (!tasks[i]) [[unlikely]]
+            za::abort();
 
     checkEnqueued(m_impl->queue.enqueue_bulk(MoveIterator{tasks}, count));
 }
 
 
 ////////////////////////////////////////////////////////////
-void ThreadPool::postCopies(const Task& task, const SizeT count)
+void ThreadPool::postCopies(const CopyableTask& task, const SizeT count)
 {
-    ZA_ASSERT((count == 0u || static_cast<bool>(task)) && "cannot post an empty task");
+    if (count != 0u && !task) [[unlikely]]
+        za::abort();
     enqueueCopies(m_impl->queue, task, count);
 }
 

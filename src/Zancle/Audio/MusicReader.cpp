@@ -18,11 +18,12 @@
 
 #include "Zancle/Vocabulary/Optional.hpp"
 #include "Zancle/Vocabulary/PassKey.hpp"
-#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/IntTypes.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
+
+#include <memory>
 
 
 namespace za
@@ -30,19 +31,32 @@ namespace za
 ////////////////////////////////////////////////////////////
 struct MusicReader::Impl
 {
-    InputSoundFile        file;     //!< Input sound file
-    za::Optional<za::U64> position; //!< Offset of the next sample that the file returns, if known
-    AtomicMutex           mutex;    //!< Mutex protecting the data
+    struct Decoder
+    {
+        InputSoundFile        file;
+        za::Optional<za::U64> position;
+        AtomicMutex           mutex;
+        explicit Decoder(InputSoundFile&& source) : file(ZA_MOVE(source))
+        {
+        }
+    };
 
-    explicit Impl(InputSoundFile&& theFile) : file(ZA_MOVE(theFile))
+    std::shared_ptr<Decoder> decoder;
+    explicit Impl(InputSoundFile&& source) : decoder(std::make_shared<Decoder>(ZA_MOVE(source)))
     {
     }
 };
 
 
 ////////////////////////////////////////////////////////////
+MusicReader::MusicReader(const MusicReader& other, za::PassKey<Music>&&) : m_impl(*other.m_impl)
+{
+}
+
+
+////////////////////////////////////////////////////////////
 MusicReader::MusicReader(za::PassKey<MusicReader>&&, InputSoundFile&& file) :
-    m_impl(za::makeUnique<Impl>(ZA_MOVE(file)))
+    m_impl(ZA_MOVE(file))
 {
 }
 
@@ -98,45 +112,45 @@ za::Optional<MusicReader> MusicReader::openFromStream(InputStream& stream)
 ////////////////////////////////////////////////////////////
 Time MusicReader::getDuration() const
 {
-    return m_impl->file.getDuration();
+    return m_impl->decoder->file.getDuration();
 }
 
 
 ////////////////////////////////////////////////////////////
 unsigned int MusicReader::getChannelCount() const
 {
-    return m_impl->file.getChannelCount();
+    return m_impl->decoder->file.getChannelCount();
 }
 
 
 ////////////////////////////////////////////////////////////
 unsigned int MusicReader::getSampleRate() const
 {
-    return m_impl->file.getSampleRate();
+    return m_impl->decoder->file.getSampleRate();
 }
 
 
 ////////////////////////////////////////////////////////////
 const ChannelMap& MusicReader::getChannelMap() const
 {
-    return m_impl->file.getChannelMap();
+    return m_impl->decoder->file.getChannelMap();
 }
 
 
 ////////////////////////////////////////////////////////////
 [[nodiscard]] za::U64 MusicReader::getSampleCount() const
 {
-    return m_impl->file.getSampleCount();
+    return m_impl->decoder->file.getSampleCount();
 }
 
 
 ////////////////////////////////////////////////////////////
 MusicReader::SeekAndReadResult MusicReader::seekAndRead(const za::U64 sampleOffset, za::I16* const samples, const za::U64 maxCount)
 {
-    const LockGuard lock(m_impl->mutex);
+    const LockGuard lock(m_impl->decoder->mutex);
 
-    auto& file     = m_impl->file;
-    auto& position = m_impl->position;
+    auto& file     = m_impl->decoder->file;
+    auto& position = m_impl->decoder->position;
 
     // Seeking is slow in compressed files, so continue from the end of the last read when possible
     const bool contiguous          = position.hasValue() && *position == sampleOffset;

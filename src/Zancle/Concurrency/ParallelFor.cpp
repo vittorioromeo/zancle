@@ -306,7 +306,7 @@ struct ParallelForSlots::Engine
         const SizeT reserved = reserveHelpers(slots, count, frame->getHelperBudget());
 
         if (reserved > 0u)
-            frame->pool->postCopies(ThreadPool::Task{[&slots, slot, generation, frame, index = frame->nHelpers]
+            frame->pool->postCopies(ThreadPool::CopyableTask{[&slots, slot, generation, frame, index = frame->nHelpers]
             { runHelper(slots, slot, generation, frame, index); }},
                                     reserved);
 

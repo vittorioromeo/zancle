@@ -105,6 +105,8 @@ TEST_CASE("[Base] Base/Span.hpp")
 
         // Constructing a non-const Span from a non-const range is allowed.
         STATIC_CHECK(ZA_IS_CONSTRUCTIBLE(za::Span<int>, za::Vector<int>&));
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::Span<int>, za::Vector<int>&&));
+        STATIC_CHECK(ZA_IS_CONSTRUCTIBLE(za::Span<const int>, za::Vector<int>&&));
 
         // Constructing a non-const Span from a const range must be rejected.
         STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::Span<int>, const za::Vector<int>&));

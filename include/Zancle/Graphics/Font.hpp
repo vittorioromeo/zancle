@@ -366,6 +366,21 @@ private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
+    friend class TextBase;
+
+    // Invalidate cached layouts on replacement, independently of glyph insertions.
+    struct AtlasRevision
+    {
+        unsigned int value{};
+        AtlasRevision()                         = default;
+        AtlasRevision(AtlasRevision&&) noexcept = default;
+        AtlasRevision& operator=(AtlasRevision&&) noexcept
+        {
+            ++value;
+            return *this;
+        }
+    } m_atlasRevision;
+
     struct Impl;
     za::UniquePtr<Impl> m_impl; //!< Implementation details (not in place: `TextureAtlas` cannot be moved)
 

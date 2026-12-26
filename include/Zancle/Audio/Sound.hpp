@@ -66,7 +66,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Disallow construction from a temporary sound buffer
     ///
-    /// `Sound` only stores a reference to the buffer, so
+    /// `Sound` exposes a reference to the original buffer, so
     /// constructing one from a temporary would immediately
     /// dangle.
     ///
@@ -122,7 +122,10 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Get the audio buffer attached to the sound
     ///
-    /// \return Sound buffer this sound is reading samples from
+    /// Playback retains the immutable sample storage selected at construction.
+    /// Reassigning the original buffer does not switch an existing sound.
+    ///
+    /// \return The original buffer handle
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] const SoundBuffer& getBuffer() const;
@@ -150,7 +153,7 @@ private:
     // Member data
     ////////////////////////////////////////////////////////////
     struct Impl;
-    za::InPlacePImpl<Impl, 1896> m_impl; //!< Implementation details
+    za::InPlacePImpl<Impl, 2048> m_impl; //!< Implementation details
 
     ////////////////////////////////////////////////////////////
     // Lifetime tracking
@@ -178,7 +181,7 @@ private:
 /// on streaming).
 ///
 /// In order to work, a sound must be given a buffer of audio
-/// data to play. Audio data (samples) is stored in `za::SoundBuffer,`
+/// data to play. Audio data (samples) is stored in `za::SoundBuffer`,
 /// and attached to a sound when it is created.
 /// The buffer object attached to a sound must remain alive
 /// as long as the sound uses it. Note that multiple sounds

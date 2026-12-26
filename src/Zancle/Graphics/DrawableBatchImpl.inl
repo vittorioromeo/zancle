@@ -200,8 +200,7 @@ struct GlyphMappingWithKerning
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::add(const DrawVerticesSettings& settings)
+void DrawableBatchImpl::add(const DrawVerticesSettings& settings)
 {
     const auto& vertexSpan = settings.vertexSpan;
     const auto  type       = settings.primitiveType;
@@ -279,8 +278,7 @@ void DrawableBatchImpl<TStorage>::add(const DrawVerticesSettings& settings)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::add(const DrawIndexedVerticesSettings& settings)
+void DrawableBatchImpl::add(const DrawIndexedVerticesSettings& settings)
 {
     const auto& vertexSpan = settings.vertexSpan;
     const auto& indexSpan  = settings.indexSpan;
@@ -392,8 +390,7 @@ void DrawableBatchImpl<TStorage>::add(const DrawIndexedVerticesSettings& setting
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::addTextImpl(const auto& text)
+void DrawableBatchImpl::addTextImpl(const auto& text)
 {
     const auto [data, size] = text.getVertices();
     ZA_ASSERT(size % 4u == 0);
@@ -413,24 +410,21 @@ void DrawableBatchImpl<TStorage>::addTextImpl(const auto& text)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::add(const Text& text)
+void DrawableBatchImpl::add(const Text& text)
 {
     addTextImpl(text);
 }
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::add(const GlyphMappedText& text)
+void DrawableBatchImpl::add(const GlyphMappedText& text)
 {
     addTextImpl(text);
 }
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::add(const Sprite& sprite)
+void DrawableBatchImpl::add(const Sprite& sprite)
 {
     DrawableBatchUtils::appendSpriteIndicesAndVertices(sprite,
                                                        m_storage.getNumVertices(),
@@ -443,8 +437,7 @@ void DrawableBatchImpl<TStorage>::add(const Sprite& sprite)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::addShapeFill(const Transform& transform, const Vertex* data, const za::SizeT size)
+void DrawableBatchImpl::addShapeFill(const Transform& transform, const Vertex* data, const za::SizeT size)
 {
     if (size < 3u) [[unlikely]]
         return;
@@ -464,8 +457,7 @@ void DrawableBatchImpl<TStorage>::addShapeFill(const Transform& transform, const
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::addShapeOutline(const Transform& transform, const Vertex* data, const za::SizeT size)
+void DrawableBatchImpl::addShapeOutline(const Transform& transform, const Vertex* data, const za::SizeT size)
 {
     if (size < 3u) [[unlikely]]
         return;
@@ -485,8 +477,7 @@ void DrawableBatchImpl<TStorage>::addShapeOutline(const Transform& transform, co
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-void DrawableBatchImpl<TStorage>::add(const Shape& shape)
+void DrawableBatchImpl::add(const Shape& shape)
 {
     const auto transform = shape.getTransform();
 
@@ -499,8 +490,7 @@ void DrawableBatchImpl<TStorage>::add(const Shape& shape)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::drawTriangleFanShapeFromPoints(
+BatchedGeometry DrawableBatchImpl::drawTriangleFanShapeFromPoints(
     const za::SizeT    nPoints,
     const auto&        descriptor,
     auto&&             pointFn,
@@ -653,8 +643,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::drawTriangleFanShapeFromPoints(
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const ArrowShapeData& sdArrow)
+BatchedGeometry DrawableBatchImpl::add(const ArrowShapeData& sdArrow)
 {
     if (!sdArrow.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -678,8 +667,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const ArrowShapeData& sdArrow)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const CircleShapeData& sdCircle)
+BatchedGeometry DrawableBatchImpl::add(const CircleShapeData& sdCircle)
 {
     if (!sdCircle.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -696,8 +684,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CircleShapeData& sdCircle
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
+BatchedGeometry DrawableBatchImpl::add(const CurvedArrowShapeData& sd)
 {
     if (!sd.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -916,8 +903,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CurvedArrowShapeData& sd)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const EllipseShapeData& sdEllipse)
+BatchedGeometry DrawableBatchImpl::add(const EllipseShapeData& sdEllipse)
 {
     if (!sdEllipse.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -938,8 +924,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const EllipseShapeData& sdEllip
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const PieSliceShapeData& sdPieSlice)
+BatchedGeometry DrawableBatchImpl::add(const PieSliceShapeData& sdPieSlice)
 {
     if (!sdPieSlice.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -979,8 +964,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const PieSliceShapeData& sdPieS
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const RectangleShapeData& sdRectangle)
+BatchedGeometry DrawableBatchImpl::add(const RectangleShapeData& sdRectangle)
 {
     if (!sdRectangle.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -992,8 +976,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RectangleShapeData& sdRec
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const RoundedRectangleShapeData& sdRoundedRectangle)
+BatchedGeometry DrawableBatchImpl::add(const RoundedRectangleShapeData& sdRoundedRectangle)
 {
     if (!sdRoundedRectangle.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1011,8 +994,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RoundedRectangleShapeData
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingShapeData& sdRing)
+BatchedGeometry DrawableBatchImpl::add(const RingShapeData& sdRing)
 {
     if (!sdRing.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1160,8 +1142,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingShapeData& sdRing)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingPieSliceShapeData& sdRingPieSlice)
+BatchedGeometry DrawableBatchImpl::add(const RingPieSliceShapeData& sdRingPieSlice)
 {
     if (!sdRingPieSlice.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1305,8 +1286,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const RingPieSliceShapeData& sd
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const StarShapeData& sdStar)
+BatchedGeometry DrawableBatchImpl::add(const StarShapeData& sdStar)
 {
     if (!sdStar.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1327,8 +1307,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const StarShapeData& sdStar)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const CrossShapeData& sdCross)
+BatchedGeometry DrawableBatchImpl::add(const CrossShapeData& sdCross)
 {
     if (!sdCross.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1340,8 +1319,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CrossShapeData& sdCross)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const TrapezoidShapeData& sdTrapezoid)
+BatchedGeometry DrawableBatchImpl::add(const TrapezoidShapeData& sdTrapezoid)
 {
     if (!sdTrapezoid.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1353,8 +1331,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const TrapezoidShapeData& sdTra
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const ChevronShapeData& sdChevron)
+BatchedGeometry DrawableBatchImpl::add(const ChevronShapeData& sdChevron)
 {
     if (!sdChevron.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1379,8 +1356,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const ChevronShapeData& sdChevr
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const HeartShapeData& sdHeart)
+BatchedGeometry DrawableBatchImpl::add(const HeartShapeData& sdHeart)
 {
     if (!sdHeart.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1393,8 +1369,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const HeartShapeData& sdHeart)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const CogShapeData& sdCog)
+BatchedGeometry DrawableBatchImpl::add(const CogShapeData& sdCog)
 {
     if (!sdCog.hasVisibleGeometry()) [[unlikely]]
         return {};
@@ -1413,8 +1388,7 @@ BatchedGeometry DrawableBatchImpl<TStorage>::add(const CogShapeData& sdCog)
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::addTextDataImpl(
+BatchedGeometry DrawableBatchImpl::addTextDataImpl(
     const auto&        glyphSource,
     const auto&        textData,
     const bool         isBold,
@@ -1503,18 +1477,16 @@ BatchedGeometry DrawableBatchImpl<TStorage>::addTextDataImpl(
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const Font& font, const TextData& textData)
+BatchedGeometry DrawableBatchImpl::add(const Font& font, const TextData& textData)
 {
     return addTextDataImpl(font, textData, textData.bold, textData.characterSize, textData.outlineThickness);
 }
 
 
 ////////////////////////////////////////////////////////////
-template <typename TStorage>
-BatchedGeometry DrawableBatchImpl<TStorage>::add(const FontFace&            fontFace,
-                                                 const GlyphMapping&        glyphMapping,
-                                                 const GlyphMappedTextData& textData)
+BatchedGeometry DrawableBatchImpl::add(const FontFace&            fontFace,
+                                       const GlyphMapping&        glyphMapping,
+                                       const GlyphMappedTextData& textData)
 {
     return addTextDataImpl(GlyphMappingWithKerning{glyphMapping, fontFace},
                            textData,

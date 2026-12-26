@@ -33,7 +33,8 @@ namespace za::priv::MiniaudioUtils
 [[nodiscard]] SoundChannel          miniaudioChannelToSoundChannel(za::U8 soundChannel);
 [[nodiscard]] Time                  framesToTime(za::U64 frameCount, unsigned int sampleRate);
 [[nodiscard]] za::Optional<Time>    getPlayingOffset(ma_sound& sound);
-[[nodiscard]] za::Optional<za::U64> getFrameIndex(ma_sound& sound, Time timeOffset);
+[[nodiscard]] za::U64               timeToFrames(Time timeOffset, unsigned int sampleRate);
+void                                requestSeek(ma_sound& sound, Time timeOffset);
 [[gnu::cold]] bool                  fail(const char* what, int maResult);
 
 } // namespace za::priv::MiniaudioUtils

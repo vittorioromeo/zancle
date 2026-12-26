@@ -645,6 +645,8 @@ private:
     struct Impl;                // TODO P1: review impl
     za::UniquePtr<Impl> m_impl; //!< Implementation details
 
+    za::SizeT        m_sentBytes{};
+    const Packet*    m_sendingPacket{};   //!< Identity only. Retries must use the same packet.
     PendingPacket    m_pendingPacket;     //!< Temporary data of the packet currently being received
     za::Vector<Byte> m_blockToSendBuffer; //!< Buffer used to prepare data being sent from the socket
 };

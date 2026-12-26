@@ -196,9 +196,9 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Change the current playing position of the stream
     ///
-    /// Resets the internal streaming state, updates the sample
-    /// position, and calls `state.onSeek(...)` if `State`
-    /// provides it.
+    /// Posts the requested position. Before reading more samples the
+    /// mixer resets its buffer and calls `state.onSeek(...)` if provided.
+    /// Successive requests can coalesce while playback is paused.
     ///
     /// \param playingOffset New playing position, from the beginning of the stream
     ///
@@ -222,6 +222,13 @@ private:
     [[nodiscard]] static priv::SoundStreamStateImplCallbacks makeCallbacks()
     {
         return {
+            .silenceOnStarvation =
+                []
+        {
+            if constexpr (requires { State::silenceOnStarvation; })
+                return State::silenceOnStarvation;
+            return false;
+        }(),
             .onGetData = [](void* const s, za::Vector<za::I16>& outBuffer) -> bool
         { return static_cast<State*>(s)->onGetData(outBuffer); },
 

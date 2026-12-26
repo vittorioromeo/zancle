@@ -1,5 +1,8 @@
 #include "Zancle/Audio/SoundBuffer.hpp"
 
+#include "Zancle/Audio/ChannelMap.hpp"
+#include "Zancle/Audio/SoundChannel.hpp"
+
 // Other 1st party headers
 #include "LoadIntoMemoryUtil.hpp"
 #include "SystemUtil.hpp" // IWYU pragma: keep
@@ -174,4 +177,13 @@ TEST_CASE("[Audio] za::SoundBuffer")
             }
         }
     }
+}
+
+TEST_CASE("[Audio] SoundBuffer requires complete sample frames")
+{
+    constexpr za::I16    pcm[]{1, 2, 3, 4};
+    const za::ChannelMap stereo{za::SoundChannel::FrontLeft, za::SoundChannel::FrontRight};
+    CHECK(!za::SoundBuffer::loadFromSamples(nullptr, 2, stereo, 48'000));
+    CHECK(!za::SoundBuffer::loadFromSamples(pcm, 3, stereo, 48'000));
+    CHECK(za::SoundBuffer::loadFromSamples(pcm, 4, stereo, 48'000).hasValue());
 }

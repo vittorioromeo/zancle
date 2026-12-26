@@ -183,7 +183,7 @@ public:
     {
         Disabled,   //!< No auto-batching; each draw call is submitted directly
         CPUStorage, //!< Auto-batching enabled, intermediate vertices stored in CPU memory
-        GPUStorage, //!< Auto-batching enabled, intermediate vertices stored in a persistent-mapped GPU buffer (CPU fallback)
+        GPUStorage, //!< Editable CPU staging with persistent GPU uploads (CPU fallback)
     };
 
     ////////////////////////////////////////////////////////////
@@ -273,7 +273,14 @@ public:
     /// \param states  Render states to use for drawing
     ///
     ////////////////////////////////////////////////////////////
+    /// All batched resources (including shaders and font atlases) must
+    /// stay alive and unmoved until flush(). Flush before mutating them.
     void draw(const Texture& texture, RenderStates states = {});
+
+    // Deferred work borrows resources through flush(). A temporary cannot meet that contract.
+    void            draw(const Texture&&, RenderStates = {})                             = delete;
+    void            draw(const Texture&&, const DrawTextureSettings&, RenderStates = {}) = delete;
+    BatchedGeometry draw(const Font&&, const TextData&, RenderStates = {})               = delete;
 
     ////////////////////////////////////////////////////////////
     /// \brief Draw a texture to the render target with custom parameters
@@ -408,6 +415,34 @@ public:
     BatchedGeometry draw(const priv::ShapeDataConcept auto& shapeData, const RenderStates& states = {});
 
     ////////////////////////////////////////////////////////////
+    /// \brief Edit generated geometry before submission in any batch mode
+    ///
+    /// Pass the same arguments as for draw after the editor. The editor
+    /// must only modify the supplied spans and must not re-enter this target.
+    ////////////////////////////////////////////////////////////
+    void drawEdited(auto&& editor, auto&&... args)
+    {
+        if (m_autoBatchMode != AutoBatchMode::Disabled)
+        {
+            editor(draw(static_cast<decltype(args)&&>(args)...));
+            return;
+        }
+
+        // Use the ordinary CPU batch for one submission, so shape and text
+        // overloads keep exactly the same state and atlas selection rules.
+        setAutoBatchMode(AutoBatchMode::CPUStorage);
+        struct Restore
+        {
+            RenderTarget& target;
+            ~Restore()
+            {
+                target.setAutoBatchMode(AutoBatchMode::Disabled);
+            }
+        } restore{*this};
+        editor(draw(static_cast<decltype(args)&&>(args)...));
+    }
+
+    ////////////////////////////////////////////////////////////
     /// \brief Draw text from a font and a plain `TextData` description
     ///
     /// Stateless counterpart to `draw(const Text&, ...)`. Useful
@@ -428,10 +463,9 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Draw text using a precomputed glyph mapping
     ///
-    /// Lowest-level text drawing path: the glyph layout has
-    /// already been computed and cached in `glyphMapping`, so
-    /// each draw is essentially a vertex generation pass. This
-    /// is the fastest path for static or frequently-redrawn text.
+    /// The mapping contains glyphs. This overload still lays out characters
+    /// and looks up kerning. Reuse a GlyphMappedText for static labels.
+    /// Pass the mapping's atlas in states.texture.
     ///
     /// \param fontFace     Font face providing glyph metrics
     /// \param glyphMapping Precomputed glyph layout
@@ -446,7 +480,7 @@ public:
     BatchedGeometry draw(const FontFace&            fontFace,
                          const GlyphMapping&        glyphMapping,
                          const GlyphMappedTextData& textData,
-                         const RenderStates&        states = {});
+                         const RenderStates&        states);
 
     ////////////////////////////////////////////////////////////
     /// \brief Draw primitives defined by an array of vertices
@@ -680,6 +714,10 @@ public:
         WithRenderStatesContext& operator=(WithRenderStatesContext&&) = delete;
 
         ////////////////////////////////////////////////////////////
+        const WithRenderStatesContext& draw(const Texture&&) const                             = delete;
+        const WithRenderStatesContext& draw(const Texture&&, const DrawTextureSettings&) const = delete;
+        const WithRenderStatesContext& draw(const Font&&, const TextData&) const               = delete;
+
         [[gnu::always_inline]] const WithRenderStatesContext& draw(const auto& drawable) const
         {
             m_rt->draw(drawable, m_states);
@@ -687,9 +725,9 @@ public:
         }
 
         ////////////////////////////////////////////////////////////
-        [[gnu::always_inline]] const WithRenderStatesContext& drawAll(const auto&... drawables) const
+        [[gnu::always_inline]] const WithRenderStatesContext& drawAll(auto&&... drawables) const
         {
-            (..., draw(drawables));
+            (..., draw(static_cast<decltype(drawables)&&>(drawables)));
             return *this;
         }
 

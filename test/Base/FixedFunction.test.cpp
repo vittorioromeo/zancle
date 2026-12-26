@@ -200,14 +200,16 @@ TEST_CASE("[Base] Base/FixedFunction.hpp")
 
     SECTION("Move-only callable")
     {
-        FF ff([p = za::makeUnique<int>(21)] { return *p * 2; });
+        using MoveFunction = za::FixedFunction<int(), 64, false>;
+        static_assert(!za::isCopyConstructible<MoveFunction>);
+        MoveFunction ff([p = za::makeUnique<int>(21)] { return *p * 2; });
         CHECK(ff() == 42);
 
-        FF moved(ZA_MOVE(ff));
+        MoveFunction moved(ZA_MOVE(ff));
         CHECK(!ff);
         CHECK(moved() == 42);
 
-        FF assigned;
+        MoveFunction assigned;
         assigned = ZA_MOVE(moved);
         CHECK(!moved);
         CHECK(assigned() == 42);

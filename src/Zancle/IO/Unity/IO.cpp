@@ -33,6 +33,7 @@
 #include "Zancle/Trait/IsSame.hpp"
 
 #include <cerrno>
+#include <cstdint>
 #include <cstdio>
 
 // Whole files are read through the OS API: the C++ iostream layer has overhead that becomes noticeable
@@ -763,11 +764,11 @@ bool InFile::seekPos(za::PtrDiffT absolutePos)
     if (m_impl->file == nullptr)
         return false;
 
-    // Drop any peek-cached byte: after seeking, the cached byte's position
-    // is no longer adjacent to the next read.
-    m_impl->peeked = peekCacheEmpty;
+    if (absolutePos < 0 || !seekFile(m_impl->file, static_cast<za::I64>(absolutePos), SEEK_SET))
+        return false;
 
-    return seekFile(m_impl->file, static_cast<za::I64>(absolutePos), SEEK_SET);
+    m_impl->peeked = peekCacheEmpty;
+    return true;
 }
 
 
@@ -783,11 +784,17 @@ bool InFile::seekPos(za::PtrDiffT offset, SeekDir dir)
     // the offset the caller expects. `tellPos` performs the symmetric
     // adjustment.
     if (dir == SeekDir::cur && m_impl->peeked != peekCacheEmpty && m_impl->peeked != EOF)
-        offset -= 1;
+    {
+        if (offset == PTRDIFF_MIN)
+            return false;
+        --offset;
+    }
+
+    if (!seekFile(m_impl->file, static_cast<za::I64>(offset), mapSeekDirToStdio(dir)))
+        return false;
 
     m_impl->peeked = peekCacheEmpty;
-
-    return seekFile(m_impl->file, static_cast<za::I64>(offset), mapSeekDirToStdio(dir));
+    return true;
 }
 
 

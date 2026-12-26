@@ -17,6 +17,8 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Concurrency/Atomic.hpp"
+
 #include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Math/MinMax.hpp"
@@ -37,6 +39,7 @@ struct Sound::Impl
     ////////////////////////////////////////////////////////////
     explicit Impl(PlaybackDevice& thePlaybackDevice, const SoundBuffer& theBuffer) :
         soundBase(thePlaybackDevice, &Impl::vtable, theBuffer.getChannelMap()),
+        original(theBuffer),
         buffer(theBuffer)
     {
         if (!soundBase.initialize(&onEnd))
@@ -47,6 +50,12 @@ struct Sound::Impl
     }
 
     ////////////////////////////////////////////////////////////
+    ~Impl()
+    {
+        // Detach before the last reference to the immutable PCM block can disappear.
+        soundBase.uninitSound();
+    }
+
     static void onEnd(void* const /* userData */, ma_sound* const soundPtr)
     {
         // Seek back to the start of the sound when it finishes playing
@@ -90,13 +99,16 @@ struct Sound::Impl
         if (impl.cursor >= totalBufferFrames && ma_data_source_is_looping(dataSource))
             impl.cursor = 0u;
 
+        impl.publishedFrame.storeRelease(impl.cursor);
         return MA_SUCCESS;
     }
 
     ////////////////////////////////////////////////////////////
     [[nodiscard]] static ma_result seek(ma_data_source* const dataSource, const ma_uint64 frameIndex)
     {
-        static_cast<Impl*>(dataSource)->cursor = static_cast<za::SizeT>(frameIndex);
+        auto& impl  = *static_cast<Impl*>(dataSource);
+        impl.cursor = frameIndex;
+        impl.publishedFrame.storeRelease(frameIndex);
         return MA_SUCCESS;
     }
 
@@ -122,7 +134,7 @@ struct Sound::Impl
     ////////////////////////////////////////////////////////////
     [[nodiscard]] static ma_result getCursor(ma_data_source* const dataSource, ma_uint64* const cursor)
     {
-        *cursor = static_cast<const Impl*>(dataSource)->cursor;
+        *cursor = static_cast<const Impl*>(dataSource)->publishedFrame.loadAcquire();
         return MA_SUCCESS;
     }
 
@@ -149,7 +161,9 @@ struct Sound::Impl
     priv::MiniaudioUtils::SoundBase soundBase; //!< Sound base, needs to be first member
 
     za::U64            cursor{}; //!< The current playing position (in frames)
-    const SoundBuffer& buffer;   //!< Sound buffer bound to the source
+    za::Atomic<za::U64> publishedFrame{0u};
+    const SoundBuffer&  original;
+    const SoundBuffer   buffer; //!< Sound buffer bound to the source
 };
 
 
@@ -157,7 +171,7 @@ struct Sound::Impl
 Sound::Sound(PlaybackDevice& playbackDevice, const SoundBuffer& buffer, const AudioSettings& audioSettings) :
     m_impl(playbackDevice, buffer)
 {
-    ZA_LIFETIME_UPDATE_DEPENDENCY(this, SoundBuffer, &m_impl->buffer);
+    ZA_LIFETIME_UPDATE_DEPENDENCY(this, SoundBuffer, &m_impl->original);
     applyAudioSettings(audioSettings);
 }
 
@@ -188,7 +202,7 @@ void Sound::setPlayingOffset(const Time playingOffset)
     ZA_ASSERT(sound.pDataSource != nullptr);
     ZA_ASSERT(sound.engineNode.pEngine != nullptr);
 
-    m_impl->cursor = priv::MiniaudioUtils::getFrameIndex(sound, playingOffset).value();
+    priv::MiniaudioUtils::requestSeek(sound, playingOffset);
 }
 
 
@@ -203,7 +217,7 @@ priv::MiniaudioUtils::SoundBase& Sound::getSoundBase() const
 ////////////////////////////////////////////////////////////
 const SoundBuffer& Sound::getBuffer() const
 {
-    return m_impl->buffer;
+    return m_impl->original;
 }
 
 

@@ -177,9 +177,9 @@ void MiniaudioSoundSource::setAttenuation(const float attenuation)
 
 
 ////////////////////////////////////////////////////////////
-bool MiniaudioSoundSource::setEffectProcessor(const EffectProcessor& effectProcessor)
+bool MiniaudioSoundSource::setEffectProcessor(EffectProcessor effectProcessor)
 {
-    return getSoundBase().setAndConnectEffectProcessor(effectProcessor);
+    return getSoundBase().setAndConnectEffectProcessor(ZA_MOVE(effectProcessor));
 }
 
 

@@ -16,7 +16,9 @@ endmacro()
 # these options have to be set before CMake detects/configures the toolchain
 
 # When configuring with `--fresh`, also do a fresh configure for fetched dependencies
-cmake_policy(SET CMP0168 NEW)
+if(POLICY CMP0168)
+    cmake_policy(SET CMP0168 NEW)
+endif()
 
 # determine whether to create a debug or release build
 zancle_set_option(CMAKE_BUILD_TYPE Release STRING "Choose the type of build (Debug or Release)")
@@ -105,16 +107,14 @@ if(ZA_OS_MACOS)
 endif()
 
 # Derived configuration (force-build chains, system-deps default)
-# force building zancle-window, if zancle-graphics module is built
-if(ZA_BUILD_GRAPHICS AND NOT ZA_BUILD_WINDOW)
-    message(WARNING "You're trying to build Zancle's Graphics module without the Window module. Forcing building of the Window module as a dependency.")
+if(ZA_BUILD_IMGUI)
+    set(ZA_BUILD_GRAPHICS ON)
+endif()
+if(ZA_BUILD_GRAPHICS)
     set(ZA_BUILD_WINDOW ON)
 endif()
-
-# force building zancle-graphics, if zancle-imgui module is built
-if(ZA_BUILD_IMGUI AND NOT ZA_BUILD_GRAPHICS)
-    message(WARNING "You're trying to build Zancle's ImGui module without the Graphics module. Forcing building of the Graphics module as a dependency.")
-    set(ZA_BUILD_GRAPHICS TRUE)
+if(ZA_BUILD_WINDOW)
+    set(ZA_BUILD_GLUTILS ON)
 endif()
 
 # use bundled dependencies by default on these systems and system dependencies by default on all others (maintains old behavior)

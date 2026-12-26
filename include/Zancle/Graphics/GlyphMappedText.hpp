@@ -76,28 +76,28 @@ public:
     /// \brief Disallow construction from a temporary font face
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] GlyphMappedText(FontFace&&         fontFace,
-                                  const Texture&     texture,
-                                  const GlyphMapping glyphMapping,
-                                  const Data&        data) = delete;
+    [[nodiscard]] GlyphMappedText(const FontFace&&    fontFace,
+                                  const Texture&      texture,
+                                  const GlyphMapping& glyphMapping,
+                                  const Data&         data) = delete;
 
     ////////////////////////////////////////////////////////////
     /// \brief Disallow construction from a temporary texture
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] GlyphMappedText(const FontFace&    fontFace,
-                                  Texture&&          texture,
-                                  const GlyphMapping glyphMapping,
-                                  const Data&        data) = delete;
+    [[nodiscard]] GlyphMappedText(const FontFace&     fontFace,
+                                  const Texture&&     texture,
+                                  const GlyphMapping& glyphMapping,
+                                  const Data&         data) = delete;
 
     ////////////////////////////////////////////////////////////
     /// \brief Disallow construction from a temporary glyph mapping
     ///
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] GlyphMappedText(const FontFace& fontFace,
-                                  const Texture&  texture,
-                                  GlyphMapping&&  glyphMapping,
-                                  const Data&     data) = delete;
+    [[nodiscard]] GlyphMappedText(const FontFace&      fontFace,
+                                  const Texture&       texture,
+                                  const GlyphMapping&& glyphMapping,
+                                  const Data&          data) = delete;
 
     ////////////////////////////////////////////////////////////
     /// \brief Destructor
@@ -136,7 +136,9 @@ public:
     /// \brief Disallow setting from a temporary glyph mapping
     ///
     ////////////////////////////////////////////////////////////
-    void setGlyphMapping(const FontFace& fontFace, const Texture& texture, GlyphMapping&& glyphMapping) = delete;
+    void setGlyphMapping(const FontFace&, const Texture&, const GlyphMapping&&) = delete;
+    void setGlyphMapping(const FontFace&&, const Texture&, const GlyphMapping&) = delete;
+    void setGlyphMapping(const FontFace&, const Texture&&, const GlyphMapping&) = delete;
 
     ////////////////////////////////////////////////////////////
     /// \brief Get the glyph mapping currently used by this text

@@ -21,6 +21,7 @@
 
 #include "Zancle/Vocabulary/InPlacePImpl.hpp"
 
+#include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Macros.hpp"
 #include "Zancle/Base/SizeT.hpp"
 
@@ -31,6 +32,7 @@
 namespace za
 {
 class Font;
+struct GLVAOGroup;
 class FontFace;
 class GlyphMappedText;
 class RenderTarget;
@@ -63,16 +65,7 @@ struct Transform;
 namespace za::priv
 {
 ////////////////////////////////////////////////////////////
-/// \brief Internal storage strategy for `DrawableBatchImpl` using CPU-side memory
-///
-/// `CPUStorage` manages vertex and index data in standard `za::Vector`
-/// containers residing in CPU memory. This storage is suitable when
-/// batch data is frequently updated or when GPU resources are constrained.
-/// Data is typically uploaded to the GPU on each draw call.
-///
-/// This struct is used as a template parameter for `za::priv::DrawableBatchImpl`.
-///
-////////////////////////////////////////////////////////////
+/// Shared editable staging for both submission strategies.
 struct CPUStorage
 {
     ////////////////////////////////////////////////////////////
@@ -197,263 +190,36 @@ struct CPUStorage
 };
 
 ////////////////////////////////////////////////////////////
-/// \brief Internal storage strategy for `DrawableBatchImpl` using persistent GPU memory
-///
-/// `PersistentGPUStorage` manages vertex and index data in GPU buffers
-/// that are mapped to CPU address space for direct writing. This strategy
-/// is designed for performance when batch data changes, as it can avoid
-/// per-draw GPU uploads by writing directly to mapped memory.
-/// The `flushXXX` member functions are used to signal the GPU that writes are complete.
-///
-/// This struct is used as a template parameter for `za::priv::DrawableBatchImpl`.
-/// It involves more complex GPU memory management, including Vertex Array Objects (VAOs).
-///
-////////////////////////////////////////////////////////////
+/// GPU submission state. The CPU batch owns all editable geometry.
 struct ZA_GRAPHICS_API PersistentGPUStorage
 {
-    ////////////////////////////////////////////////////////////
-    /// \brief Default constructor (3 frame states for CPU/GPU pipelining)
-    ///
-    /// Initializes the GPU storage with triple-buffered frame states
-    /// so that the CPU can fill a batch while the GPU is still
-    /// rendering from a previous one.
-    ///
-    ////////////////////////////////////////////////////////////
-    explicit PersistentGPUStorage();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Destructor
-    ///
-    /// Releases GPU resources managed by this storage object.
-    ///
-    ////////////////////////////////////////////////////////////
+    PersistentGPUStorage();
     ~PersistentGPUStorage();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Deleted copy constructor
-    ///
-    ////////////////////////////////////////////////////////////
     PersistentGPUStorage(const PersistentGPUStorage&) = delete;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Deleted copy assignment
-    ///
-    ////////////////////////////////////////////////////////////
     PersistentGPUStorage& operator=(const PersistentGPUStorage&) = delete;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Move constructor
-    ///
-    ////////////////////////////////////////////////////////////
     PersistentGPUStorage(PersistentGPUStorage&&) noexcept;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Move assignment
-    ///
-    ////////////////////////////////////////////////////////////
     PersistentGPUStorage& operator=(PersistentGPUStorage&&) noexcept;
 
-    ////////////////////////////////////////////////////////////
-    /// \brief Clears the number of active vertices and indices
-    ///
-    /// Resets the counts of vertices and indices to zero.
-    /// Does not deallocate or overwrite GPU memory, but marks it as unused.
-    ///
-    ////////////////////////////////////////////////////////////
     void clear();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Reserves capacity for more vertices and returns a pointer to the mapped region
-    ///
-    /// Ensures that the GPU vertex buffer has enough capacity and returns
-    /// a CPU-writable pointer to a region where `count` new vertices can be written.
-    /// May involve buffer resizing or re-mapping.
-    ///
-    /// \param count Number of additional vertices to reserve space for
-    /// \return Pointer to the beginning of the CPU-writable vertex region on the GPU buffer
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] Vertex* reserveMoreVertices(za::SizeT count);
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Ensure the vertex buffer can accommodate `count` vertices in total without changing the active count
-    ///
-    ////////////////////////////////////////////////////////////
     void reserveVertexCapacity(za::SizeT count);
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Reserves capacity for more indices and returns a pointer to the mapped region
-    ///
-    /// Ensures that the GPU index buffer has enough capacity and returns
-    /// a CPU-writable pointer to a region where `count` new indices can be written.
-    /// May involve buffer resizing or re-mapping.
-    ///
-    /// \param count Number of additional indices to reserve space for
-    /// \return Pointer to the beginning of the CPU-writable index region on the GPU buffer
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] IndexType* reserveMoreIndices(za::SizeT count);
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Ensure the index buffer can accommodate `count` indices in total without changing the active count
-    ///
-    ////////////////////////////////////////////////////////////
     void reserveIndexCapacity(za::SizeT count);
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Commits a number of previously reserved vertices
-    ///
-    /// Updates the count of active vertices. The actual data is assumed
-    /// to have been written directly to the GPU-mapped memory obtained
-    /// from `reserveMoreVertices`.
-    ///
-    /// \param count Number of vertices to commit
-    ///
-    ////////////////////////////////////////////////////////////
-    [[gnu::always_inline]] void commitMoreVertices(const za::SizeT count) noexcept
-    {
-        nVertices += static_cast<IndexType>(count);
-    }
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Commits a number of previously reserved indices
-    ///
-    /// Updates the count of active indices. The actual data is assumed
-    /// to have been written directly to the GPU-mapped memory obtained
-    /// from `reserveMoreIndices`.
-    ///
-    /// \param count Number of indices to commit
-    ///
-    ////////////////////////////////////////////////////////////
-    [[gnu::always_inline]] void commitMoreIndices(const za::SizeT count) noexcept
-    {
-        nIndices += static_cast<IndexType>(count);
-    }
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Gets the current number of active vertices in the GPU buffer
-    ///
-    /// \return The total number of vertices currently marked as active
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] IndexType getNumVertices() const noexcept
-    {
-        return nVertices;
-    }
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Gets the current number of active indices in the GPU buffer
-    ///
-    /// \return The total number of indices currently marked as active
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard, gnu::always_inline, gnu::flatten, gnu::pure]] IndexType getNumIndices() const noexcept
-    {
-        return nIndices;
-    }
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Gets a pointer to the Vertex Array Object (VAO) group
-    /// \warning Internal Zancle detail, subject to change.
-    ///
-    /// Returns a pointer representing the VAO configuration for this storage.
-    /// This is used by the rendering system to set up vertex attribute pointers.
-    ///
-    /// \return Const void pointer to the VAO group information.
-    ///
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] const void* getVAOGroup() const;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Flushes a range of vertex writes to the GPU
-    /// \warning Advanced use: ensure correct synchronization and range.
-    ///
-    /// Signals to the GPU that a specific range of the vertex buffer,
-    /// previously written to via a mapped pointer, has been modified
-    /// and needs to be synchronized.
-    ///
-    /// \param count Number of vertices in the range to flush
-    /// \param offset Offset (in number of vertices) from the beginning of the buffer
-    ///
-    ////////////////////////////////////////////////////////////
-    void flushVertexWritesToGPU(za::SizeT count, za::SizeT offset) const;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Flushes a range of index writes to the GPU
-    /// \warning Advanced use: ensure correct synchronization and range.
-    ///
-    /// Signals to the GPU that a specific range of the index buffer,
-    /// previously written to via a mapped pointer, has been modified
-    /// and needs to be synchronized.
-    ///
-    /// \param count Number of indices in the range to flush
-    /// \param offset Offset (in number of indices) from the beginning of the buffer
-    ///
-    ////////////////////////////////////////////////////////////
-    void flushIndexWritesToGPU(za::SizeT count, za::SizeT offset) const;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Commit all writes since the last submission, creating a GPU fence
-    ///
-    /// Used when a `PersistentGPUDrawableBatch` is submitted directly,
-    /// outside of `RenderTarget`'s internal GPU autobatching path. Must
-    /// be called after the draw command that consumes the batch has been
-    /// issued, so the fence covers the draw.
-    ///
-    ////////////////////////////////////////////////////////////
+    void                            uploadVertices(const Vertex* vertices, za::SizeT count, za::SizeT offset);
+    void                            uploadIndices(const IndexType* indices, za::SizeT count, za::SizeT offset);
+    [[nodiscard]] const GLVAOGroup& getVAOGroup() const;
     void commitPendingDrawSubmission() const;
 
-    ////////////////////////////////////////////////////////////
-    // Member data
-    ////////////////////////////////////////////////////////////
+private:
     struct Impl;
-    za::InPlacePImpl<Impl, 2048> impl; //!< Implementation details
-
-    IndexType nVertices{}; //!< Number of "active" vertices in the buffer
-    IndexType nIndices{};  //!< Number of "active" indices in the buffer
+    za::InPlacePImpl<Impl, 2048> impl;
 };
 
+
 ////////////////////////////////////////////////////////////
-/// \brief Base class template for drawable batches
-/// \ingroup graphics
-///
-/// `DrawableBatchImpl` is a templated base class that provides the core
-/// functionality for batching multiple drawable objects into a single
-/// draw call. It is designed to improve rendering performance by reducing
-/// the number of state changes and draw commands sent to the GPU.
-///
-/// This class manages a collection of vertices and indices, using a
-/// storage strategy defined by the `TStorage` template parameter
-/// (e.g., `za::priv::CPUStorage` or `za::priv::PersistentGPUStorage`).
-/// It inherits from `za::Transformable` to allow the entire batch
-/// to be transformed (translated, rotated, scaled).
-///
-/// Users typically interact with derived classes like `za::CPUDrawableBatch`
-/// or `za::PersistentGPUDrawableBatch` rather than this template directly.
-///
-/// \tparam TStorage The storage strategy for vertex and index data
-///
-/// \see za::CPUDrawableBatch, za::PersistentGPUDrawableBatch
-///
-////////////////////////////////////////////////////////////
-template <typename TStorage>
+/// Both batch modes use this tessellator. Only allocation of GPU storage
+/// and submission depend on the target.
 class [[nodiscard]] ZA_GRAPHICS_API DrawableBatchImpl : public Transformable
 {
 public:
-    ////////////////////////////////////////////////////////////
-    /// \brief Constructor
-    ///
-    /// Initializes the drawable batch, forwarding any arguments
-    /// to the constructor of the underlying storage object (`TStorage`).
-    ///
-    /// \param storageArgs Arguments to pass to the `TStorage` constructor
-    ///
-    ////////////////////////////////////////////////////////////
-    template <typename... TStorageArgs>
-    explicit DrawableBatchImpl(TStorageArgs&&... storageArgs) : m_storage(ZA_FORWARD(storageArgs)...)
-    {
-    }
-
     ////////////////////////////////////////////////////////////
     /// \brief Reserves space for a given number of triangles
     ///
@@ -928,15 +694,8 @@ protected:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
-    TStorage m_storage;
+    CPUStorage m_storage;
 };
-
-
-////////////////////////////////////////////////////////////
-// Explicit instantiation declarations
-////////////////////////////////////////////////////////////
-extern template class DrawableBatchImpl<CPUStorage>;
-extern template class DrawableBatchImpl<PersistentGPUStorage>;
 
 } // namespace za::priv
 
@@ -947,7 +706,7 @@ namespace za
 /// \brief A drawable batch that stores vertex data in CPU memory
 /// \ingroup graphics
 ///
-/// `CPUDrawableBatch` is a specialization of `DrawableBatchImpl` that
+/// `CPUDrawableBatch` is a batch that
 /// uses `za::priv::CPUStorage`. This means all vertex and index data
 /// is stored in system memory (RAM).
 ///
@@ -966,19 +725,17 @@ namespace za
 /// \see `za::PersistentGPUDrawableBatch`, `za::priv::DrawableBatchImpl`, `za::priv::CPUStorage`
 ///
 ////////////////////////////////////////////////////////////
-class CPUDrawableBatch : public priv::DrawableBatchImpl<priv::CPUStorage>
+class CPUDrawableBatch : public priv::DrawableBatchImpl
 {
-    using DrawableBatchImpl<priv::CPUStorage>::DrawableBatchImpl;
 };
 
 ////////////////////////////////////////////////////////////
 /// \brief A drawable batch that stores vertex data in persistent GPU memory
 /// \ingroup graphics
 ///
-/// `PersistentGPUDrawableBatch` is a specialization of `DrawableBatchImpl`
-/// that uses `za::priv::PersistentGPUStorage`. This means vertex and index
-/// data is stored in GPU memory that is persistently mapped to the
-/// application's address space.
+/// Editable geometry is staged in system memory. Submission appends
+/// the new vertices and indices to persistently mapped buffers. A redraw
+/// reuses the already submitted prefix until the batch is cleared.
 ///
 /// Example:
 /// \code
@@ -995,128 +752,47 @@ class CPUDrawableBatch : public priv::DrawableBatchImpl<priv::CPUStorage>
 /// \see `za::CPUDrawableBatch`, `za::priv::DrawableBatchImpl`, `za::priv::PersistentGPUStorage`
 ///
 ////////////////////////////////////////////////////////////
-class PersistentGPUDrawableBatch : public priv::DrawableBatchImpl<priv::PersistentGPUStorage>
+class PersistentGPUDrawableBatch : public priv::DrawableBatchImpl
 {
-    using DrawableBatchImpl<priv::PersistentGPUStorage>::DrawableBatchImpl;
+    friend RenderTarget;
+
+protected:
+    mutable priv::PersistentGPUStorage m_gpu;
 
 public:
-    ////////////////////////////////////////////////////////////
-    /// \brief Flushes a range of vertex writes to the GPU
-    /// \warning Advanced use: ensure correct synchronization and range.
-    ///
-    /// Signals to the GPU that a specific range of the vertex buffer,
-    /// previously written to via a mapped pointer (e.g., by modifying
-    /// vertices returned in a `VertexSpan`), has been modified and its
-    /// changes need to be made visible to the GPU.
-    ///
-    /// This method is specific to `PersistentGPUDrawableBatch` due to its
-    /// direct GPU memory mapping strategy.
-    ///
-    /// \param count Number of vertices in the range to flush, starting from `offset`.
-    /// \param offset Offset (in number of vertices) from the beginning of the batch's
-    ///               vertex buffer where the modified region starts.
-    ///
-    /// \see za::priv::PersistentGPUStorage::flushVertexWritesToGPU
-    ///
-    ////////////////////////////////////////////////////////////
-    [[gnu::always_inline]] void flushVertexWritesToGPU(const za::SizeT count, const za::SizeT offset) const
+    void clear()
     {
-        m_storage.flushVertexWritesToGPU(count, offset);
+        m_storage.clear();
+        m_gpu.clear();
     }
 
-    ////////////////////////////////////////////////////////////
-    /// \brief Flushes a range of index writes to the GPU
-    /// \warning Advanced use: ensure correct synchronization and range.
-    ///
-    /// Signals to the GPU that a specific range of the index buffer,
-    /// previously written to via a mapped pointer, has been modified
-    /// and its changes need to be made visible to the GPU.
-    ///
-    /// This method is specific to `PersistentGPUDrawableBatch`.
-    ///
-    /// \param count Number of indices in the range to flush, starting from `offset`.
-    /// \param offset Offset (in number of indices) from the beginning of the batch's
-    ///               index buffer where the modified region starts.
-    ///
-    /// \see za::priv::PersistentGPUStorage::flushIndexWritesToGPU
-    ///
-    ////////////////////////////////////////////////////////////
-    [[gnu::always_inline]] void flushIndexWritesToGPU(const za::SizeT count, const za::SizeT offset) const
+    void reserveTriangles(const za::SizeT count)
     {
-        m_storage.flushIndexWritesToGPU(count, offset);
+        DrawableBatchImpl::reserveTriangles(count);
+        m_gpu.reserveIndexCapacity(3u * count);
+        m_gpu.reserveVertexCapacity(3u * count);
+    }
+
+    void reserveQuads(const za::SizeT count)
+    {
+        DrawableBatchImpl::reserveQuads(count);
+        m_gpu.reserveIndexCapacity(6u * count);
+        m_gpu.reserveVertexCapacity(4u * count);
+    }
+
+    /// Upload staged vertices. Previously submitted ranges are immutable.
+    void flushVertexWritesToGPU(const za::SizeT count, const za::SizeT offset) const
+    {
+        ZA_ASSERT(offset <= getNumVertices() && count <= getNumVertices() - offset);
+        m_gpu.uploadVertices(m_storage.vertices.data(), count, offset);
+    }
+
+    /// Upload staged indices. Previously submitted ranges are immutable.
+    void flushIndexWritesToGPU(const za::SizeT count, const za::SizeT offset) const
+    {
+        ZA_ASSERT(offset <= getNumIndices() && count <= getNumIndices() - offset);
+        m_gpu.uploadIndices(m_storage.indices.data(), count, offset);
     }
 };
 
 } // namespace za
-
-
-////////////////////////////////////////////////////////////
-/// \class za::DrawableBatch
-/// \ingroup graphics
-///
-/// `za::DrawableBatch` is the concept of batching drawables for
-/// performance, realized through the concrete classes
-/// `za::CPUDrawableBatch` and `za::PersistentGPUDrawableBatch`.
-///
-/// Batching is a fundamental optimization in graphics
-/// programming. Instead of issuing one draw call per object
-/// (sprite, shape, text glyph, ...), objects are collected into
-/// a single batch and drawn with one (or very few) GPU
-/// submissions. This eliminates the per-call CPU overhead and
-/// usually translates to better GPU utilization.
-///
-/// Zancle provides two batch types:
-///
-/// \li `za::CPUDrawableBatch` -- vertex data lives in CPU memory.
-///     Uploaded to the GPU at draw time. Easier to reason about,
-///     no special platform requirements, recommended for highly
-///     dynamic content. This is the only supported batch type on
-///     OpenGL ES.
-///
-/// \li `za::PersistentGPUDrawableBatch` -- vertex data lives in a
-///     GPU buffer that is persistently mapped to the application's
-///     address space. Avoids per-frame uploads at the cost of
-///     trickier synchronization. Available where
-///     `GL_ARB_buffer_storage` is supported.
-///
-/// Both batch types inherit from `za::Transformable`, so the
-/// **entire** group of batched drawables can be translated,
-/// rotated, scaled, and re-anchored as a single unit.
-///
-/// Usage example with `za::CPUDrawableBatch`:
-/// \code
-/// za::CPUDrawableBatch batch;
-///
-/// // Add several drawables to the batch.
-/// const za::CircleShape circle{{
-///     .position  = {100.f, 100.f},
-///     .fillColor = za::Color::Green,
-///     .radius    = 50.f,
-/// }};
-/// batch.add(circle);
-///
-/// batch.add(za::Sprite{.textureRect = texture.getRect()});
-/// batch.add(font, za::TextData{.string = "Hello", .characterSize = 32u});
-///
-/// // The batch can be transformed as a whole, since it inherits from za::Transformable.
-/// batch.position = {5.f, 5.f};
-/// batch.rotation = za::degrees(10.f);
-///
-/// // Draw the entire batch with one call.
-/// window.draw(batch);
-/// \endcode
-///
-/// Use the batch type that matches your update frequency and
-/// platform constraints.
-///
-/// \note Outlines for the `*ShapeData` `add` overloads are
-/// generated in the shape's **local** coordinate system, exactly
-/// like retained `za::Shape` objects: `outlineThickness` scales
-/// with the shape's transform, mirroring cannot flip the side the
-/// outline grows on, and outline texture coordinates map the
-/// outline texture rect over the outline's local bounds.
-///
-/// \see `za::CPUDrawableBatch`, `za::PersistentGPUDrawableBatch`,
-///      `za::Transformable`
-///
-////////////////////////////////////////////////////////////

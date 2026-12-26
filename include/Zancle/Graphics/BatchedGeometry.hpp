@@ -19,7 +19,8 @@ namespace za
 /// (e.g., `za::CircleShapeData`, `za::TextData`). It exposes the
 /// newly-emitted vertices split into their semantic regions so that
 /// callers can inspect or mutate them (color, position, ...) before
-/// the batch is flushed to the GPU.
+/// the batch is flushed to the GPU. An immediate draw returns empty
+/// spans. Use RenderTarget::drawEdited for edits in all modes.
 ///
 /// The two spans are independent sub-ranges of the batch's vertex
 /// storage. Either may be empty:

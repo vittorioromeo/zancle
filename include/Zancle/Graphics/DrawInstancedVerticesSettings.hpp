@@ -42,6 +42,10 @@ struct [[nodiscard]] DrawInstancedVerticesSettings // NOLINT(cppcoreguidelines-p
     za::Span<const Vertex> vertexSpan;    //!< Range of vertices defining a single instance
     za::SizeT              instanceCount; //!< Number of instances to draw
     PrimitiveType          primitiveType; //!< How to interpret the vertices of a single instance
+
+    /// Optional immutable mesh revision, scoped to vaoHandle. Change it
+    /// whenever any vertex or index changes. Zero streams the mesh every draw.
+    za::SizeT meshRevision{};
 };
 
 } // namespace za

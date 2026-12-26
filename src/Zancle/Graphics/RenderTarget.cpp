@@ -8,7 +8,6 @@
 #include "Zancle/Graphics/RenderTarget.hpp"
 
 #include "Zancle/GLUtils/GLCheck.hpp"
-#include "Zancle/GLUtils/GLVAOGroup.hpp"
 #include "Zancle/GLUtils/GlContext.hpp"
 #include "Zancle/GLUtils/Glad.hpp"
 
@@ -25,6 +24,7 @@
 #include "Zancle/Graphics/DrawableBatch.hpp"
 #include "Zancle/Graphics/DrawableBatchUtils.hpp"
 #include "Zancle/Graphics/Font.hpp"
+#include "Zancle/Graphics/GLVAOGroup.hpp"
 #include "Zancle/Graphics/GlyphMappedText.hpp"
 #include "Zancle/Graphics/GlyphMappedTextData.hpp"
 #include "Zancle/Graphics/GlyphMapping.hpp"
@@ -222,7 +222,8 @@ struct [[nodiscard]] StatesCache
                                                  //!< id-only comparison would silently miss the swap.
 
     BlendMode   lastBlendMode{BlendAlpha}; //!< Cached blending mode
-    StencilMode lastStencilMode{};         //!< Cached stencil
+    StencilMode lastStencilMode{};
+    bool        stencilComparisonDirty{};  //!< A clear updated only the write mask
     za::U64     lastTextureId{0u};         //!< Cached texture
 
     za::U64 lastShaderBindId{0u}; //!< `Shader::m_bindId` of the last bound shader
@@ -238,6 +239,10 @@ struct [[nodiscard]] RenderTarget::Impl
     GLVAOGroup               vaoGroup; //!< Associated VAO, VBO, and EBO (non-persistent storage)
 
     ////////////////////////////////////////////////////////////
+#ifdef ZA_DEBUG
+    priv::BatchBorrow textureBorrow;
+    priv::BatchBorrow shaderBorrow;
+#endif
     CPUDrawableBatch cpuAutoBatch; //!< Internal CPU autobatch
 
 #ifndef ZA_OPENGL_ES
@@ -286,10 +291,22 @@ auto RenderTarget::addToAutoBatch(auto&&... xs)
 {
     ZA_ASSERT(m_autoBatchMode != AutoBatchMode::Disabled);
 
+    const auto trackBatch = [&](const za::SizeT added)
+    {
+#ifdef ZA_DEBUG
+        if (added != 0u && m_numAutoBatchVertices == 0u)
+        {
+            m_impl->textureBorrow.reset(m_lastRenderStates.texture ? &m_lastRenderStates.texture->m_batchResource : nullptr);
+            m_impl->shaderBorrow.reset(m_lastRenderStates.shader ? &m_lastRenderStates.shader->m_batchResource : nullptr);
+        }
+#endif
+        m_numAutoBatchVertices += added;
+    };
+
     return withCurrentAutobatch([&] [[gnu::always_inline]] (auto& batch)
     {
         const auto prevVertices = batch.getNumVertices();
-        ZA_SCOPE_GUARD({ m_numAutoBatchVertices += batch.getNumVertices() - prevVertices; });
+        ZA_SCOPE_GUARD({ trackBatch(batch.getNumVertices() - prevVertices); });
 
         return batch.add(ZA_FORWARD(xs)...);
     });
@@ -331,6 +348,7 @@ RenderTarget& RenderTarget::operator=(RenderTarget&&) noexcept = default;
     {
         glCheck(glStencilMask(~0u));
         m_impl->cache.lastStencilMode.stencilMask = StencilValue{~0u};
+        m_impl->cache.stencilComparisonDirty      = true;
     }
 
     return true;
@@ -643,9 +661,7 @@ void RenderTarget::immediateDrawPersistentMappedIndexedVertices(
     if (settings.indexCount == 0u || !setActive(true))
         return;
 
-    const DrawGuard drawGuard{*this,
-                              states,
-                              *static_cast<const GLVAOGroup*>(settings.gpuDrawableBatch.m_storage.getVAOGroup())};
+    const DrawGuard drawGuard{*this, states, settings.gpuDrawableBatch.m_gpu.getVAOGroup()};
 
     invokePrimitiveDrawCallIndexedBaseVertex(settings.primitiveType, settings.indexCount, settings.indexOffset, settings.vertexOffset);
 #endif
@@ -678,16 +694,21 @@ void RenderTarget::immediateDrawInstancedVertices(const DrawInstancedVerticesSet
     if (settings.vertexSpan.isNullOrEmpty() || settings.instanceCount == 0u || !setActive(true))
         return;
 
-    const DrawGuard drawGuard{*this, states, settings.vaoHandle.asVAOGroup()};
-
-    RenderTargetImpl::streamVerticesToGPU(settings.vertexSpan);
+    const auto&     group = settings.vaoHandle.asVAOGroup();
+    const DrawGuard drawGuard{*this, states, group};
+    if (settings.meshRevision == 0u || group.meshRevision != settings.meshRevision || group.indexedMesh)
+    {
+        RenderTargetImpl::streamVerticesToGPU(settings.vertexSpan);
+        group.meshRevision = settings.meshRevision;
+        group.indexedMesh  = false;
+    }
 
     InstanceAttributeBinder iab{settings.instanceCount};
     setupFn(iab);
-    iab.applySetups();
+    if (!iab.applySetups())
+        return;
 
     invokeInstancedPrimitiveDrawCall(settings.primitiveType, 0, settings.vertexSpan.size(), settings.instanceCount);
-    iab.markDrawSubmitted();
 }
 
 
@@ -701,17 +722,22 @@ void RenderTarget::immediateDrawInstancedIndexedVertices(const DrawInstancedInde
         !setActive(true))
         return;
 
-    const DrawGuard drawGuard{*this, states, settings.vaoHandle.asVAOGroup()};
-
-    RenderTargetImpl::streamVerticesToGPU(settings.vertexSpan);
-    RenderTargetImpl::streamIndicesToGPU(settings.indexSpan);
+    const auto&     group = settings.vaoHandle.asVAOGroup();
+    const DrawGuard drawGuard{*this, states, group};
+    if (settings.meshRevision == 0u || group.meshRevision != settings.meshRevision || !group.indexedMesh)
+    {
+        RenderTargetImpl::streamVerticesToGPU(settings.vertexSpan);
+        RenderTargetImpl::streamIndicesToGPU(settings.indexSpan);
+        group.meshRevision = settings.meshRevision;
+        group.indexedMesh  = true;
+    }
 
     InstanceAttributeBinder iab{settings.instanceCount};
     setupFn(iab);
-    iab.applySetups();
+    if (!iab.applySetups())
+        return;
 
     invokeInstancedPrimitiveDrawCallIndexed(settings.primitiveType, 0, settings.indexSpan.size(), settings.instanceCount);
-    iab.markDrawSubmitted();
 }
 
 
@@ -755,7 +781,7 @@ void RenderTarget::draw(const PersistentGPUDrawableBatch& drawableBatch, RenderS
         },
         states);
 
-    drawableBatch.m_storage.commitPendingDrawSubmission();
+    drawableBatch.m_gpu.commitPendingDrawSubmission();
 }
 
 
@@ -816,8 +842,9 @@ BatchedGeometry RenderTarget::draw(const priv::ShapeDataConcept auto& shapeData,
 
     m_impl->cpuAutoBatch.clear();
 
-    ZA_SCOPE_GUARD({ immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states); });
-    return m_impl->cpuAutoBatch.add(shapeData);
+    (void)m_impl->cpuAutoBatch.add(shapeData);
+    immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states);
+    return {}; // Already submitted. Use drawEdited to edit immediate geometry.
 }
 
 
@@ -852,8 +879,9 @@ BatchedGeometry RenderTarget::draw(const Font& font, const TextData& textData, R
 
     m_impl->cpuAutoBatch.clear();
 
-    ZA_SCOPE_GUARD({ immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states); });
-    return m_impl->cpuAutoBatch.add(font, textData);
+    (void)m_impl->cpuAutoBatch.add(font, textData);
+    immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states);
+    return {}; // Already submitted. Use drawEdited to edit immediate geometry.
 }
 
 
@@ -863,7 +891,11 @@ BatchedGeometry RenderTarget::draw(const FontFace&            fontFace,
                                    const GlyphMappedTextData& textData,
                                    const RenderStates&        states)
 {
-    ZA_ASSERT(states.texture != nullptr);
+    if (states.texture == nullptr) [[unlikely]]
+    {
+        priv::errMsg("Drawing mapped text requires the atlas texture");
+        return {};
+    }
 
     if (m_autoBatchMode != AutoBatchMode::Disabled)
     {
@@ -873,8 +905,9 @@ BatchedGeometry RenderTarget::draw(const FontFace&            fontFace,
 
     m_impl->cpuAutoBatch.clear();
 
-    ZA_SCOPE_GUARD({ immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states); });
-    return m_impl->cpuAutoBatch.add(fontFace, glyphMapping, textData);
+    (void)m_impl->cpuAutoBatch.add(fontFace, glyphMapping, textData);
+    immediateDrawDrawableBatch(m_impl->cpuAutoBatch, states);
+    return {}; // Already submitted. Use drawEdited to edit immediate geometry.
 }
 
 
@@ -1116,6 +1149,12 @@ void RenderTarget::disableScissorTest()
 ////////////////////////////////////////////////////////////
 RenderTarget::DrawStatistics RenderTarget::flush()
 {
+#ifdef ZA_DEBUG
+    ZA_SCOPE_GUARD({
+        m_impl->textureBorrow.reset();
+        m_impl->shaderBorrow.reset();
+    });
+#endif
     if (m_numAutoBatchVertices > 0u)
     {
         if (m_lastRenderStates.shader != nullptr &&
@@ -1258,7 +1297,7 @@ void RenderTarget::syncGPUEndFrame()
     // covers all GPU work up to this point, including this frame's draws
     // (both `display` implementations `flush()` before calling this, so no
     // unflushed vertices can be pending).
-    m_impl->gpuAutoBatch.m_storage.commitPendingDrawSubmission();
+    m_impl->gpuAutoBatch.m_gpu.commitPendingDrawSubmission();
 
     // Rotate the GPU auto-batch to the next frame state and drain it. The
     // drained state was last used 2 frames ago, so its fence is almost
@@ -1333,6 +1372,7 @@ void RenderTarget::applyBlendMode(const BlendMode& mode)
 void RenderTarget::applyStencilMode(const StencilMode& mode)
 {
     m_impl->cache.lastStencilMode = mode;
+    m_impl->cache.stencilComparisonDirty = false;
 
     // Fast path if we have a default (disabled) stencil mode
     if (mode == StencilMode{})
@@ -1448,7 +1488,7 @@ void RenderTarget::setupDraw(const GLVAOGroup& vaoGroup, const RenderStates& sta
         applyBlendMode(states.blendMode);
 
     // Apply the stencil mode
-    if (states.stencilMode != m_impl->cache.lastStencilMode)
+    if (m_impl->cache.stencilComparisonDirty || states.stencilMode != m_impl->cache.lastStencilMode)
         applyStencilMode(states.stencilMode);
 
     // Mask the color buffer off if necessary

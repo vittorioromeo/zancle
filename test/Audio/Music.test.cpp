@@ -21,6 +21,7 @@
 
 #include "Zancle/Container/Vector.hpp"
 
+#include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
@@ -192,20 +193,22 @@ TEST_CASE("[Audio] za::Music" * tst::skip(skipAudioDeviceTests))
         za::Music music(playbackDevice, musicReader);
 
         // Wait for background thread to start
-        music.play();
-        while (!music.isPlaying())
+        CHECK(music.getUnderrunCount() == 0u);
+        const za::Clock clock;
+        REQUIRE(music.play());
+        while (!music.isPlaying() && clock.getElapsedTime() < za::seconds(3))
             za::ThisThread::sleepFor(za::milliseconds(10));
         CHECK(music.isPlaying());
 
         // Wait for background thread to pause
         music.pause();
-        while (music.isPlaying())
+        while (music.isPlaying() && clock.getElapsedTime() < za::seconds(3))
             za::ThisThread::sleepFor(za::milliseconds(10));
         CHECK(!music.isPlaying());
 
         // Wait for background thread to stop
         music.stop();
-        while (music.isPlaying())
+        while (music.isPlaying() && clock.getElapsedTime() < za::seconds(3))
             za::ThisThread::sleepFor(za::milliseconds(10));
         CHECK(!music.isPlaying());
     }
@@ -260,9 +263,11 @@ TEST_CASE("[Audio] za::Music" * tst::skip(skipAudioDeviceTests))
         za::Music music(playbackDevice, musicReader);
         music.setLoopPoints({za::Time{}, za::milliseconds(100)});
         music.setLooping(true);
-        music.play();
+        CHECK(music.getUnderrunCount() == 0u);
+        const za::Clock clock;
+        REQUIRE(music.play());
 
-        while (music.getPlayingOffset() == za::Time{})
+        while (music.getPlayingOffset() == za::Time{} && clock.getElapsedTime() < za::seconds(3))
             za::ThisThread::sleepFor(za::milliseconds(1));
 
         // The music does not go back any more, and plays past the end of the range

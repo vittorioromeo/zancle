@@ -59,7 +59,7 @@ struct GLVAOGroup
     /// id-only check cannot detect "the underlying buffer instance
     /// changed." This counter is bumped from the call site that
     /// performs the swap (e.g. the persistent ring-buffer growth in
-    /// `PersistentGPUStorage::reserveMore{Vertices,Indices}`).
+    /// `PersistentGPUStorage::upload{Vertices,Indices}`).
     ///
     /// Caches that key VAO attribute-pointer state on a specific buffer
     /// instance (e.g. `RenderTarget`'s `StatesCache`) snapshot this
@@ -68,7 +68,9 @@ struct GLVAOGroup
     /// the VAO's attributes is no longer the one we set them up for."
     ///
     ////////////////////////////////////////////////////////////
-    unsigned int attribStateGen{0u};
+    mutable za::SizeT meshRevision{};
+    mutable bool      indexedMesh{};
+    unsigned int      attribStateGen{0u};
 
 
     ////////////////////////////////////////////////////////////
@@ -131,6 +133,8 @@ struct GLVAOGroup
         vbo              = ZA_MOVE(rhs.vbo);
         ebo              = ZA_MOVE(rhs.ebo);
         attribStateGen   = rhs.attribStateGen;
+        meshRevision     = rhs.meshRevision;
+        indexedMesh      = rhs.indexedMesh;
 
         return *this;
     }

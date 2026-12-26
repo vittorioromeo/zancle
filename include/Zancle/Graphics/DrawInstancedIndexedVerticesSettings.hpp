@@ -44,6 +44,10 @@ struct [[nodiscard]] DrawInstancedIndexedVerticesSettings // NOLINT(cppcoreguide
     za::Span<const IndexType> indexSpan;     //!< Indices defining the primitives of a single instance
     za::SizeT                 instanceCount; //!< Number of instances to draw
     PrimitiveType             primitiveType; //!< How to interpret the indexed primitives of a single instance
+
+    /// Optional immutable mesh revision, scoped to vaoHandle. Change it
+    /// whenever any vertex or index changes. Zero streams the mesh every draw.
+    za::SizeT meshRevision{};
 };
 
 } // namespace za

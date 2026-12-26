@@ -3,7 +3,6 @@
 #include "WindowUtil.hpp"
 
 #include "Zancle/GLUtils/GLCheck.hpp"
-#include "Zancle/GLUtils/GLVAOGroup.hpp"
 #include "Zancle/GLUtils/Glad.hpp"
 
 #include "Zancle/Graphics/CircleShape.hpp"
@@ -14,6 +13,7 @@
 #include "Zancle/Graphics/DrawQuadsSettings.hpp"
 #include "Zancle/Graphics/DrawableBatch.hpp"
 #include "Zancle/Graphics/Font.hpp"
+#include "Zancle/Graphics/GLVAOGroup.hpp"
 #include "Zancle/Graphics/Glsl.hpp"
 #include "Zancle/Graphics/GraphicsContext.hpp"
 #include "Zancle/Graphics/Image.hpp"
@@ -523,7 +523,7 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
             CHECK(renderTexture.display().drawCalls == 2u);
         }
 
-        SECTION("Shader move assignment breaks batch")
+        SECTION("Flush before replacing a pending shader")
         {
             const auto loadShader = []
             { return za::Shader::loadFromMemory({.fragmentCode = blinkAlphaFragSource}).value(); };
@@ -533,6 +533,7 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
 
             renderTexture.clear();
             renderTexture.draw(shape, za::RenderStates{.shader = &shader});
+            renderTexture.flush();
             shader = ZA_MOVE(other);
             renderTexture.draw(shape, za::RenderStates{.shader = &shader});
             CHECK(renderTexture.display().drawCalls == 2u);
@@ -989,19 +990,19 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
             // unconditional, otherwise the cache fast path is defeated.
             struct TestableBatch : za::PersistentGPUDrawableBatch
             {
-                using za::PersistentGPUDrawableBatch::m_storage;
+                using za::PersistentGPUDrawableBatch::m_gpu;
             };
             TestableBatch batch;
-            const auto*   vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
+            const auto*   vg = &batch.m_gpu.getVAOGroup();
 
             const unsigned int genStart = vg->attribStateGen;
 
-            batch.m_storage.reserveVertexCapacity(4096u);
+            batch.m_gpu.reserveVertexCapacity(4096u);
             const unsigned int genAfterGrow = vg->attribStateGen;
             CHECK(genAfterGrow > genStart);
 
             // Second reservation that fits in existing capacity must not bump.
-            batch.m_storage.reserveVertexCapacity(1u);
+            batch.m_gpu.reserveVertexCapacity(1u);
             CHECK(vg->attribStateGen == genAfterGrow);
         }
 
@@ -1011,123 +1012,50 @@ TEST_CASE("[Graphics] Render Tests" * tst::skip(skipDisplayTests))
             // VBO case above.
             struct TestableBatch : za::PersistentGPUDrawableBatch
             {
-                using za::PersistentGPUDrawableBatch::m_storage;
+                using za::PersistentGPUDrawableBatch::m_gpu;
             };
             TestableBatch batch;
-            const auto*   vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
+            const auto*   vg = &batch.m_gpu.getVAOGroup();
 
             const unsigned int genStart = vg->attribStateGen;
 
-            batch.m_storage.reserveIndexCapacity(6144u);
+            batch.m_gpu.reserveIndexCapacity(6144u);
             const unsigned int genAfterGrow = vg->attribStateGen;
             CHECK(genAfterGrow > genStart);
 
-            batch.m_storage.reserveIndexCapacity(1u);
+            batch.m_gpu.reserveIndexCapacity(1u);
             CHECK(vg->attribStateGen == genAfterGrow);
         }
 
-        SECTION("PersistentGPUStorage::reserveMoreVertices bumps attribStateGen on growth")
+        SECTION("Persistent uploads grow once and reuse immutable geometry on redraw")
         {
-            // Most-traveled VBO grow path. Isolated from the EBO side
-            // by calling `reserveMoreVertices` directly rather than
-            // `add()` which would grow both buffers simultaneously
-            // and mask a missing VBO-side bump behind the EBO one.
             struct TestableBatch : za::PersistentGPUDrawableBatch
             {
-                using za::PersistentGPUDrawableBatch::m_storage;
+                using za::PersistentGPUDrawableBatch::m_gpu;
             };
             TestableBatch batch;
-            const auto*   vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
+            const auto&   group    = batch.m_gpu.getVAOGroup();
+            const auto    initial  = group.attribStateGen;
+            const auto    geometry = batch.add(za::RectangleShapeData{.outlineThickness = 2.f, .size = {10.f, 10.f}});
+            for (auto& vertex : geometry.fill)
+                vertex.color = za::Color::Red;
+            CHECK(group.attribStateGen == initial);
+            batch.flushVertexWritesToGPU(batch.getNumVertices(), 0);
+            const auto afterVertices = group.attribStateGen;
+            CHECK(afterVertices > initial);
+            batch.flushIndexWritesToGPU(batch.getNumIndices(), 0);
+            const auto afterIndices = group.attribStateGen;
+            CHECK(afterIndices > afterVertices);
 
-            const unsigned int genStart = vg->attribStateGen;
-
-            // First call: VBO ring buffer has zero capacity, so this
-            // forces a grow.
-            [[maybe_unused]] auto* p = batch.m_storage.reserveMoreVertices(3u);
-            batch.m_storage.commitMoreVertices(3u);
-            CHECK(vg->attribStateGen > genStart);
-        }
-
-        SECTION("PersistentGPUStorage::reserveMoreIndices bumps attribStateGen on growth")
-        {
-            // Most-traveled EBO grow path. Isolated from the VBO side.
-            struct TestableBatch : za::PersistentGPUDrawableBatch
+            auto rt = za::RenderTexture::create({32, 32}).value();
+            for (int i = 0; i < 3; ++i)
             {
-                using za::PersistentGPUDrawableBatch::m_storage;
-            };
-            TestableBatch batch;
-            const auto*   vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
-
-            const unsigned int genStart = vg->attribStateGen;
-
-            [[maybe_unused]] auto* p = batch.m_storage.reserveMoreIndices(3u);
-            batch.m_storage.commitMoreIndices(3u);
-            CHECK(vg->attribStateGen > genStart);
-        }
-
-        SECTION("PersistentGPUDrawableBatch::add does not bump attribStateGen on every call (steady state)")
-        {
-            // Companion to the two isolated grow tests above: this
-            // verifies the bump is grow-conditional, not unconditional.
-            // If a future refactor accidentally bumps on every reserve
-            // regardless of growth, the cache fast path is defeated
-            // -- the persistent flush always rebinds, even in steady
-            // state.
-            struct TestableBatch : za::PersistentGPUDrawableBatch
-            {
-                using za::PersistentGPUDrawableBatch::m_storage;
-            };
-            TestableBatch batch;
-            const auto*   vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
-
-            const za::RectangleShape rect{{.position = {0.f, 0.f}, .fillColor = za::Color::White, .size = {1.f, 1.f}}};
-
-            // Prime the buffers.
-            batch.add(rect);
-
-            // Now pump many more shapes. With geometric growth (1.5x
-            // per grow), 64 shapes should produce only a handful of
-            // grows -- definitely not 64.
-            unsigned int genBefore     = vg->attribStateGen;
-            unsigned int bumpsObserved = 0u;
-            for (unsigned int i = 0u; i < 64u; ++i)
-            {
-                batch.add(rect);
-                if (vg->attribStateGen != genBefore)
-                {
-                    ++bumpsObserved;
-                    genBefore = vg->attribStateGen;
-                }
+                rt.clear();
+                rt.draw(batch);
+                (void)rt.display();
+                CHECK(group.attribStateGen == afterIndices);
+                CHECK(rt.getTexture().copyToImage().getPixel({5, 5}) == za::Color::Red);
             }
-            CHECK(bumpsObserved < 32u);
-        }
-
-        SECTION("PersistentGPUDrawableBatch::add reserves the vertices of an outlined shape at once")
-        {
-            // The outline pass reads the fill vertices back. If the VBO grew between
-            // the fill and the outline, it would read them from a new mapping before
-            // the server-side copy of the old contents has run.
-            struct TestableBatch : za::PersistentGPUDrawableBatch
-            {
-                using za::PersistentGPUDrawableBatch::m_storage;
-            };
-
-            const auto countVBOGrowths = [](const auto& shapeData)
-            {
-                TestableBatch batch;
-                batch.m_storage.reserveIndexCapacity(4096u); // only VBO growth bumps `attribStateGen` below
-
-                const auto* vg = static_cast<const za::GLVAOGroup*>(batch.m_storage.getVAOGroup());
-
-                const unsigned int genStart = vg->attribStateGen;
-                batch.add(shapeData);
-                return vg->attribStateGen - genStart;
-            };
-
-            CHECK(countVBOGrowths(za::CircleShapeData{.outlineThickness = 2.f, .radius = 10.f}) == 1u);
-            CHECK(countVBOGrowths(za::RectangleShapeData{.outlineThickness = 2.f, .size = {10.f, 10.f}}) == 1u);
-            CHECK(countVBOGrowths(za::RingShapeData{.outlineThickness = 2.f, .outerRadius = 10.f, .innerRadius = 5.f}) ==
-                  1u);
         }
 
         SECTION("GPU autobatch survives many clear/draw/display frame cycles after initial growth")

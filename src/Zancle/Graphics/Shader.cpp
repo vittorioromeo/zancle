@@ -476,6 +476,11 @@ Shader& Shader::operator=(Shader&& rhs) noexcept
 {
     if (&rhs == this)
         return *this;
+#ifdef ZA_DEBUG
+    m_batchResource.checkIdle();
+    rhs.m_batchResource.checkIdle();
+#endif
+
 
     m_impl                            = ZA_MOVE(rhs.m_impl);
     m_bindId                          = rhs.m_bindId;

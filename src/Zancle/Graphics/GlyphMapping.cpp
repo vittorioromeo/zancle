@@ -51,8 +51,7 @@ namespace za
 GlyphLoadSettings GlyphLoadSettings::ascii(const unsigned int characterSize, const bool bold, const float outlineThickness)
 {
     return {
-        .codePoints       = printableLatin1Chars,
-        .codePointCount   = 95,
+        .codePoints       = {printableLatin1Chars, 95},
         .characterSize    = characterSize,
         .bold             = bold,
         .outlineThickness = outlineThickness,
@@ -64,8 +63,7 @@ GlyphLoadSettings GlyphLoadSettings::ascii(const unsigned int characterSize, con
 GlyphLoadSettings GlyphLoadSettings::latin1(const unsigned int characterSize, const bool bold, const float outlineThickness)
 {
     return {
-        .codePoints       = printableLatin1Chars,
-        .codePointCount   = 191,
+        .codePoints       = {printableLatin1Chars, 191},
         .characterSize    = characterSize,
         .bold             = bold,
         .outlineThickness = outlineThickness,

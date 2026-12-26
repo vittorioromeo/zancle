@@ -878,6 +878,9 @@ void TcpSocket::disconnect()
 
     closeHandle();
     m_pendingPacket = PendingPacket{};
+    m_blockToSendBuffer.clear();
+    m_sendingPacket = nullptr;
+    m_sentBytes     = 0u;
 }
 
 
@@ -1214,50 +1217,39 @@ Socket::Status TcpSocket::receive(void* data, za::SizeT size, za::SizeT& receive
 ////////////////////////////////////////////////////////////
 Socket::Status TcpSocket::send(Packet& packet)
 {
-    // TCP is a stream protocol, it doesn't preserve messages boundaries.
-    // This means that we have to send the packet size first, so that the
-    // receiver knows the actual end of the packet in the data stream.
-
-    // We allocate an extra memory block so that the size can be sent
-    // together with the data in a single call. This may seem inefficient,
-    // but it is actually required to avoid partial send, which could cause
-    // data corruption on the receiving end.
-
-    // Get the data to send from the packet
-    za::SizeT   size = 0;
-    const void* data = packet.onSend(size);
-
-    // Packet size prefix is written in host (little-endian) byte order;
-    // both peers are Zancle and the wire format matches `Packet`'s body.
-    const auto packetSize = static_cast<za::U32>(size);
-
-    // Allocate memory for the data block to send
-    m_blockToSendBuffer.resize(sizeof(packetSize) + size);
-
-// Copy the packet size and data into the block to send
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference" // False positive.
-    ZA_MEMCPY(m_blockToSendBuffer.data(), &packetSize, sizeof(packetSize));
-#pragma GCC diagnostic pop
-    if (size > 0)
-        ZA_MEMCPY(m_blockToSendBuffer.data() + sizeof(packetSize), data, size);
-
-    // Send the data block
-    za::SizeT    sent   = 0;
-    const Status status = send(m_blockToSendBuffer.data() + packet.getSendPos(),
-                               m_blockToSendBuffer.size() - packet.getSendPos(),
-                               sent);
-
-    // In the case of a partial send, record the location to resume from
-    if (status == Status::Partial)
+    if (m_blockToSendBuffer.empty())
     {
-        packet.getSendPos() += sent;
-    }
-    else if (status == Status::Done || status == Status::Disconnected)
-    {
-        packet.getSendPos() = 0;
-    }
+        za::SizeT   size       = 0;
+        const void* data       = packet.onSend(size);
+        const auto  packetSize = static_cast<za::U32>(size);
+        if (packetSize != size || size > static_cast<za::SizeT>(-1) - sizeof(packetSize))
+            return Status::Error;
 
+        // Snapshot once. The prefix uses the same byte order as the packet body.
+        const auto  total = sizeof(packetSize) + size;
+        auto* const dst   = m_blockToSendBuffer.reserveMore(total);
+        ZA_MEMCPY(dst, &packetSize, sizeof(packetSize));
+        if (size != 0u)
+            ZA_MEMCPY(dst + sizeof(packetSize), data, size);
+
+        m_blockToSendBuffer.unsafeSetSize(total);
+        m_sendingPacket = &packet;
+        m_sentBytes     = 0u;
+    }
+    else if (m_sendingPacket != &packet)
+        return Status::Error;
+
+    za::SizeT  sent   = 0;
+    const auto status = send(m_blockToSendBuffer.data() + m_sentBytes, m_blockToSendBuffer.size() - m_sentBytes, sent);
+    m_sentBytes += sent;
+    if (status == Status::Partial || (status == Status::NotReady && m_sentBytes != 0u))
+        return Status::Partial;
+
+    m_blockToSendBuffer.clear();
+    if (m_blockToSendBuffer.capacity() > 1024u * 1024u)
+        m_blockToSendBuffer = {};
+    m_sendingPacket = nullptr;
+    m_sentBytes     = 0u;
     return status;
 }
 
@@ -1305,7 +1297,15 @@ Socket::Status TcpSocket::receive(Packet& packet)
         packet.onReceive(m_pendingPacket.data.data(), m_pendingPacket.data.size());
 
     // Clear the pending packet data
-    m_pendingPacket = PendingPacket();
+    // Bound the retained staging allocation after an unusually large message.
+    if (pendingData.capacity() > 1024u * 1024u)
+        m_pendingPacket = PendingPacket{};
+    else
+    {
+        pendingData.clear();
+        m_pendingPacket.size         = 0u;
+        m_pendingPacket.sizeReceived = 0u;
+    }
 
     return Status::Done;
 }

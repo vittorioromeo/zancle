@@ -80,11 +80,9 @@ namespace za
 /// a VBO holding the per-instance data and configure one or
 /// more vertex attribute streams that pull from it.
 ///
-/// Attribute setup is intentionally deferred until the callback
-/// completes. Streaming uploads may grow a `VBOHandle` and replace
-/// its underlying GL buffer object; applying `glVertexAttribPointer`
-/// immediately would capture the old buffer in the VAO and make the
-/// subsequent draw read invalid state.
+/// Uploads targeting the same VBO are packed into a single buffer store.
+/// Attribute offsets are applied after all uploads have been collected.
+/// Invalid configurations cancel the entire draw.
 ///
 /// The binder is non-copyable and non-movable: it must be used
 /// only within the scope of the callback that received it.
@@ -226,22 +224,11 @@ struct [[nodiscard]] ZA_GRAPHICS_API InstanceAttributeBinder
     /// \brief Apply any deferred attribute setups before the draw
     ///
     /// `RenderTarget` calls this after the setup callback has finished,
-    /// once all streaming uploads for the draw are known. This is required
-    /// because a later upload can grow a VBO and replace its GL buffer
-    /// object, which would invalidate attribute pointers configured earlier.
+    /// once all streaming uploads for the draw are known. Returns false
+    /// if a binding limit was exceeded. No partial setup is applied.
     ///
     ////////////////////////////////////////////////////////////
-    void applySetups() const;
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Mark that the draw consuming the staged uploads has been submitted
-    ///
-    /// `RenderTarget` calls this after issuing the instanced draw. The
-    /// destructor then commits the staged uploads instead of rolling them
-    /// back, ensuring the fence is created after the draw.
-    ///
-    ////////////////////////////////////////////////////////////
-    void markDrawSubmitted() noexcept;
+    [[nodiscard]] bool applySetups() const;
 
 private:
     ////////////////////////////////////////////////////////////
@@ -297,7 +284,7 @@ private:
     za::InPlaceVector<DeferredSetup, 16u> m_deferredSetups;
     VBOHandle*                            m_currentVBOHandle{nullptr};
     za::SizeT                             m_currentUploadByteOffset{0u};
-    bool                                  m_drawSubmitted{false};
+    bool                                  m_failed{false};
 };
 
 } // namespace za

@@ -9,6 +9,7 @@
 
 #include "Zancle/Audio/AudioSettings.hpp"
 #include "Zancle/Audio/MusicReader.hpp"
+#include "Zancle/Audio/PcmReadAhead.hpp"
 #include "Zancle/Audio/Priv/MiniaudioSoundSource.hpp"
 #include "Zancle/Audio/Priv/MiniaudioUtils.hpp"
 #include "Zancle/Audio/Priv/SoundBase.hpp"
@@ -18,6 +19,7 @@
 
 #include "Zancle/Err/Err.hpp"
 
+#include "Zancle/Concurrency/Atomic.hpp"
 #include "Zancle/Concurrency/AtomicMutex.hpp"
 #include "Zancle/Concurrency/LockGuard.hpp"
 
@@ -28,6 +30,7 @@
 #include "Zancle/Math/MinMax.hpp"
 
 #include "Zancle/Vocabulary/Optional.hpp"
+#include "Zancle/Vocabulary/UniquePtr.hpp"
 
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/IntTypes.hpp"
@@ -50,17 +53,11 @@ namespace
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard, gnu::always_inline, gnu::const]] inline constexpr za::U64 timeToSamples(
-    const unsigned int sampleRate,
-    const unsigned int channelCount,
-    const za::Time     position)
+[[nodiscard, gnu::always_inline, gnu::const]] inline za::U64 timeToSamples(const unsigned int sampleRate,
+                                                                           const unsigned int channelCount,
+                                                                           const za::Time     position)
 {
-    // Round to the nearest FRAME, hence the addition in the numerator: this avoids precision errors arising
-    // from "samples => Time => samples" conversions, and the result never lies between two channels.
-    // Whole seconds are converted separately, as the product would overflow with huge times.
-    const auto micros = static_cast<za::U64>(position.asMicroseconds());
-
-    return (micros / 1'000'000u * sampleRate + (micros % 1'000'000u * sampleRate + 500'000u) / 1'000'000u) * channelCount;
+    return za::priv::MiniaudioUtils::timeToFrames(position, sampleRate) * channelCount;
 }
 
 } // namespace
@@ -82,76 +79,83 @@ struct Music::Impl
     ////////////////////////////////////////////////////////////
     struct MusicState
     {
-        ////////////////////////////////////////////////////////////
-        mutable AtomicMutex               loopMutex;      //!< Protects `loopSpan` and `sampleOffset`
-        Music::Span<za::U64>              loopSpan;       //!< Loop range Specifier
-        MusicReader&                      musicReader;    //!< The music reader
-        const priv::MiniaudioSoundSource& source;         //!< Back-ref to the owning `Music` for `isLooping()`
-        za::U64                           sampleOffset{}; //!< Current offset in the stream
+        using Queue                               = priv::PcmReadAhead<MusicState>;
+        static constexpr bool silenceOnStarvation = true;
 
-        ////////////////////////////////////////////////////////////
-        explicit MusicState(MusicReader& theMusicReader, const priv::MiniaudioSoundSource& theSource, za::U64 sampleCount) :
-            loopSpan{0u, sampleCount},
-            musicReader(theMusicReader),
-            source(theSource)
+        // Only the control and decoder threads access loopSpan. Never lock on the mixer.
+        mutable AtomicMutex               loopMutex;
+        Music::Span<za::U64>              loopSpan;
+        MusicReader&                      original;
+        MusicReader                       musicReader;
+        const priv::MiniaudioSoundSource& source;
+        Queue::Range                      last{};
+        Atomic<bool>                      canReuseStart{true};
+        za::UniquePtr<Queue>              queue; // Must stop decoding before destroying the reader
+
+        explicit MusicState(MusicReader& reader, const priv::MiniaudioSoundSource& owner, za::U64 count) :
+            loopSpan{0u, count},
+            original(reader),
+            musicReader(reader, za::PassKey<Music>{}),
+            source(owner),
+            queue(za::makeUnique<Queue>(*this))
         {
         }
 
-        ////////////////////////////////////////////////////////////
-        bool onGetData(za::Vector<za::I16>& outBuffer)
+        // Decoder thread. Split at loop boundaries and prefetch the loop start
+        // without ever consulting the source or its audio node from this thread.
+        Queue::Range decode(za::U64 offset, za::Vector<za::I16>& samples)
         {
-            const LockGuard lock(loopMutex);
+            const auto loop = [&]
+            {
+                const LockGuard lock(loopMutex);
+                return loopSpan;
+            }();
 
-            // Size the output buffer to hold up to 100 ms of audio samples. They are decoded inside of the audio
-            // callback, larger chunks would block it for longer.
-            outBuffer.resize(za::max(musicReader.getSampleRate() / 10u, 1u) * musicReader.getChannelCount());
+            const auto end      = loop.offset + loop.length;
+            const auto channels = musicReader.getChannelCount();
+            const auto block    = za::max(musicReader.getSampleRate() / 25u, 1u) * channels;
+            const za::SizeT count = offset < end ? static_cast<za::SizeT>(za::min<za::U64>(end - offset, block)) : block;
 
-            za::SizeT     toFill  = outBuffer.size();
-            const za::U64 loopEnd = loopSpan.offset + loopSpan.length;
-
-            // If the loop end is enabled and imminent, request less data so we trip an `onLoop()`.
-            if (source.isLooping() && (loopSpan.length != 0) && (sampleOffset <= loopEnd) &&
-                (sampleOffset + toFill > loopEnd))
-                toFill = static_cast<za::SizeT>(loopEnd - sampleOffset);
-
-            // `seekAndRead` is thread-safe
-            const auto [sampleOffsetAfter, samplesRead] = musicReader.seekAndRead(sampleOffset, outBuffer.data(), toFill);
-
-            outBuffer.resize(static_cast<za::SizeT>(samplesRead));
-            sampleOffset = sampleOffsetAfter + samplesRead;
-
-            return (samplesRead != 0) && (sampleOffset < musicReader.getSampleCount()) &&
-                   (sampleOffset != loopEnd || loopSpan.length == 0);
+            samples.clear();
+            samples.reserve(count);
+            const auto [start, got] = musicReader.seekAndRead(offset, samples.data(), count);
+            const auto whole        = got - got % channels;
+            samples.unsafeSetSize(static_cast<za::SizeT>(whole));
+            const auto after = start + whole;
+            const auto next  = after == end ? loop.offset : after >= musicReader.getSampleCount() ? 0u : after;
+            return {after, next};
         }
 
-        ////////////////////////////////////////////////////////////
-        void onSeek(const Time timeOffset)
+        bool onGetData(za::Vector<za::I16>& samples)
         {
-            const LockGuard lock(loopMutex);
-            sampleOffset = timeToSamples(musicReader.getSampleRate(), musicReader.getChannelCount(), timeOffset);
+            canReuseStart.storeRelaxed(false);
+            if (!queue->consume(samples, last))
+                return true; // An empty live block asks the mixer for silence without advancing the cursor
+
+            return !samples.empty() && last.end == last.next;
         }
 
-        ////////////////////////////////////////////////////////////
+        void onSeek(const Time offset)
+        {
+            // play() requests position zero even for an untouched source.
+            // Reuse data that the worker has already prepared for that seek.
+            if (canReuseStart.exchangeAcqRel(false) && offset == Time{})
+                return;
+
+            queue->seek(timeToSamples(musicReader.getSampleRate(), musicReader.getChannelCount(), offset));
+        }
+
         za::Optional<za::U64> onLoop()
         {
-            const LockGuard lock(loopMutex);
+            if (source.isLooping())
+                return za::makeOptional(last.next);
 
-            const bool looping = source.isLooping();
+            if (last.end >= musicReader.getSampleCount())
+                return za::nullOpt;
 
-            if (looping && (loopSpan.length != 0) && (sampleOffset == loopSpan.offset + loopSpan.length))
-            {
-                sampleOffset = loopSpan.offset;
-            }
-            else if (sampleOffset >= musicReader.getSampleCount())
-            {
-                if (!looping)
-                    return za::nullOpt;
-
-                sampleOffset = 0u;
-            }
-
-            // Also gets here at the end of the loop range while not looping: the music goes on to its own end
-            return za::makeOptional(sampleOffset);
+            // Loop points inside a non-looping source must not truncate playback.
+            queue->seek(last.end);
+            return za::makeOptional(last.end);
         }
     };
 
@@ -178,7 +182,7 @@ struct Music::Impl
 Music::Music(PlaybackDevice& playbackDevice, MusicReader& musicReader, const AudioSettings& audioSettings) :
     m_impl(playbackDevice, musicReader, *this)
 {
-    ZA_LIFETIME_UPDATE_DEPENDENCY(&*m_impl, MusicReader, &m_impl->stream.state().musicReader);
+    ZA_LIFETIME_UPDATE_DEPENDENCY(&*m_impl, MusicReader, &m_impl->stream.state().original);
     applyAudioSettings(audioSettings);
 }
 
@@ -241,6 +245,7 @@ void Music::setLoopPoints(const TimeSpan timePoints)
     {
         const LockGuard lock(state.loopMutex);
         state.loopSpan = loopSpan;
+        state.canReuseStart.storeRelease(false);
     };
 
     Span<za::U64> samplePoints{timeToSamples(sampleRate, channelCount, timePoints.offset),
@@ -255,15 +260,12 @@ void Music::setLoopPoints(const TimeSpan timePoints)
     if (samplePoints.offset >= fileSampleCount)
     {
         priv::errMsg("LoopPoints offset val must be in range [0, Duration).");
-        setLoopSpan({0u, fileSampleCount});
-        return;
+        samplePoints = {0u, fileSampleCount};
     }
-
-    if (samplePoints.length == 0u)
+    else if (samplePoints.length == 0u)
     {
         priv::errMsg("LoopPoints length val must be nonzero.");
-        setLoopSpan({0u, fileSampleCount});
-        return;
+        samplePoints = {0u, fileSampleCount};
     }
 
     samplePoints.length = za::min(samplePoints.length, fileSampleCount - samplePoints.offset);
@@ -286,9 +288,16 @@ void Music::setLoopPoints(const TimeSpan timePoints)
 
 
 ////////////////////////////////////////////////////////////
+unsigned int Music::getUnderrunCount() const
+{
+    return m_impl->stream.state().queue->underruns();
+}
+
+
+////////////////////////////////////////////////////////////
 const MusicReader& Music::getMusicReader() const
 {
-    return m_impl->stream.state().musicReader;
+    return m_impl->stream.state().original;
 }
 
 

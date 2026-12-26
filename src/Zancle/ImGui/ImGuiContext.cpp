@@ -26,6 +26,7 @@
 #include "Zancle/Window/Keyboard.hpp"
 #include "Zancle/Window/Mouse.hpp"
 #include "Zancle/Window/Window.hpp"
+#include "Zancle/Window/WindowContext.hpp"
 
 #include "Zancle/Geometry/Priv/Vec2Base.hpp"
 #include "Zancle/Geometry/Rect2.hpp"
@@ -339,8 +340,7 @@ struct [[nodiscard]] ImGuiContext::Impl
         }
 
         // tell ImGui which features we support
-        io.BackendFlags |= ImGuiBackendFlags_HasGamepad | ImGuiBackendFlags_HasMouseCursors |
-                           ImGuiBackendFlags_HasSetMousePos;
+        io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors | ImGuiBackendFlags_HasSetMousePos;
 
         io.BackendPlatformName = "imgui_impl_zancle";
 
@@ -711,9 +711,11 @@ private:
         }
 
         // gamepad navigation (`setActiveJoystickId` also accepts the index of a joystick that is not connected)
+        io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
         if ((io.ConfigFlags & ImGuiConfigFlags_NavEnableGamepad) && joystickId != nullJoystickId &&
             Joystick::query(joystickId).hasValue())
         {
+            io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
             updateJoystickButtonState(io);
             updateJoystickDPadState(io);
             updateJoystickAxisState(io);
@@ -1037,16 +1039,14 @@ void ImGuiContext::render(RenderTarget& target)
     // init rendering
     ::ImGui::GetIO().DisplaySize = toImVec2(target.getSize().toVec2f());
 
-    // The first `resetGLStates` puts the GL pipeline in a known Zancle baseline
-    // for ImGui to overwrite. The second one, after `RenderDrawData`, re-syncs
-    // Zancle's state cache with the GL pipeline (program, texture, blend, view,
-    // VAO, scissor enable) -- this lets us strip ImGui's own per-frame state
-    // backup/restore in `Backend.cpp`, which in WebGL costs ~25 pipeline-sync
-    // queries per frame.
-    target.resetGLStates();
-
+    // Submit pending draws first. The backend sets the state it needs and
+    // we resynchronize Zancle's state cache exactly once, after rendering.
+    target.flush();
     ::ImGui::Render();
-    priv::ImGui_ImplOpenGL3_RenderDrawData(::ImGui::GetDrawData());
+    if (!target.setActive(true))
+        return;
+
+    priv::ImGui_ImplOpenGL3_RenderDrawData(::ImGui::GetDrawData(), WindowContext::getScratchVertexArray(), target.isSrgb());
 
     target.resetGLStates();
 }

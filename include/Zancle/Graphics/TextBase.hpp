@@ -480,6 +480,7 @@ protected:
     bool         m_italic{false};        //!< Italic characters
     bool         m_underlined{false};    //!< Underlined characters
     bool         m_strikeThrough{false}; //!< Strike through characters
+    mutable unsigned int m_atlasRevision{};
     mutable bool m_geometryNeedUpdate{}; //!< Does the geometry need to be recomputed?
 };
 

@@ -157,6 +157,10 @@ Texture::Texture(Texture&& rhs) noexcept :
     m_hasMipmap(za::exchange(rhs.m_hasMipmap, false)),
     m_cacheId(za::exchange(rhs.m_cacheId, 0u))
 {
+#ifdef ZA_DEBUG
+    rhs.m_batchResource.checkIdle();
+#endif
+    ++rhs.m_destructiveGeneration;
 }
 
 
@@ -165,6 +169,11 @@ Texture& Texture::operator=(Texture&& rhs) noexcept
 {
     if (&rhs == this)
         return *this;
+#ifdef ZA_DEBUG
+    m_batchResource.checkIdle();
+    rhs.m_batchResource.checkIdle();
+#endif
+
 
     // Destroy the OpenGL texture
     destroyGlTexture();

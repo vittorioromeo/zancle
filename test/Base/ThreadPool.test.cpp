@@ -8,6 +8,9 @@
 
 #include "Zancle/Container/Vector.hpp"
 
+#include "Zancle/Vocabulary/UniquePtr.hpp"
+#include "Zancle/Trait/IsConstructible.hpp"
+
 #include "Zancle/Chrono/Clock.hpp"
 #include "Zancle/Chrono/Time.hpp"
 
@@ -134,6 +137,18 @@ TEST_CASE("[Base] ThreadPool: optimal thread and worker counts")
 TEST_CASE("[Base] ThreadPool: postBulk and postCopies")
 {
     za::Atomic<int> result{0};
+
+    SECTION("Ordinary tasks may own a resource, replicated tasks require a copy")
+    {
+        auto work = [n = za::makeUnique<int>(42), &result] { result.storeRelease(*n); };
+        STATIC_CHECK(ZA_IS_CONSTRUCTIBLE(za::ThreadPool::Task, decltype(work)&&));
+        STATIC_CHECK(!ZA_IS_CONSTRUCTIBLE(za::ThreadPool::CopyableTask, decltype(work)&&));
+        {
+            za::ThreadPool pool(1u);
+            pool.post(ZA_MOVE(work));
+        }
+        CHECK(result.loadAcquire() == 42);
+    }
 
     SECTION("postBulk runs every task")
     {

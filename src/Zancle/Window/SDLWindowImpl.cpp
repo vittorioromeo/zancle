@@ -12,13 +12,12 @@
 #include "Zancle/Window/Event.hpp"
 #include "Zancle/Window/Joystick.hpp"
 #include "Zancle/Window/JoystickCapabilities.hpp"
+#include "Zancle/Window/JoystickEvents.hpp"
 #include "Zancle/Window/JoystickManager.hpp"
 #include "Zancle/Window/JoystickState.hpp"
 #include "Zancle/Window/Mouse.hpp"
 #include "Zancle/Window/SDLGlContext.hpp"
 #include "Zancle/Window/SDLLayer.hpp"
-#include "Zancle/Window/Sensor.hpp"
-#include "Zancle/Window/SensorManager.hpp"
 #include "Zancle/Window/VideoMode.hpp"
 #include "Zancle/Window/VideoModeUtils.hpp"
 #include "Zancle/Window/Vulkan.hpp"
@@ -162,10 +161,6 @@ struct SDLWindowImpl::Impl
     za::SizeT         nextEventIndex{0u}; //!< Index in `events` of the next event to pop
 
     JoystickState joystickStates[Joystick::MaxCount]{};    //!< Previous state of the joysticks
-    bool          joystickConnected[Joystick::MaxCount]{}; //!< Previous connection state of the joysticks
-
-    za::EnumArray<Sensor::Type, Vec3f, Sensor::Count> sensorValue; //!< Previous value of the sensors
-
     float joystickThreshold{0.1f}; //!< Joystick threshold (minimum motion for "move" event to be generated)
 
     za::EnumArray<Joystick::Axis, float, Joystick::AxisCount>
@@ -731,21 +726,23 @@ za::Optional<Event> SDLWindowImpl::waitEvent(const Time timeout)
 {
     za::Clock clock;
 
-    const auto timedOut = [&clock, timeout, startTime = clock.getElapsedTime()]
-    {
-        const bool infiniteTimeout = timeout == Time{};
-        return !infiniteTimeout && (clock.getElapsedTime() - startTime) >= timeout;
-    };
-
-    // If the event queue is empty, let's first check if new events are available from the OS
     if (m_impl->events.empty())
         populateEventQueue();
 
-    // Here we use a manual wait loop instead of the optimized wait-event provided by the OS,
-    // so that we don't skip joystick events (which require polling)
-    while (m_impl->events.empty() && !timedOut())
+    while (m_impl->events.empty())
     {
-        ThisThread::sleepFor(milliseconds(10));
+        // A null output leaves the event queued for normal multi-window dispatch.
+        auto wait = milliseconds(10);
+        if (timeout != Time{})
+        {
+            const Time elapsed = clock.getElapsedTime();
+            if (elapsed >= timeout)
+                break;
+            if (timeout - elapsed < wait)
+                wait = timeout - elapsed;
+        }
+
+        SDL_WaitEventTimeout(nullptr, static_cast<int>((wait.asMicroseconds() + 999) / 1000));
         populateEventQueue();
     }
 
@@ -798,13 +795,8 @@ SDLWindowImpl::SDLWindowImpl(const char* const context, void* const sdlWindow) :
     for (unsigned int i = 0; i < Joystick::MaxCount; ++i)
     {
         m_impl->joystickStates[i]    = joystickManager.getState(i);
-        m_impl->joystickConnected[i] = joystickManager.isConnected(i);
         m_impl->previousAxes[i].fill(0.f);
     }
-
-    // Get the initial sensor states
-    for (Vec3f& vec : m_impl->sensorValue.elements)
-        vec = {0.f, 0.f, 0.f};
 
     // Register the window in the global map
     const auto windowId = m_impl->getWindowID();
@@ -829,87 +821,13 @@ void SDLWindowImpl::processJoystickEvents()
 
     for (unsigned int i = 0; i < Joystick::MaxCount; ++i)
     {
-        // Copy the previous state of the joystick and get the new one
-        const JoystickState previousState = m_impl->joystickStates[i];
-        m_impl->joystickStates[i]         = joystickManager.getState(i);
-
-        // Copy the previous connection state of the joystick and get the new one
-        const bool previousConnected = m_impl->joystickConnected[i];
-        m_impl->joystickConnected[i] = joystickManager.isConnected(i);
-
-        const bool connected = m_impl->joystickConnected[i];
-        if (previousConnected != connected)
-        {
-            if (connected)
-                pushEvent(Event::JoystickConnected{i});
-            else
-                pushEvent(Event::JoystickDisconnected{i});
-
-            // Clear previous axes positions
-            if (connected)
-                m_impl->previousAxes[i].fill(0.f);
-        }
-
-        if (!connected)
-            continue;
-
-        const JoystickCapabilities caps = joystickManager.getCapabilities(i);
-
-        // Axes
-        for (unsigned int j = 0; j < Joystick::AxisCount; ++j)
-        {
-            const auto axis = static_cast<Joystick::Axis>(j);
-            if (!caps.axes[axis])
-                continue;
-
-            const float prevPos = m_impl->previousAxes[i][axis];
-            const float currPos = m_impl->joystickStates[i].axes[axis];
-            if (za::fabs(currPos - prevPos) >= m_impl->joystickThreshold)
-            {
-                pushEvent(Event::JoystickMoved{i, axis, currPos});
-                m_impl->previousAxes[i][axis] = currPos;
-            }
-        }
-
-        // Buttons
-        for (unsigned int j = 0; j < caps.buttonCount; ++j)
-        {
-            const bool prevPressed = previousState.buttons[j];
-            const bool currPressed = m_impl->joystickStates[i].buttons[j];
-
-            if (prevPressed != currPressed)
-            {
-                if (currPressed)
-                    pushEvent(Event::JoystickButtonPressed{i, j});
-                else
-                    pushEvent(Event::JoystickButtonReleased{i, j});
-            }
-        }
-    }
-}
-
-
-////////////////////////////////////////////////////////////
-void SDLWindowImpl::processSensorEvents()
-{
-    auto& sensorManager = WindowContext::getSensorManager();
-    sensorManager.update();
-
-    for (unsigned int i = 0; i < Sensor::Count; ++i)
-    {
-        const auto sensor = static_cast<Sensor::Type>(i);
-
-        // Only process enabled sensors
-        if (!sensorManager.isEnabled(sensor))
-            continue;
-
-        // Copy the previous value of the sensor and get the new one
-        const Vec3f previousValue   = m_impl->sensorValue[sensor];
-        m_impl->sensorValue[sensor] = sensorManager.getValue(sensor);
-
-        // If the value has changed, trigger an event
-        if (m_impl->sensorValue[sensor] != previousValue)
-            pushEvent(Event::SensorChanged{sensor, m_impl->sensorValue[sensor]});
+        publishJoystickChanges(i,
+                               m_impl->joystickStates[i],
+                               joystickManager.getState(i),
+                               joystickManager.getCapabilities(i),
+                               m_impl->previousAxes[i],
+                               m_impl->joystickThreshold,
+                               [this](const Event& e) { pushEvent(e); });
     }
 }
 
@@ -918,7 +836,6 @@ void SDLWindowImpl::processSensorEvents()
 void SDLWindowImpl::populateEventQueue()
 {
     processJoystickEvents();
-    processSensorEvents();
     SDLWindowImpl::processEvents();
 
 #ifdef ZA_SYSTEM_EMSCRIPTEN
@@ -1146,6 +1063,13 @@ void SDLWindowImpl::processEvents()
     SDL_Event e;
 
     while (SDL_PollEvent(&e))
+    {
+        if (e.type == SDL_EVENT_JOYSTICK_ADDED || e.type == SDL_EVENT_JOYSTICK_REMOVED)
+        {
+            WindowContext::getJoystickManager().notifyDeviceChange();
+            continue;
+        }
+
         if (SDL_Window* window = SDL_GetWindowFromEvent(&e))
         {
             const SDL_WindowID windowID = SDL_GetWindowID(window);
@@ -1154,6 +1078,7 @@ void SDLWindowImpl::processEvents()
             if (it != SDLWindowImplImpl::windowImplMap.end())
                 it->second->processSDLEvent(e);
         }
+    }
 }
 
 } // namespace za::priv

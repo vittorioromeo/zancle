@@ -355,7 +355,8 @@ inline auto createTextGeometryAndGetBounds(
     auto  y = static_cast<float>(inputs.characterSize);
 
     // Bounds state (only updated if `CalculateBounds` is `true`)
-    [[maybe_unused]] auto  minX = static_cast<float>(inputs.characterSize);
+    [[maybe_unused]] bool  hasLayout = false;
+    [[maybe_unused]] auto  minX      = static_cast<float>(inputs.characterSize);
     [[maybe_unused]] auto  minY = static_cast<float>(inputs.characterSize);
     [[maybe_unused]] float maxX = 0.f;
     [[maybe_unused]] float maxY = 0.f;
@@ -399,6 +400,7 @@ inline auto createTextGeometryAndGetBounds(
             return;
 
         // Apply the kerning offset
+        hasLayout = true;
         x += font.getKerning(prevChar, curChar, inputs.characterSize, inputs.bold);
 
         if (curChar == U'\n' && lineHasContents)
@@ -501,7 +503,7 @@ inline auto createTextGeometryAndGetBounds(
 
     if constexpr (CalculateBounds)
     {
-        return Rect2f{{minX, minY}, {maxX - minX, maxY - minY}};
+        return hasLayout ? Rect2f{{minX, minY}, {maxX - minX, maxY - minY}} : Rect2f{};
     }
 }
 

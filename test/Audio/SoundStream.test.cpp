@@ -12,6 +12,7 @@
 #include "Zancle/Geometry/Angle.hpp"
 #include "Zancle/Geometry/Vec3.hpp"
 
+#include "Zancle/Concurrency/Atomic.hpp"
 #include "Zancle/Concurrency/Thread.hpp"
 
 #include "Zancle/Container/Vector.hpp"
@@ -27,6 +28,9 @@
 #include "Zancle/Trait/IsCopyConstructible.hpp"
 #include "Zancle/Trait/IsNothrowMoveAssignable.hpp"
 #include "Zancle/Trait/IsNothrowMoveConstructible.hpp"
+
+#include <chrono>
+#include <thread>
 
 
 namespace
@@ -49,15 +53,16 @@ struct SeekTestState
         return true;
     }
 
-    void onSeek(za::Time)
+    void onSeek(const za::Time offset)
     {
-        // The audio thread also seeks, at any time
         if (za::ThisThread::getId() == testThread)
-            playingInLastSeek = source != nullptr && source->isPlaying();
+            calledOnClient.storeRelaxed(true);
+        if (offset == za::milliseconds(100))
+            seeks.fetchAddRelease(1u);
     }
 
-    const za::priv::MiniaudioSoundSource*& source;
-    bool&                                  playingInLastSeek;
+    za::Atomic<za::U32>&                   seeks;
+    za::Atomic<bool>&                      calledOnClient;
     const za::ThreadId                     testThread = za::ThisThread::getId();
 };
 
@@ -101,23 +106,22 @@ TEST_CASE("[Audio] za::SoundStream" * tst::skip(skipAudioDeviceTests))
         CHECK(testSoundStream.getPlayingOffset() == za::Time{});
     }
 
-    SECTION("Stop pauses before it rewinds")
+    SECTION("Only the mixer applies seeks and stop publishes a rewind")
     {
-        const za::priv::MiniaudioSoundSource* source = nullptr;
-        bool                                  playingInLastSeek{};
-
+        za::Atomic<za::U32> seeks{0u};
+        za::Atomic<bool>    calledOnClient{false};
         za::SoundStream<SeekTestState>
-            soundStream(playbackDevice, za::ChannelMap{za::SoundChannel::Mono}, 44'100u, source, playingInLastSeek);
-        source = &soundStream;
+            soundStream(playbackDevice, za::ChannelMap{za::SoundChannel::Mono}, 44'100u, seeks, calledOnClient);
 
-        CHECK(soundStream.play());
-        CHECK(soundStream.isPlaying());
-
+        REQUIRE(soundStream.play());
         soundStream.setPlayingOffset(za::milliseconds(100));
-        CHECK(playingInLastSeek);
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (seeks.loadAcquire() == 0u && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
 
+        CHECK(seeks.loadAcquire() == 1u);
         CHECK(soundStream.stop());
-        CHECK(!playingInLastSeek);
+        CHECK(!calledOnClient.loadRelaxed());
         CHECK(!soundStream.isPlaying());
         CHECK(soundStream.getPlayingOffset() == za::Time{});
     }

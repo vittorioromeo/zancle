@@ -110,3 +110,19 @@ add_custom_command(TARGET runtests
                    COMMAND ${COVERAGE_PREFIX} ${CMAKE_CTEST_COMMAND} --output-on-failure --parallel ${ZA_RUNTESTS_PARALLEL} -C $<CONFIG>
                    COMMAND ${CMAKE_COMMAND} -P "${PROJECT_BINARY_DIR}/patch_coverage.cmake"
                    VERBATIM)
+
+# Optional manual benchmark. Instrumenting the same SDL and GLAD instances requires static linking.
+if(NOT BUILD_SHARED_LIBS AND NOT ZA_OPENGL_ES AND TARGET SDL3::SDL3)
+    add_executable(zancle-frame-costs EXCLUDE_FROM_ALL benchmarks/FrameCosts.cpp)
+    target_include_directories(zancle-frame-costs PRIVATE "${PROJECT_SOURCE_DIR}/src")
+    target_link_libraries(zancle-frame-costs PRIVATE Zancle::ImGui ImGui::ImGui Zancle::Network SDL3::SDL3 zancle-glad-headers)
+endif()
+
+if(NOT BUILD_SHARED_LIBS AND NOT ZA_OS_EMSCRIPTEN)
+    add_executable(zancle-audio-costs EXCLUDE_FROM_ALL benchmarks/AudioMixer.cpp
+                   "${PROJECT_SOURCE_DIR}/src/Zancle/Audio/Miniaudio.cpp")
+    target_include_directories(zancle-audio-costs PRIVATE "${PROJECT_SOURCE_DIR}/src"
+                               "${PROJECT_SOURCE_DIR}/extlibs/headers/miniaudio")
+    target_compile_definitions(zancle-audio-costs PRIVATE MA_ENABLE_ONLY_SPECIFIC_BACKENDS MA_ENABLE_NULL)
+    target_link_libraries(zancle-audio-costs PRIVATE Zancle::Audio)
+endif()

@@ -30,10 +30,9 @@ namespace za
 /// `za::VBOHandle` wraps a single OpenGL VBO. It is passed to
 /// `za::InstanceAttributeBinder::uploadData` inside the
 /// `setupFn` callback of an instanced draw call, which uploads
-/// per-instance data into it. On desktop GL, streaming uploads may
-/// grow and replace the underlying buffer object, which is why
-/// `InstanceAttributeBinder` defers the final `glVertexAttribPointer`
-/// calls until every upload for the draw is complete.
+/// per-instance data into it. Uploads to the same handle are
+/// packed into a reusable staging vector and submitted as one store.
+/// The driver manages the lifetime of earlier stores.
 ///
 /// `VBOHandle` is non-copyable and non-movable (it cannot live in
 /// relocatable containers); cache it across frames, e.g. behind a
@@ -67,6 +66,12 @@ public:
     VBOHandle(VBOHandle&&) noexcept            = delete;
     VBOHandle& operator=(VBOHandle&&) noexcept = delete;
 
+    /// Reserve CPU staging for all attributes packed into one draw.
+    void reserveBytes(za::SizeT bytes);
+
+    /// Current reusable staging capacity, in bytes.
+    [[nodiscard]] za::SizeT getCapacityBytes() const;
+
 private:
     friend InstanceAttributeBinder;
 
@@ -81,24 +86,11 @@ private:
     ///
     ////////////////////////////////////////////////////////////
     [[nodiscard]] za::SizeT uploadStreamingData(const void* data, za::SizeT byteCount);
+    void                    submitUploads();
+    void                    clearUploads() noexcept;
 
-    ////////////////////////////////////////////////////////////
-    /// \brief Commit the staged uploads associated with the current draw
-    ///
-    ////////////////////////////////////////////////////////////
-    void commitPendingUploads();
-
-    ////////////////////////////////////////////////////////////
-    /// \brief Roll back staged uploads when a draw never gets submitted
-    ///
-    ////////////////////////////////////////////////////////////
-    void rollbackPendingUploads() noexcept;
-
-    ////////////////////////////////////////////////////////////
-    // Member data
-    ////////////////////////////////////////////////////////////
     struct Impl;
-    za::InPlacePImpl<Impl, 320> m_impl; //!< Implementation details (PImpl)
+    za::InPlacePImpl<Impl, 64> m_impl; //!< Implementation details (PImpl)
 };
 
 } // namespace za

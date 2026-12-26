@@ -14,6 +14,8 @@
 
 #include "Zancle/Container/AnkerlUnorderedDense.hpp"
 
+#include "Zancle/Vocabulary/Span.hpp"
+
 #include "Zancle/Base/SizeT.hpp"
 
 
@@ -33,7 +35,7 @@ namespace za
 ///
 /// Describes which glyphs to rasterize, at which character size,
 /// in which style, and with which outline thickness. The
-/// `codePoints` / `codePointCount` pair specifies the explicit
+/// `codePoints` span specifies the explicit
 /// list of Unicode code points to load.
 ///
 /// The code point list must always include U+0020 (space): text
@@ -52,12 +54,12 @@ namespace za
 ////////////////////////////////////////////////////////////
 struct [[nodiscard]] ZA_GRAPHICS_API GlyphLoadSettings
 {
-    const char32_t* codePoints{};     //!< Pointer to the array of code points to rasterize
-    za::SizeT       codePointCount{}; //!< Number of code points in `codePoints` // TODO P1: span?
+    za::Span<const char32_t> codePoints{}; //!< Unicode code points to rasterize
 
     unsigned int characterSize{30u};    //!< Character size, in pixels (baked into the resulting `GlyphMapping`)
     bool         bold{false};           //!< Whether to load the bold variant
     float        outlineThickness{0.f}; //!< Outline thickness; if non-zero, both fill and outline glyphs are loaded
+    za::Span<const char32_t> kerningText{}; //!< Optional example text whose adjacent pairs to prewarm during loading
 
     ////////////////////////////////////////////////////////////
     /// \brief Build settings that load the printable ASCII range (U+0020 to U+007E)

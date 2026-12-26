@@ -100,10 +100,18 @@ public:
     ////////////////////////////////////////////////////////////
     void update();
 
+    void notifyDeviceChange()
+    {
+        m_needsEnumeration = true;
+    }
+
 private:
     ////////////////////////////////////////////////////////////
     // Member data
     ////////////////////////////////////////////////////////////
+    void refreshDevices();
+    bool m_needsEnumeration{true};
+
     struct Impl;
     za::InPlacePImpl<Impl, 12'288> m_impl; //!< Implementation details
 };

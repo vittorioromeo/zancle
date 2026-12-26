@@ -54,7 +54,7 @@ public:
     ////////////////////////////////////////////////////////////
     /// \brief Copy constructor
     ///
-    /// Performs a deep copy of the sample data.
+    /// Shares the immutable sample data with the original buffer.
     ///
     ////////////////////////////////////////////////////////////
     SoundBuffer(const SoundBuffer& rhs);
@@ -301,19 +301,10 @@ private:
 /// but cannot be played. To do so, you need to use the `za::Sound` class,
 /// which provides functions to play/pause/stop the sound as well as
 /// changing the way it is outputted (volume, pitch, 3D position, etc...).
-/// This separation allows more flexibility and better performances:
-/// indeed a `za::SoundBuffer` is a heavy resource, and any operation on it
-/// is slow (often too slow for real-time applications). On the other
-/// side, a `za::Sound` is a lightweight object, which can use the audio data
-/// of a sound buffer and change the way it is played without actually
-/// modifying that data. Note that it is also possible to bind
-/// several `za::Sound` instances to the same `za::SoundBuffer`.
-///
-/// It is important to note that the `za::Sound` instance doesn't
-/// copy the buffer that it uses, it only keeps a reference to it.
-/// Thus, a `za::SoundBuffer` must not be destructed while it is
-/// used by a `za::Sound` (i.e. never write a function that
-/// uses a local `za::SoundBuffer` instance for loading a sound).
+/// Loading and decoding are best done outside the frame loop. Multiple
+/// sounds can share one buffer. Each sound pins the samples selected at
+/// construction, so assigning a new buffer does not switch an existing
+/// sound. Keep the original buffer handle alive for `Sound::getBuffer()`.
 ///
 /// When loading sound samples from an array, a channel map needs to be
 /// provided, which specifies the mapping of the position in the sample frame

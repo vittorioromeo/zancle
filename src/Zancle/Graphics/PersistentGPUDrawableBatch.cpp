@@ -7,21 +7,20 @@
 ////////////////////////////////////////////////////////////
 #include "Zancle/GLUtils/GLBufferObject.hpp"
 #include "Zancle/GLUtils/GLPersistentRingBuffer.hpp"
-#include "Zancle/GLUtils/GLVAOGroup.hpp"
 
 #include "Zancle/Graphics/DrawableBatch.hpp"
+#include "Zancle/Graphics/GLVAOGroup.hpp"
 #include "Zancle/Graphics/IndexType.hpp"
 #include "Zancle/Graphics/Vertex.hpp"
 
 #include "Zancle/Container/Array.hpp"
 
+#include "Zancle/Math/MinMax.hpp"
+
 #include "Zancle/Base/Assert.hpp"
 #include "Zancle/Base/Macros.hpp"
+#include "Zancle/Base/Memcpy.hpp"
 #include "Zancle/Base/SizeT.hpp"
-
-
-////////////////////////////////////////////////////////////
-#include "Zancle/Graphics/DrawableBatchImpl.inl" // IWYU pragma: keep
 
 
 namespace za::priv
@@ -72,7 +71,6 @@ struct FrameState
 ////////////////////////////////////////////////////////////
 struct PersistentGPUStorage::Impl
 {
-    ////////////////////////////////////////////////////////////
     za::Array<FrameState, 3> frameStates;
     za::SizeT                currentFrameIndex{0u};
 
@@ -157,49 +155,56 @@ void PersistentGPUStorage::clear()
             ++fs.persistentVaoGroup.attribStateGen;
     }
 
-    nVertices = 0u;
-    nIndices  = 0u;
 }
 
 
 ////////////////////////////////////////////////////////////
-Vertex* PersistentGPUStorage::reserveMoreVertices(const za::SizeT count)
+namespace
+{
+// Keep the submitted prefix immutable across repeated draws. Unsubmitted
+// ranges may still change until commit, including after an explicit flush.
+template <typename T, typename Buffer>
+void upload(GLVAOGroup&                     group,
+            GLPersistentRingBuffer<Buffer>& ring,
+            Buffer&                         buffer,
+            const T*                        data,
+            const za::SizeT                 count,
+            const za::SizeT                 offset)
+{
+    const auto end   = (offset + count) * sizeof(T);
+    const auto begin = za::max(offset * sizeof(T), ring.committedBytes());
+    if (begin >= end)
+        return;
+
+    if (end > ring.writtenBytes())
+    {
+        const auto id = buffer.getId();
+        (void)ring.beginWrite(buffer, end - ring.writtenBytes());
+        if (buffer.getId() != id)
+            ++group.attribStateGen;
+    }
+
+    ZA_MEMCPY(static_cast<unsigned char*>(ring.data()) + begin,
+              reinterpret_cast<const unsigned char*>(data) + begin,
+              end - begin);
+    ring.flushBytesToGPU(buffer, begin, end - begin);
+}
+} // namespace
+
+
+////////////////////////////////////////////////////////////
+void PersistentGPUStorage::uploadVertices(const Vertex* vertices, const za::SizeT count, const za::SizeT offset)
 {
     auto& fs = impl->current();
-
-    // Capture the VBO id before `beginWrite` so we can detect a grow:
-    // `beginWrite` may move-assign a fresh `GLVertexBufferObject` into
-    // `vbo` (replacing both the id and the underlying GL buffer object).
-    // When that happens the VAO's recorded attribute-to-buffer mapping
-    // is stale, so we bump the VAO group's attribute-state generation
-    // counter -- consumers (RenderTarget's `StatesCache`) react by
-    // re-issuing `glVertexAttribPointer` on the next `setupDraw`.
-    const auto prevVboId = fs.persistentVaoGroup.vbo.getId();
-
-    [[maybe_unused]] const auto offset = fs.vboRingBuffer.beginWrite(fs.persistentVaoGroup.vbo, sizeof(Vertex) * count);
-    ZA_ASSERT(offset == sizeof(Vertex) * nVertices);
-
-    if (fs.persistentVaoGroup.vbo.getId() != prevVboId)
-        ++fs.persistentVaoGroup.attribStateGen;
-
-    return static_cast<Vertex*>(fs.vboRingBuffer.data()) + nVertices;
+    upload(fs.persistentVaoGroup, fs.vboRingBuffer, fs.persistentVaoGroup.vbo, vertices, count, offset);
 }
 
 
 ////////////////////////////////////////////////////////////
-IndexType* PersistentGPUStorage::reserveMoreIndices(const za::SizeT count)
+void PersistentGPUStorage::uploadIndices(const IndexType* indices, const za::SizeT count, const za::SizeT offset)
 {
     auto& fs = impl->current();
-
-    const auto prevEboId = fs.persistentVaoGroup.ebo.getId();
-
-    [[maybe_unused]] const auto offset = fs.eboRingBuffer.beginWrite(fs.persistentVaoGroup.ebo, sizeof(IndexType) * count);
-    ZA_ASSERT(offset == sizeof(IndexType) * nIndices);
-
-    if (fs.persistentVaoGroup.ebo.getId() != prevEboId)
-        ++fs.persistentVaoGroup.attribStateGen;
-
-    return static_cast<IndexType*>(fs.eboRingBuffer.data()) + nIndices;
+    upload(fs.persistentVaoGroup, fs.eboRingBuffer, fs.persistentVaoGroup.ebo, indices, count, offset);
 }
 
 
@@ -234,25 +239,9 @@ void PersistentGPUStorage::reserveIndexCapacity(const za::SizeT count)
 
 
 ////////////////////////////////////////////////////////////
-[[nodiscard]] const void* PersistentGPUStorage::getVAOGroup() const
+[[nodiscard]] const GLVAOGroup& PersistentGPUStorage::getVAOGroup() const
 {
-    return &impl->current().persistentVaoGroup;
-}
-
-
-////////////////////////////////////////////////////////////
-void PersistentGPUStorage::flushVertexWritesToGPU(const za::SizeT count, const za::SizeT offset) const
-{
-    const auto& fs = impl->current();
-    fs.vboRingBuffer.flushBytesToGPU(fs.persistentVaoGroup.vbo, sizeof(Vertex) * offset, sizeof(Vertex) * count);
-}
-
-
-////////////////////////////////////////////////////////////
-void PersistentGPUStorage::flushIndexWritesToGPU(const za::SizeT count, const za::SizeT offset) const
-{
-    const auto& fs = impl->current();
-    fs.eboRingBuffer.flushBytesToGPU(fs.persistentVaoGroup.ebo, sizeof(IndexType) * offset, sizeof(IndexType) * count);
+    return impl->current().persistentVaoGroup;
 }
 
 
@@ -263,11 +252,5 @@ void PersistentGPUStorage::commitPendingDrawSubmission() const
     fs.vboRingBuffer.commit();
     fs.eboRingBuffer.commit();
 }
-
-
-////////////////////////////////////////////////////////////
-// Explicit instantiation definitions
-////////////////////////////////////////////////////////////
-template class DrawableBatchImpl<PersistentGPUStorage>;
 
 } // namespace za::priv

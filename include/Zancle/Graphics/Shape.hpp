@@ -39,7 +39,6 @@ struct Color;
 
 namespace za::priv
 {
-template <typename TStorage>
 class DrawableBatchImpl;
 }
 
@@ -377,7 +376,6 @@ protected:
 private:
     friend RenderTarget;
 
-    template <typename TStorage>
     friend class priv::DrawableBatchImpl;
 
     ////////////////////////////////////////////////////////////

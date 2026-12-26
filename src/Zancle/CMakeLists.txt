@@ -15,12 +15,12 @@ if(ZA_OS_WINDOWS)
 endif()
 
 # zancle-glutils
-if(ZA_BUILD_GLUTILS OR ZA_BUILD_WINDOW OR ZA_BUILD_GRAPHICS)
+if(ZA_BUILD_GLUTILS)
     add_subdirectory(GLUtils)
 endif()
 
 # zancle-window
-if(ZA_BUILD_WINDOW OR ZA_BUILD_GRAPHICS)
+if(ZA_BUILD_WINDOW)
     add_subdirectory(Window)
 endif()
 
@@ -30,7 +30,7 @@ if(ZA_BUILD_NETWORK)
 endif()
 
 # zancle-graphics
-if(ZA_BUILD_GRAPHICS OR ZA_BUILD_IMGUI)
+if(ZA_BUILD_GRAPHICS)
     add_subdirectory(Graphics)
 endif()
 
@@ -51,10 +51,6 @@ if(ZA_COMPILER_GCC)
     check_cxx_source_compiles("#include <atomic>
         int main(){std::atomic_ullong x(1); return x.fetch_add(1);}" ATOMIC_TEST)
     if(NOT ATOMIC_TEST)
-        foreach(target zancle-window zancle-graphics zancle-imgui zancle-audio)
-            if(TARGET ${target})
-                target_link_libraries(${target} PRIVATE atomic)
-            endif()
-        endforeach()
+        target_link_libraries(zancle-system PUBLIC atomic)
     endif()
 endif()

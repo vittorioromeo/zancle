@@ -196,20 +196,20 @@ public:
 
 
 ////////////////////////////////////////////////////////////
-struct ContextTransferScratch
+struct FlipScratch
 {
-    unsigned int readFramebuffer{};
-    unsigned int drawFramebuffer{};
-
     unsigned int flipFramebuffer{};
     unsigned int flipTexture{};
     za::Vec2u    flipTextureSize{};
-    bool         flipTextureSrgb{};
+    bool         flipFramebufferAttachmentValidated{};
+};
 
-    // `true` once `flipTexture` has been attached to `flipFramebuffer` and the FBO has been verified complete. Reset
-    // whenever either is (re)created. Skipping  the per-frame `glFramebufferTexture2D` + `glCheckFramebufferStatus`
-    // saves ~1.6 ms / frame on Chrome's WebGL implementation (the status check forces a GPU pipeline sync).
-    bool flipFramebufferAttachmentValidated{};
+struct ContextTransferScratch
+{
+    unsigned int vertexArray{};
+    unsigned int readFramebuffer{};
+    unsigned int drawFramebuffer{};
+    FlipScratch  flip[2]; // Linear and sRGB, at most one high-water allocation per format
 };
 
 
@@ -259,10 +259,15 @@ private:
     }
 
     ////////////////////////////////////////////////////////////
-    [[nodiscard]] static unsigned int ensureFlipTexture(ContextTransferScratch& scratch, const za::Vec2u size, const bool sRgb)
+    [[nodiscard]] static unsigned int ensureFlipTexture(FlipScratch& scratch, za::Vec2u size, const bool sRgb)
     {
-        if (scratch.flipTexture != 0u && scratch.flipTextureSize == size && scratch.flipTextureSrgb == sRgb)
+        if (scratch.flipTexture != 0u && scratch.flipTextureSize.x >= size.x && scratch.flipTextureSize.y >= size.y)
             return scratch.flipTexture;
+
+        if (size.x < scratch.flipTextureSize.x)
+            size.x = scratch.flipTextureSize.x;
+        if (size.y < scratch.flipTextureSize.y)
+            size.y = scratch.flipTextureSize.y;
 
         if (scratch.flipTexture != 0u)
         {
@@ -286,7 +291,6 @@ private:
         za::priv::bindAndInitializeTexture(scratch.flipTexture, sRgb, size, GL_CLAMP_TO_EDGE);
 
         scratch.flipTextureSize = size;
-        scratch.flipTextureSrgb = sRgb;
 
         return scratch.flipTexture;
     }
@@ -318,6 +322,16 @@ public:
     }
 
     ////////////////////////////////////////////////////////////
+    [[nodiscard]] unsigned int getVertexArray()
+    {
+        const LockGuard lock(m_mutex);
+        auto&           id = getOrCreateForActiveContext().vertexArray;
+        if (!id)
+            glCheck(glGenVertexArrays(1, &id));
+        return id;
+    }
+
+    ////////////////////////////////////////////////////////////
     [[nodiscard]] unsigned int getReadFramebuffer()
     {
         const LockGuard lock(m_mutex);
@@ -333,15 +347,6 @@ public:
 
         auto& scratch = getOrCreateForActiveContext();
         return ensureFramebuffer(scratch.drawFramebuffer, "draw framebuffer");
-    }
-
-    ////////////////////////////////////////////////////////////
-    [[nodiscard]] unsigned int ensureFlipTexture(const za::Vec2u size, const bool sRgb)
-    {
-        const LockGuard lock(m_mutex);
-
-        auto& scratch = getOrCreateForActiveContext();
-        return ensureFlipTexture(scratch, size, sRgb);
     }
 
     ////////////////////////////////////////////////////////////
@@ -362,7 +367,7 @@ public:
     {
         const LockGuard lock(m_mutex);
 
-        auto& scratch = getOrCreateForActiveContext();
+        auto& scratch = getOrCreateForActiveContext().flip[sRgb ? 1 : 0];
 
         // If the FBO is about to be freshly created, the cached attachment is stale.
         if (scratch.flipFramebuffer == 0u)
@@ -410,11 +415,16 @@ public:
         if (it == m_byContext.end())
             return;
 
+        if (it->second.vertexArray)
+            glCheck(glDeleteVertexArrays(1, &it->second.vertexArray));
         deleteFramebuffer(it->second.readFramebuffer);
         deleteFramebuffer(it->second.drawFramebuffer);
 
-        deleteFramebuffer(it->second.flipFramebuffer);
-        deleteTexture(it->second.flipTexture);
+        for (auto& scratch : it->second.flip)
+        {
+            deleteFramebuffer(scratch.flipFramebuffer);
+            deleteTexture(scratch.flipTexture);
+        }
 
         m_byContext.erase(it);
     }
@@ -902,6 +912,13 @@ bool WindowContext::isExtensionAvailable(const char* const name)
 GlFunctionPointer WindowContext::getFunction(const char* const name)
 {
     return ensureInstalled().sharedGlContext.getFunction(name);
+}
+
+
+////////////////////////////////////////////////////////////
+unsigned int WindowContext::getScratchVertexArray()
+{
+    return ensureInstalled().transferScratchManager.getVertexArray();
 }
 
 

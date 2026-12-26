@@ -164,12 +164,11 @@ TEST_CASE("[GLUtils] za::GLPersistentRingBuffer" * tst::skip(skipDisplayTests))
         sb.buffer.destroy(sb.obj);
     }
 
-    SECTION("commit, rollback, reclaim, drain are safe no-ops with no state")
+    SECTION("commit, reclaim, drain are safe no-ops with no state")
     {
         ScopedRingBuffer<VBO> sb;
 
         sb.buffer.commit();
-        sb.buffer.rollback();
         sb.buffer.reclaim();
         sb.buffer.drain();
 
@@ -255,43 +254,6 @@ TEST_CASE("[GLUtils] za::GLPersistentRingBuffer" * tst::skip(skipDisplayTests))
         CHECK(sb.buffer.capacity() >= 64u + 2048u);
     }
 
-    SECTION("rollback without any commit rewinds the cursor to 0")
-    {
-        ScopedRingBuffer<VBO> sb;
-
-        (void)sb.buffer.beginWrite(sb.obj, 100u);
-        (void)sb.buffer.beginWrite(sb.obj, 50u);
-
-        sb.buffer.rollback();
-
-        // Next beginWrite should return 0 again.
-        const auto offsetAfter = sb.buffer.beginWrite(sb.obj, 30u);
-        CHECK(offsetAfter == 0u);
-    }
-
-    SECTION("Rollback never crosses the last commit boundary")
-    {
-        ScopedRingBuffer<VBO> sb;
-
-        // Fill and commit a first batch. The point of this test is that
-        // rollback must never undo the commit: the next beginWrite lands
-        // exactly at the last commit boundary.
-        (void)sb.buffer.beginWrite(sb.obj, 128u);
-        sb.buffer.commit();
-
-        const auto lastCommitSnapshot = sb.buffer.beginWrite(sb.obj, 64u);
-        // Uncommitted: scribble some CPU writes.
-        ZA_MEMCPY(static_cast<unsigned char*>(sb.buffer.data()) + lastCommitSnapshot, "ABCDEFGHIJKLMNOP", 16u);
-
-        sb.buffer.rollback();
-
-        // After rollback, the next beginWrite must be at a position <= the
-        // write cursor before rollback -- i.e. it must NOT skip past where
-        // we just rolled back to.
-        const auto offsetAfter = sb.buffer.beginWrite(sb.obj, 32u);
-        CHECK(offsetAfter == lastCommitSnapshot);
-    }
-
     SECTION("commit + drain lets the next beginWrite reuse the region from zero")
     {
         ScopedRingBuffer<VBO> sb;
@@ -351,34 +313,24 @@ TEST_CASE("[GLUtils] za::GLPersistentRingBuffer" * tst::skip(skipDisplayTests))
 
         // The write position is unaffected.
         CHECK(sb.buffer.beginWrite(sb.obj, 64u) == 128u);
-        sb.buffer.rollback();
 
         sb.buffer.drain();
         sb.buffer.commit();
         CHECK(fences.count == 3);
     }
 
-    SECTION("drainIfWouldOverflow restarts from zero between streaming cycles")
+    SECTION("Recommitting an unchanged batch keeps the prefix immutable")
     {
         ScopedRingBuffer<VBO> sb;
-
-        // Cycle 1: fill the buffer exactly and commit.
-        CHECK(sb.buffer.beginWrite(sb.obj, 128u) == 0u);
+        CHECK(sb.buffer.committedBytes() == 0u);
+        (void)sb.buffer.beginWrite(sb.obj, 32u);
+        CHECK(sb.buffer.writtenBytes() == 32u);
         sb.buffer.commit();
-
-        ringDrainGLCommandQueue();
-
-        // Cycle 2: the pending write would overflow; with nothing staged the
-        // ring drains and restarts from the front instead of growing.
-        const auto capacityBefore = sb.buffer.capacity();
-        sb.buffer.drainIfWouldOverflow(128u);
-
-        CHECK(sb.buffer.beginWrite(sb.obj, 128u) == 0u);
-        CHECK(sb.buffer.capacity() == capacityBefore);
-
-        // Mid-cycle (uncommitted writes staged) it must be a no-op.
-        sb.buffer.drainIfWouldOverflow(1'000'000u);
-        CHECK(sb.buffer.beginWrite(sb.obj, 64u) == 128u);
+        sb.buffer.commit();
+        CHECK(sb.buffer.committedBytes() == 32u);
+        sb.buffer.drain();
+        CHECK(sb.buffer.committedBytes() == 0u);
+        CHECK(sb.buffer.writtenBytes() == 0u);
     }
 
     SECTION("Multiple drain-commit cycles reuse the buffer from zero")
@@ -510,7 +462,7 @@ TEST_CASE("[GLUtils] za::GLPersistentRingBuffer" * tst::skip(skipDisplayTests))
         CHECK(ZA_MEMCMP(readbackB, patternB, 1024u) == 0);
     }
 
-    SECTION("Rollback + fresh commit overwrites cleanly")
+    SECTION("Draining unsubmitted bytes lets a fresh upload overwrite them")
     {
         ScopedRingBuffer<VBO> sb;
 
@@ -519,12 +471,11 @@ TEST_CASE("[GLUtils] za::GLPersistentRingBuffer" * tst::skip(skipDisplayTests))
         fillPattern(garbage, 256u, /* salt */ 0x55u);
         fillPattern(fresh, 256u, /* salt */ 0xEEu);
 
-        // Start a cycle, write garbage, roll it back before commit.
+        // Start a cycle, write garbage, then discard it before commit.
         const auto offset0 = sb.buffer.beginWrite(sb.obj, 256u);
         ZA_MEMCPY(sb.buffer.data(), garbage, 256u);
         sb.buffer.flushBytesToGPU(sb.obj, offset0, 256u);
-
-        sb.buffer.rollback();
+        sb.buffer.drain();
 
         // Next cycle reuses [0, 256).
         const auto offset1 = sb.buffer.beginWrite(sb.obj, 256u);
